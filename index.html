@@ -720,6 +720,64 @@
     }
 
 
+    /* Attempt history: fixed-height box showing ~5 rows, scrolls with no visible scrollbar */
+    .hist-scroll {
+      max-height: 19.5rem;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.45rem;
+      background: var(--surface);
+    }
+    .hist-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    .hist-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      width: 100%;
+      min-height: 3.5rem;
+      text-align: left;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.7rem;
+      background: var(--surface-alt);
+      margin-bottom: 0.4rem;
+      cursor: pointer;
+      font: inherit;
+      color: inherit;
+    }
+    .hist-row:last-child { margin-bottom: 0; }
+    .hist-row:active { opacity: 0.8; }
+    .hist-mark { flex: 0 0 auto; font-weight: 700; font-size: 0.8rem; padding: 0.15rem 0.5rem; border-radius: 999px; }
+    .hist-mark.ok { background: #dcfce7; color: #166534; }
+    .hist-mark.no { background: #fee2e2; color: #991b1b; }
+    .hist-text {
+      flex: 1 1 auto;
+      font-size: 0.86rem;
+      font-weight: 600;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .hist-go { flex: 0 0 auto; opacity: 0.5; font-size: 1.1rem; }
+    .hist-meta { font-size: 0.78rem; margin-bottom: 0.35rem; }
+
+    .q-passage {
+      max-height: 15rem; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px;
+      padding: 0.7rem 0.85rem; margin-bottom: 0.7rem; font-size: 0.88rem; line-height: 1.5;
+      background: var(--surface-alt); white-space: pre-line;
+    }
+    .q-passage-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; opacity: 0.65; margin-bottom: 0.25rem; }
+    .q-extract {
+      border-left: 4px solid var(--border); padding: 0.3rem 0.8rem; margin-bottom: 0.7rem;
+      font-style: italic; white-space: pre-line; font-size: 0.92rem;
+    }
+    .q-img { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 0.7rem; background: #fff; }
+
     .note-item {
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -1076,7 +1134,8 @@
   <div id="syncPill" class="sync-pill bad">Offline mode</div>
 
 
-  <script>
+  <script src="questions-2015.js"></script>
+<script>
     const STORAGE_KEY = "destiny_helper_v7_state";
     const MAX_JAMB_SUBJECTS = 4;
     const ADMIN_PASSWORD = "ademdigitals";
@@ -1298,6 +1357,22 @@
         const t = s && s.topics.find((x) => x.id === c.topicId);
         const st = t && t.subtopics.find((x) => x.id === c.subtopicId);
         if (st && c.question) st.questions.push(c.question);
+      });
+      return addPastQuestions(subjects);
+    }
+
+    // JAMB 2015 past questions come from questions-2015.js (one file: questions + diagrams)
+    function addPastQuestions(subjects) {
+      const P = window.PQ2015;
+      if (!P || !P.subjects) return subjects;
+      Object.entries(P.subjects).forEach(([sid, groups]) => {
+        const subj = subjects.find((x) => x.id === sid);
+        if (!subj || subj.topics.some((t) => t.id === sid + "-pq2015")) return;
+        subj.topics.push({
+          id: sid + "-pq2015",
+          title: "JAMB " + P.year + " Past Questions",
+          subtopics: groups.map((g, i) => ({ id: sid + "-pq2015-s" + (i + 1), title: g.title, questions: g.questions })),
+        });
       });
       return subjects;
     }
@@ -2644,7 +2719,8 @@
                     : `<button class="btn btn-outline btn-sm" onclick="retryQuestion('${q.id}')">Retry Question</button>`
                 }
               </div>
-              <h3 class="mb-2">${escapeHtml(q.prompt)}</h3>
+              ${qContext(q)}
+              <h3 class="mb-2" style="white-space:pre-line;">${fmtQ(q.prompt)}</h3>
               <div>${optsHtml}</div>
               ${explanationBlock}
             </div>
@@ -2689,7 +2765,8 @@
       if (!q) return;
       const result = {
         chosenIndex,
-        isCorrect: chosenIndex === q.correctIndex
+        isCorrect: chosenIndex === q.correctIndex,
+        ts: Date.now()
       };
       state.attempts[qId] = result;
       if (state.currentStudent?.name) {
@@ -3274,21 +3351,25 @@
       const subjNames = (student?.subjects || []).map(subjectNameById).join(", ") || "None";
 
 
-      const detailedAttemptsHtml = Object.entries(attemptMap).length
-        ? Object.entries(attemptMap)
-            .map(([qId, att]) => {
+      const attemptList = Object.entries(attemptMap)
+        .map(([qId, att], i) => ({ qId, att, i }))
+        .sort((x, y) => (y.att.ts || 0) - (x.att.ts || 0) || y.i - x.i);
+      const detailedAttemptsHtml = attemptList.length
+        ? `<p class="muted hist-meta">Latest first · tap a question to see what ${escapeHtml(sName)} answered · ${attemptList.length} in total</p>
+           <div class="hist-scroll">${attemptList
+            .map(({ qId, att }) => {
               const qObj = findQuestion(qId);
-              const promptTxt = qObj?.prompt || qId;
+              const promptTxt = stripMarks(qObj?.prompt || qId).replace(/\s*\n\s*/g, " ");
+              const call = escapeHtml(`viewStudentAttempt(${JSON.stringify(sName)}, ${JSON.stringify(qId)})`);
               return `
-                <div class="note-item">
-                  <span class="badge ${att.isCorrect ? "badge-commend" : "jamb-feedback"}" style="border:none;padding:0.18rem 0.55rem;margin-bottom:0.25rem;">
-                    ${att.isCorrect ? "✓ Right" : "✕ Wrong"}
-                  </span>
-                  <div style="font-size:0.88rem;font-weight:600;">${escapeHtml(promptTxt)}</div>
-                </div>
+                <button type="button" class="hist-row" onclick="${call}">
+                  <span class="hist-mark ${att.isCorrect ? "ok" : "no"}">${att.isCorrect ? "✓ Right" : "✕ Wrong"}</span>
+                  <span class="hist-text">${escapeHtml(promptTxt)}</span>
+                  <span class="hist-go" aria-hidden="true">›</span>
+                </button>
               `;
             })
-            .join("")
+            .join("")}</div>`
         : `<p class="muted" style="font-size:0.86rem;">No question attempts recorded yet for ${escapeHtml(sName)}.</p>`;
 
 
@@ -3513,6 +3594,42 @@
             <div class="btn-row modal-actions">
               <button type="button" class="btn btn-outline" onclick="closeModal()">Cancel</button>
               <button type="button" class="btn ${danger ? "btn-danger" : "btn-admin"}" onclick="runModalConfirm()">${escapeHtml(confirmLabel || "Confirm")}</button>
+            </div>
+          </div>
+        </div>`;
+    }
+    function viewStudentAttempt(studentName, qId) {
+      const q = findQuestion(qId);
+      const att = (state.studentAttempts?.[studentName] || {})[qId];
+      const root = document.getElementById("modalRoot");
+      if (!root) return;
+      if (!q || !att) { showToast("That question is no longer available."); return; }
+      const opts = q.options.map((opt, i) => {
+        const isCorrect = i === q.correctIndex;
+        const isChosen = i === att.chosenIndex;
+        let cls = "option-btn", tag = "";
+        if (isCorrect) { cls += " correct"; tag = isChosen ? "✓ Chosen · Correct" : "✓ Correct"; }
+        else if (isChosen) { cls += " wrong"; tag = "✕ Chosen"; }
+        return `<div class="${cls}" style="cursor:default;"><span><strong>${String.fromCharCode(65 + i)}.</strong> ${escapeHtml(opt)}</span><span>${tag}</span></div>`;
+      }).join("");
+      const when = att.ts ? new Date(att.ts).toLocaleString() : "";
+      const chosenLetter = String.fromCharCode(65 + att.chosenIndex);
+      root.innerHTML = `
+        <div class="modal-backdrop" onclick="closeModal()">
+          <div class="modal" role="dialog" aria-modal="true" aria-label="Student answer" onclick="event.stopPropagation()" style="max-height:88vh;overflow-y:auto;scrollbar-width:none;">
+            <h2>${escapeHtml(studentName)}'s answer</h2>
+            <div class="modal-body">
+              <p class="muted" style="font-size:0.8rem;">${att.isCorrect ? "Answered correctly" : "Answered wrongly (picked " + chosenLetter + ")"}${when ? " · " + escapeHtml(when) : ""}</p>
+              ${qContext(q)}
+              <p class="mt-1" style="font-weight:600;white-space:pre-line;">${fmtQ(q.prompt)}</p>
+              <div class="mt-1">${opts}</div>
+              <div class="explanation-panel ${att.isCorrect ? "right" : "wrong"} mt-1">
+                <strong>Explanation:</strong>
+                <p class="mt-1">${escapeHtml(q.explanation || "")}</p>
+              </div>
+            </div>
+            <div class="btn-row modal-actions">
+              <button type="button" class="btn btn-admin" onclick="closeModal()">Close</button>
             </div>
           </div>
         </div>`;
@@ -3844,6 +3961,22 @@
     }
 
 
+    // [u]..[/u] underline and [b]..[/b] bold markers used in the past-question data
+    function fmtQ(val) {
+      return escapeHtml(val).replace(/\[u\]/g, "<u>").replace(/\[\/u\]/g, "</u>").replace(/\[b\]/g, "<strong>").replace(/\[\/b\]/g, "</strong>");
+    }
+    function stripMarks(val) { return String(val || "").replace(/\[\/?[ub]\]/g, ""); }
+    // passage / extract / diagram that belongs to a question
+    function qContext(q) {
+      const P = window.PQ2015 || {};
+      let h = "";
+      if (q.passage && P.passages && P.passages[q.passage]) {
+        h += `<div class="q-passage"><div class="q-passage-label">Passage</div>${escapeHtml(P.passages[q.passage])}</div>`;
+      }
+      if (q.extract) h += `<div class="q-extract">${escapeHtml(q.extract)}</div>`;
+      if (q.img && P.images && P.images[q.img]) h += `<img class="q-img" alt="Diagram for this question" src="${P.images[q.img]}" />`;
+      return h;
+    }
     function escapeHtml(val) {
       return String(val || "")
         .replace(/&/g, "&amp;")
