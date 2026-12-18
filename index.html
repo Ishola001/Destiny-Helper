@@ -390,7 +390,7 @@
 
     .calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.calc-grid button{min-height:42px;font-size:1rem}
     .attachment-menu{position:relative;display:inline-block}.attach-pop{display:none;position:absolute;bottom:48px;left:0;z-index:30;background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px;box-shadow:var(--shadow);min-width:190px}.attach-pop.open{display:grid;gap:6px}.attach-pop button{text-align:left;padding:9px;border:0;background:var(--surface-alt);border-radius:8px}
-    .attachment-chip{display:block;margin-top:6px;font-size:.82rem}.attachment-chip a{color:var(--primary);text-decoration:underline}
+    .attachment-chip{display:block;margin-top:6px;font-size:.82rem}.attachment-chip a{color:var(--primary);text-decoration:underline}.attachment-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.attachment-preview:empty{display:none}.attachment-preview-item{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--border);border-radius:10px;background:var(--surface-alt);font-size:.82rem;max-width:100%}.attachment-preview-item img{width:54px;height:54px;object-fit:cover;border-radius:7px}.attachment-preview-item .preview-name{overflow-wrap:anywhere}.attachment-preview-item button{border:0;background:transparent;color:#b91c1c;font-weight:700;padding:3px 6px}
     .btn-admin {
       background: var(--admin);
       color: #fff;
@@ -1491,6 +1491,7 @@
         studentCbtResults: {},
         weeklyLeaderboardPublished: null,
         publishedLeaderboards: [],
+        deletedLeaderboards: [],
         activeCbt: null,
         preRevealed: {},
         studentNotes: {},
@@ -1520,6 +1521,7 @@
         merged.studentCbtResults = saved.studentCbtResults || {};
         merged.weeklyLeaderboardPublished = saved.weeklyLeaderboardPublished || null;
         merged.publishedLeaderboards = Array.isArray(saved.publishedLeaderboards) ? saved.publishedLeaderboards : (saved.weeklyLeaderboardPublished ? [saved.weeklyLeaderboardPublished] : []);
+        merged.deletedLeaderboards = Array.isArray(saved.deletedLeaderboards) ? saved.deletedLeaderboards : [];
         merged.activeCbt = saved.activeCbt || null;
         merged.dataVersion = DATA_VERSION;
         return merged;
@@ -3220,6 +3222,7 @@
           <div class="btn-row mt-1"><div class="attachment-menu"><button class="btn btn-outline" type="button" onclick="toggleAttachMenu('qaAttachMenu',event)">＋</button><div id="qaAttachMenu" class="attach-pop"><button onclick="pickAttachment('qaFiles')">📎 Attach file</button><button onclick="pickAttachment('qaFiles','image/*')">🖼 Add image</button></div><input id="qaFiles" type="file" multiple hidden onchange="handleQaFiles(this)"></div>
             <button class="btn btn-primary" onclick="submitNewQuestion('${mode}')">Post Question</button>
           </div>
+          <div id="qaAttachmentPreview" class="attachment-preview"></div>
         </div>
 
 
@@ -3252,6 +3255,7 @@
         comments: []
       });
       window.__dhPendingQaAttachments = [];
+      drawAttachmentPreview([],'qaAttachmentPreview','removePendingQaAttachment');
       if (mode !== "admin") {
         pushNotif("Admin", {
           kind: "question",
@@ -3505,6 +3509,7 @@
             <textarea id="studentPrivateInput" rows="1" placeholder="Type a message…" oninput="autoGrow(this)"></textarea>
             <button class="btn btn-primary" onclick="sendStudentPrivateMessage()">Send</button>
           </div>
+          <div id="studentPrivatePreview" class="attachment-preview"></div>
         </div>
       `;
     }
@@ -3530,6 +3535,8 @@
         read: false
       });
       window.__dhPendingAttachments = [];
+      drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
+      drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
       pushNotif("Admin", {
         kind: "message",
         title: `New message from ${studentName}`,
@@ -3611,6 +3618,7 @@
               <textarea id="adminPrivateInput" rows="1" placeholder="Type a message…" oninput="autoGrow(this)"></textarea>
               <button class="btn btn-admin" onclick="sendAdminPrivateMessage()">Send</button>
             </div>
+            <div id="adminPrivatePreview" class="attachment-preview"></div>
           </div>
         </div>
       `;
@@ -3647,6 +3655,8 @@
         read: false
       });
       window.__dhPendingAttachments = [];
+      drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
+      drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
       pushNotif(studentName, {
         kind: "message",
         title: "New message from Admin",
@@ -3695,17 +3705,20 @@
     function renderWeeklyAdminPanel(){
       const w=weekBounds(), rows=weeklyRows(), pubs=(state.publishedLeaderboards||[]).slice().sort((a,b)=>(b.publishedAt||0)-(a.publishedAt||0));
       return `<div class="card"><div class="qa-top"><div><h2>🏆 Weekly Leaderboard</h2><p class="muted">Week: ${escapeHtml(w.label)} · Scores remain private until published.</p></div><span class="badge">${rows.length} participants</span></div><p class="muted">Ranking uses average accuracy (65%), completion of up to four subjects (20%), question volume (10%) and topic coverage (5%).</p><div class="btn-row mt-1"><button class="btn btn-admin" onclick="publishWeeklyLeaderboard()">Publish this week's results &amp; explanations</button></div></div>
-      <div class="card"><div class="qa-top"><h3>📚 All Published Leaderboards</h3><span class="badge">${pubs.length} published</span></div>${pubs.length?pubs.map(p=>`<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Published ${escapeHtml(p.publishedLabel||'')} · ${(p.rows||[]).length} students</p></div><span class="badge">${p.id===state.weeklyLeaderboardPublished?.id?'Current':'Archived'}</span></div><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewPublishedLeaderboard('${p.id}')">View details</button><button class="btn btn-danger btn-sm" onclick="deletePublishedLeaderboard('${p.id}')">Delete this leaderboard</button></div></div>`).join(''):'<p class="muted">No leaderboard has been published yet.</p>'}</div>`;
+      <div class="card"><div class="qa-top"><h3>📚 All Published Leaderboards</h3><span class="badge">${pubs.length} published</span></div>${pubs.length?pubs.map(p=>`<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Published ${escapeHtml(p.publishedLabel||'')} · ${(p.rows||[]).length} students</p></div><span class="badge">${p.id===state.weeklyLeaderboardPublished?.id?'Selected':'Published'}</span></div><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewPublishedLeaderboard('${p.id}')">View details</button><button class="btn btn-danger btn-sm" onclick="deletePublishedLeaderboard('${p.id}')">Delete</button></div></div>`).join(''):'<p class="muted">No leaderboard has been published yet.</p>'}</div><div class="card"><h3>🗑 Deleted Leaderboards</h3>${(state.deletedLeaderboards||[]).length?(state.deletedLeaderboards||[]).map(p=>`<div class="note-item"><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Deleted ${escapeHtml(p.deletedLabel||'')} · ${(p.rows||[]).length} students</p><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewDeletedLeaderboard('${p.id}')">View details</button><button class="btn btn-primary btn-sm" onclick="restoreDeletedLeaderboard('${p.id}')">Restore</button></div></div>`).join(''):'<p class="muted">No deleted leaderboards.</p>'}</div>${state.adminViewingLeaderboard&&state.weeklyLeaderboardPublished?`<div class="card"><div class="qa-top"><h3>📋 Selected leaderboard details</h3><button class="btn btn-outline btn-sm" onclick="state.adminViewingLeaderboard=false;render()">Close</button></div><p class="muted">${escapeHtml(state.weeklyLeaderboardPublished.weekLabel||'')} · ${escapeHtml(state.weeklyLeaderboardPublished.publishedLabel||'')}</p><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Rank</th><th align="left">Student</th><th>Score</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${(state.weeklyLeaderboardPublished.rows||[]).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.score}</td><td>${r.avg}%</td><td>${r.total}</td></tr>`).join('')}</tbody></table></div></div>`:''}`;
     }
     function publishWeeklyLeaderboard(){ if(state.portal!=='admin')return; const w=weekBounds(),rows=weeklyRows(); if(!rows.length)return showToast('There are no CBT submissions for this week yet.'); if(!confirm(`Publish the weekly leaderboard for ${rows.length} student(s)? Their scores and personalised reports will become visible.`))return;
       const reports={}; rows.forEach(r=>{const tests=(state.studentCbtResults?.[r.name]||[]).filter(x=>(x.ts||0)>=w.start&&(x.ts||0)<w.end); reports[r.name]={...r,tests:tests.map(t=>({id:t.id,subjectName:t.subjectName,score:t.score,correct:t.correct,total:t.total,answers:t.answers||[]}))};});
       const pub={id:'lb-'+w.start+'-'+Date.now(),weekStart:w.start,weekEnd:w.end,weekLabel:w.label,publishedAt:Date.now(),publishedLabel:new Date().toLocaleString(),rows,reports};
-      state.publishedLeaderboards=state.publishedLeaderboards||[]; state.publishedLeaderboards=state.publishedLeaderboards.filter(x=>x.weekStart!==w.start); state.publishedLeaderboards.unshift(pub); state.weeklyLeaderboardPublished=pub;
+      state.publishedLeaderboards=state.publishedLeaderboards||[]; state.publishedLeaderboards.unshift(pub); state.weeklyLeaderboardPublished=pub;
       for(const r of state.registeredStudents) pushNotif(r.name,{kind:'commend',title:'🏆 Weekly CBT leaderboard published',text:`The weekly results for ${w.label} are now available. Tap to view your personalised report and class ranking.`,target:{view:'student-leaderboard'}});
-      saveState(); if(window.cloud?.savePublishedLeaderboards) window.cloud.savePublishedLeaderboards(state.publishedLeaderboards); window.cloud?.schedulePush?.(); render(); showToast('Weekly leaderboard published and students notified.');
+      saveState(); if(window.cloud?.savePublishedLeaderboards) window.cloud.savePublishedLeaderboards(state.publishedLeaderboards, state.deletedLeaderboards||[]).catch(e=>{console.error('Leaderboard cloud save failed',e);showToast('Published on this device, but cloud sync failed. Check connection and Firestore permissions.');}); window.cloud?.schedulePush?.(); render(); showToast('Weekly leaderboard published and students notified.');
     }
-    function viewPublishedLeaderboard(id){const p=(state.publishedLeaderboards||[]).find(x=>x.id===id);if(!p)return;state.weeklyLeaderboardPublished=p;saveState();render();}
-    function deletePublishedLeaderboard(id){if(state.portal!=='admin')return;const p=(state.publishedLeaderboards||[]).find(x=>x.id===id);if(!p)return;if(!confirm(`Delete the published leaderboard for ${p.weekLabel||'this week'}?`))return;state.publishedLeaderboards=state.publishedLeaderboards.filter(x=>x.id!==id);if(state.weeklyLeaderboardPublished?.id===id)state.weeklyLeaderboardPublished=state.publishedLeaderboards[0]||null;saveState();if(window.cloud?.savePublishedLeaderboards)window.cloud.savePublishedLeaderboards(state.publishedLeaderboards);window.cloud?.schedulePush?.();render();showToast('Selected published leaderboard deleted.');}
+    function viewPublishedLeaderboard(id){const p=(state.publishedLeaderboards||[]).find(x=>x.id===id);if(!p)return;state.weeklyLeaderboardPublished=p;state.adminViewingLeaderboard=true;saveState();render();showToast('Selected leaderboard details are shown below the published list.');}
+    function viewDeletedLeaderboard(id){const p=(state.deletedLeaderboards||[]).find(x=>x.id===id);if(!p)return;state.weeklyLeaderboardPublished=p;state.adminViewingLeaderboard=true;saveState();render();showToast('Deleted leaderboard details selected.');}
+    function closeSelectedLeaderboard(){state.adminViewingLeaderboard=false;render();}
+    function deletePublishedLeaderboard(id){if(state.portal!=='admin')return;const p=(state.publishedLeaderboards||[]).find(x=>x.id===id);if(!p)return;if(!confirm(`Move the leaderboard for ${p.weekLabel||'this week'} to Deleted? You can still view or restore it.`))return;state.publishedLeaderboards=state.publishedLeaderboards.filter(x=>x.id!==id);state.deletedLeaderboards=state.deletedLeaderboards||[];state.deletedLeaderboards.unshift({...p,deletedAt:Date.now(),deletedLabel:new Date().toLocaleString()});if(state.weeklyLeaderboardPublished?.id===id)state.weeklyLeaderboardPublished=state.publishedLeaderboards[0]||null;saveState();if(window.cloud?.savePublishedLeaderboards)window.cloud.savePublishedLeaderboards(state.publishedLeaderboards,state.deletedLeaderboards).catch(e=>{console.error(e);showToast('Could not sync leaderboard deletion to cloud.');});window.cloud?.schedulePush?.();render();showToast('Leaderboard moved to Deleted. You can view or restore it.');}
+    function restoreDeletedLeaderboard(id){if(state.portal!=='admin')return;const p=(state.deletedLeaderboards||[]).find(x=>x.id===id);if(!p)return;state.deletedLeaderboards=state.deletedLeaderboards.filter(x=>x.id!==id);const {deletedAt,deletedLabel,...rest}=p;state.publishedLeaderboards=state.publishedLeaderboards||[];state.publishedLeaderboards.unshift(rest);state.weeklyLeaderboardPublished=rest;saveState();if(window.cloud?.savePublishedLeaderboards)window.cloud.savePublishedLeaderboards(state.publishedLeaderboards,state.deletedLeaderboards).catch(console.error);render();showToast('Leaderboard restored.');}
     function deleteWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(p)deletePublishedLeaderboard(p.id);}
     function renderWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(!p)return `<div class="card"><h2>Weekly leaderboard</h2><p class="muted">The admin has not published this week's results yet.</p></div>`;const me=state.currentStudent?.name;const mine=p.reports?.[me];return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-cbt')">CBT Centre</span><span>/</span><span>Weekly leaderboard</span></div><div class="card" id="weeklyLeaderboardCard"><div class="qa-top"><div><span class="badge">DESTINY HELPER · WEEKLY REPORT</span><h1>🏆 Weekly Leaderboard</h1><p class="muted">${escapeHtml(p.weekLabel)} · Published ${escapeHtml(p.publishedLabel)}</p></div><button class="btn btn-primary" onclick="saveLeaderboardImage()">⬇ Save as image</button></div><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Rank</th><th align="left">Student</th><th>Score</th><th>Subject scores</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${p.rows.map(r=>`<tr style="border-top:1px solid var(--border);background:${r.name===me?'#eff6ff':'transparent'}"><td style="padding:10px">${r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':r.rank}</td><td>${escapeHtml(r.name)} ${r.name===me?'(You)':''}</td><td align="center"><b>${r.score}</b></td><td align="left">${(r.subjectBreakdown||[]).map(x=>`${escapeHtml(x.subjectName)}: ${x.score}%`).join('<br>')}</td><td align="center">${r.avg}%</td><td align="center">${r.total}</td></tr>`).join('')}</tbody></table></div></div>${mine?`<div class="card"><h2>📘 Your Personal Weekly Report</h2><div class="stat-grid"><div class="stat-box"><div class="stat-val">#${mine.rank}</div><div class="stat-lbl">Class rank</div></div><div class="stat-box"><div class="stat-val">${mine.avg}%</div><div class="stat-lbl">Average accuracy</div></div><div class="stat-box"><div class="stat-val">${mine.subjectCount}</div><div class="stat-lbl">Subjects completed</div></div><div class="stat-box"><div class="stat-val">${mine.total}</div><div class="stat-lbl">Questions attempted</div></div></div><h3 class="mt-2">Subjects and scores</h3>${mine.tests.map(t=>`<div class="note-item"><b>${escapeHtml(t.subjectName)} — ${t.score}%</b><p>${t.correct}/${(t.answers||[]).filter(a=>a.chosenIndex!==null).length} attempted answers correct · ${t.total} questions in test</p><details><summary>Review questions and explanations</summary>${t.answers.map((a,i)=>`<p class="mt-1"><b>${i+1}. ${escapeHtml(a.question||'')}</b><br>${a.chosenIndex===null?'Not answered':`Your answer: ${String.fromCharCode(65+a.chosenIndex)}`} · Correct: ${String.fromCharCode(65+a.correctIndex)} · ${a.isCorrect?'Correct':'Incorrect'}<br><span class="muted">${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : escapeHtml(a.explanation||'Explanation not provided.'))}</span></p>`).join('')}</details></div>`).join('')}<h3 class="mt-2">Topics covered</h3><p>${mine.subtopics.map(escapeHtml).join(' · ')||'No topic metadata available.'}</p></div>`:'<div class="card"><p class="muted">Your personal report is not available in this published snapshot.</p></div>'}`;}
     function saveLeaderboardImage(){
@@ -3721,15 +3734,17 @@
     // Basic four-function calculator, available only inside an active CBT.
     function toggleCbtCalculator(force){const el=document.getElementById('cbtCalculator');if(!el)return;el.style.display=force===false?'none':el.style.display==='none'?'block':'none';}
     function cbtCalcKey(k){const d=document.getElementById('cbtCalcDisplay');if(!d)return;let v=d.value||'0';if(k==='C'){d.value='0';return;}if(k==='⌫'){d.value=v.length>1?v.slice(0,-1):'0';return;}if(k==='='){try{const safe=v.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-');if(!/^[0-9+*/(). -]+$/.test(safe))throw 0;const n=Function('"use strict";return ('+safe+')')();d.value=Number.isFinite(n)?String(Math.round(n*1e8)/1e8):'Error';}catch{d.value='Error';}return;}d.value=(v==='0'&&/[0-9]/.test(k))?k:v+k;}
-    // Attachments: bounded data-URL payloads so the existing Firestore chat records remain portable.
+    // Attachments are uploaded to Firebase Storage; previews appear before sending.
     function toggleAttachMenu(id, event){if(event)event.stopPropagation();document.querySelectorAll('.attach-pop.open').forEach(el=>{if(el.id!==id)el.classList.remove('open');});document.getElementById(id)?.classList.toggle('open');}
-    function pickAttachment(id,accept){const el=document.getElementById(id);if(el){if(accept)el.accept=accept;el.click();}}
-    function readFileAsDataUrl(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}
+    function pickAttachment(id,accept){const el=document.getElementById(id);if(el){el.accept=accept||'';el.click();}}
     const DH_ATTACHMENT_MAX = 5 * 1024 * 1024;
-    function collectFiles(input){const out=[];let total=0;for(const f of [...(input.files||[])]){if(total+f.size>DH_ATTACHMENT_MAX){showToast('Maximum total attachment size is 5 MB per message/post.');break;}out.push(f);total+=f.size;}return out;}
-    async function handleChatFiles(input,composerId){const out=collectFiles(input);window.__dhPendingAttachments=out;const box=document.getElementById(composerId);if(box&&out.length)box.placeholder=out.length+' attachment(s), '+(out.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(2)+' MB ready. Add a message or send now.';input.value='';showToast(out.length+' attachment(s) ready (maximum 5 MB total).');}
-    async function handleQaFiles(input){window.__dhPendingQaAttachments=collectFiles(input);showToast(window.__dhPendingQaAttachments.length+' attachment(s) ready (maximum 5 MB total).');input.value='';}
-    async function resolvePendingAttachments(list){if(!list?.length)return [];if(list.every(x=>!(x instanceof File)))return list;if(!window.cloud?.uploadAttachments)throw new Error('Firebase Storage upload is not available. Enable Cloud Storage and billing for this project first.');return await window.cloud.uploadAttachments(list);}
+    function collectFiles(input,existing=[]){const out=[...existing];let total=out.reduce((n,f)=>n+f.size,0);for(const f of [...(input.files||[])]){if(total+f.size>DH_ATTACHMENT_MAX){showToast('Maximum total attachment size is 5 MB per message/post.');break;}out.push(f);total+=f.size;}return out;}
+    function drawAttachmentPreview(list,previewId,removeFn){const host=document.getElementById(previewId);if(!host)return;host.innerHTML=(list||[]).map((f,i)=>{const isImg=(f.type||'').startsWith('image/');const src=isImg&&f instanceof File?URL.createObjectURL(f):'';return `<div class="attachment-preview-item">${src?`<img src="${src}" alt="Preview">`:'<span>📎</span>'}<span class="preview-name">${escapeHtml(f.name||'Attachment')}<br><small>${(f.size/1024).toFixed(0)} KB</small></span><button type="button" aria-label="Remove attachment" onclick="${removeFn}(${i})">✕</button></div>`;}).join('');}
+    function removePendingChatAttachment(i){window.__dhPendingAttachments.splice(i,1);['studentPrivatePreview','adminPrivatePreview'].forEach(id=>drawAttachmentPreview(window.__dhPendingAttachments,id,'removePendingChatAttachment'));}
+    function removePendingQaAttachment(i){window.__dhPendingQaAttachments.splice(i,1);drawAttachmentPreview(window.__dhPendingQaAttachments,'qaAttachmentPreview','removePendingQaAttachment');}
+    async function handleChatFiles(input,composerId){window.__dhPendingAttachments=collectFiles(input,window.__dhPendingAttachments||[]);['studentPrivatePreview','adminPrivatePreview'].forEach(id=>drawAttachmentPreview(window.__dhPendingAttachments,id,'removePendingChatAttachment'));const box=document.getElementById(composerId);if(box&&window.__dhPendingAttachments.length)box.placeholder=window.__dhPendingAttachments.length+' attachment(s) ready. Add a message or send now.';input.value='';if(window.__dhPendingAttachments.length)showToast(window.__dhPendingAttachments.length+' attachment(s) ready (maximum 5 MB total).');}
+    async function handleQaFiles(input){window.__dhPendingQaAttachments=collectFiles(input,window.__dhPendingQaAttachments||[]);drawAttachmentPreview(window.__dhPendingQaAttachments,'qaAttachmentPreview','removePendingQaAttachment');input.value='';if(window.__dhPendingQaAttachments.length)showToast(window.__dhPendingQaAttachments.length+' attachment(s) ready (maximum 5 MB total).');}
+    async function resolvePendingAttachments(list){if(!list?.length)return [];if(list.every(x=>!(x instanceof File)))return list;if(!window.cloud?.uploadAttachments)throw new Error('Firebase Storage is unavailable. Check that the Storage bucket is created and enabled.');try{return await window.cloud.uploadAttachments(list);}catch(e){console.error('Attachment upload failed:',e);const code=e?.code||'';if(code==='storage/unauthorized')throw new Error('Upload blocked by Firebase Storage rules. Update the Storage rules to allow signed-in users to upload.');if(code==='storage/bucket-not-found'||code==='storage/project-not-found')throw new Error('Firebase Storage bucket was not found. Enable Storage and verify the storageBucket setting in Firebase.');if(code==='storage/quota-exceeded')throw new Error('Firebase Storage quota exceeded. Check your Firebase billing and storage usage.');throw new Error(`Attachment upload failed (${code||'network/storage error'}): ${e?.message||'Please check Firebase Storage setup and internet connection.'}`);}}
     function renderAttachments(items){return (items||[]).map(a=>{const url=a.url||a.data||'#';const isImg=(a.type||'').startsWith('image/');return `<span class="attachment-chip">${isImg?`<a href="${url}" target="_blank"><img src="${url}" alt="${escapeHtml(a.name)}" style="max-width:220px;max-height:180px;display:block;border-radius:8px;margin:6px 0"></a>`:''}<a href="${url}" download="${escapeHtml(a.name)}">📎 ${escapeHtml(a.name)} (${Math.ceil((a.size||0)/1024)} KB)</a></span>`;}).join('');}
 
     // =========================================================================
@@ -4437,32 +4452,38 @@
       const opts = Array.isArray(q?.options) ? q.options : [];
       const ci = Number(q?.correctIndex);
       const letter = i => String.fromCharCode(65 + i);
-      const correct = opts[ci] ?? 'Correct option';
-      const promptText = String(q?.prompt || '');
-      const prompt = promptText.toLowerCase();
-      let core = String(q?.explanation || '').replace(/^\s*correct answer:\s*[a-d]\.?\s*/i, '').trim();
-      let rationale = core || 'This option best completes the sentence or answers the question according to the relevant subject rule.';
-      if (prompt.includes('it ___ so hard that all the cars have stopped moving')) {
-        rationale = 'The correct sentence is “It is raining so hard that all the cars have stopped moving.” The present continuous tense is formed with the present form of “be” (is) plus the -ing form of the main verb (raining). It describes rain happening now. The present perfect phrase “have stopped” describes the result that is true now. The two clauses therefore fit together naturally.';
-      }
-      const optionNotes = opts.map((o,i) => {
-        let why;
-        if (i === ci) {
-          why = prompt.includes('it ___ so hard that all the cars have stopped moving')
-            ? 'Correct. “Is raining” is present continuous (is + raining), describing the heavy rain happening at the moment.'
-            : `Correct. “${String(o)}” is the keyed answer for this question. ${rationale}`;
-        } else if (prompt.includes('it ___ so hard that all the cars have stopped moving')) {
-          const low=String(o).toLowerCase().trim();
-          if (low==='rains') why='Incorrect. “Rains” is simple present and normally describes habits, repeated events or general truths. It does not express the particular rain happening right now.';
-          else if (low==='was raining') why='Incorrect. “Was raining” is past continuous and places the ongoing rain in the past. The sentence uses “have stopped”, a present perfect form referring to a present result, so “is raining” is the intended tense.';
-          else if (low==='rained') why='Incorrect. “Rained” is simple past. It presents the rain as a past event rather than an action currently in progress.';
-          else why='Incorrect. This option does not express the present, ongoing action required by the sentence.';
-        } else {
-          why = `Incorrect. “${String(o)}” does not satisfy the grammatical rule, meaning or relationship required by the question. Compare it with the correct option “${String(correct)}”: ${rationale}`;
-        }
-        return `<li><strong>Option ${letter(i)} — ${escapeHtml(o)}: ${i===ci?'Correct':'Incorrect'}.</strong> ${escapeHtml(why)}</li>`;
-      }).join('');
-      return `<p><strong>Correct answer: ${letter(ci)}. ${escapeHtml(correct)}</strong></p><p class="mt-1">${escapeHtml(rationale)}</p><p class="mt-1"><strong>Explanation of every option:</strong></p><ol class="mt-1" style="padding-left:1.35rem">${optionNotes}</ol>`;
+      const correct = opts[ci] ?? 'Answer not available';
+      const core = String(q?.explanation || '').replace(/^\s*correct answer:\s*[a-d]\.?\s*/i, '').trim();
+      const definitions = {
+        'nephridia':'Nephridia are excretory organs in earthworms and some other invertebrates; they remove metabolic waste.',
+        'malpighian tubules':'Malpighian tubules are tiny waste-removing tubes found in insects and some other arthropods.',
+        'kidneys':'Kidneys filter the blood and remove wastes and excess water to form urine.',
+        'gills':'Gills are breathing organs that extract dissolved oxygen from water.',
+        'lungs':'Lungs are organs used for breathing air.',
+        'stomata':'Stomata are tiny pores on leaves that allow gas exchange and water-vapour loss.',
+        'xylem':'Xylem carries water and mineral salts from the roots to other parts of a plant.',
+        'phloem':'Phloem transports manufactured food around a plant.',
+        'mitochondria':'Mitochondria release usable energy during aerobic respiration.',
+        'ribosomes':'Ribosomes are cell structures where proteins are made.',
+        'chloroplast':'Chloroplasts contain chlorophyll and are the main site of photosynthesis.',
+        'chloroplasts':'Chloroplasts contain chlorophyll and are the main site of photosynthesis.',
+        'simple present':'The simple present describes habits, repeated actions and general truths.',
+        'present continuous':'The present continuous describes an action happening now or around the present time.',
+        'simple past':'The simple past describes an action completed in the past.',
+        'past continuous':'The past continuous describes an action that was in progress at a particular time in the past.',
+        'is raining':'This is the present continuous form: “is” + the -ing form “raining”. It describes rain happening now.',
+        'rains':'“Rains” is the simple present form, commonly used for habits, repeated events and general truths.',
+        'was raining':'“Was raining” is the past continuous form, used for an action in progress in the past.',
+        'rained':'“Rained” is the simple past form, used for rain that happened in the past.'
+      };
+      const optionNotes = opts.map((o,i)=>{
+        if (i === ci) return '';
+        const raw = Array.isArray(q?.optionExplanations) ? q.optionExplanations[i] : (q?.optionExplanations?.[o] || q?.optionExplanations?.[String(i)]);
+        const key=String(o).toLowerCase().trim();
+        const note=raw||definitions[key]||'Meaning not supplied in the question bank.';
+        return `<li><strong>${letter(i)}. ${escapeHtml(o)}</strong> — ${escapeHtml(note)}</li>`;
+      }).filter(Boolean).join('');
+      return `<p><strong>Answer: ${letter(ci)}. ${escapeHtml(correct)}</strong></p>${core?`<p class="mt-1">${escapeHtml(core)}</p>`:''}${optionNotes?`<p class="mt-1"><strong>Other options:</strong></p><ol class="mt-1" style="padding-left:1.35rem">${optionNotes}</ol>`:''}`;
     }
 
     function escapeHtml(val) {
@@ -4488,6 +4509,9 @@
 
     window.viewPublishedLeaderboard = viewPublishedLeaderboard;
     window.deletePublishedLeaderboard = deletePublishedLeaderboard;
+    window.viewDeletedLeaderboard = viewDeletedLeaderboard;
+    window.closeSelectedLeaderboard = closeSelectedLeaderboard;
+    window.restoreDeletedLeaderboard = restoreDeletedLeaderboard;
     window.App = {
       st: () => state,
       render,
@@ -4823,7 +4847,7 @@
     }
     listen(collection(db, "qa"), flat("qa"));
     listen(collection(db, "questions"), flat("questions"));
-    if (r === "admin") listen(doc(db, "adminData", "publishedLeaderboards"), snap => { if (snap.exists()) { App.st().publishedLeaderboards = snap.data().items || []; if (App.st().publishedLeaderboards.length) App.st().weeklyLeaderboardPublished = App.st().publishedLeaderboards[0]; App.saveLocal(); renderSoon(); } });
+    if (r === "admin") listen(doc(db, "adminData", "publishedLeaderboards"), snap => { if (snap.exists()) { App.st().publishedLeaderboards = snap.data().items || []; App.st().deletedLeaderboards = snap.data().deletedItems || []; App.st().weeklyLeaderboardPublished = App.st().publishedLeaderboards[0] || null; App.saveLocal(); renderSoon(); } });
     schedulePush();
   }
 
@@ -4853,7 +4877,7 @@
       await deleteDoc(ref);
     },
     async setUpdateRequired(required) { await authSoft(); await setDoc(doc(db, 'appControl', 'updates'), { required: !!required, updatedAt: Date.now(), message: 'A new version of Destiny Helper is available. Please update before continuing.' }, { merge: true }); },
-    async savePublishedLeaderboards(items) { await authSoft(); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), updatedAt: Date.now() }, { merge:true }); },
+    async savePublishedLeaderboards(items, deletedItems=[]) { await authSoft(); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), deletedItems: clean(deletedItems || []), updatedAt: Date.now() }, { merge:true }); },
     async uploadAttachments(files) {
       await authSoft(); if (!storage || !auth?.currentUser) throw new Error('Sign in to Firebase before uploading attachments.');
       const total = files.reduce((n,f)=>n+f.size,0); if (total > 5*1024*1024) throw new Error('Maximum total attachment size is 5 MB.');
