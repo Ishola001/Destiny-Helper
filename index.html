@@ -1136,6 +1136,14 @@
     .sync-pill { position: fixed; left: 10px; bottom: 10px; z-index: 40; font-size: 0.7rem; font-weight: 700; padding: 0.25rem 0.6rem; border-radius: 99px; background: #fff; border: 1px solid var(--border); box-shadow: var(--shadow); }
     .sync-pill.ok { color: var(--success); }
     .sync-pill.bad { color: var(--warn); }
+
+    .option-btn.selected { border-color: var(--primary); background: #f1f5f9; color: var(--text); }
+    .calc-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+    .calc-grid .calc-key { min-height:48px; font-size:1.08rem; font-weight:700; }
+    .calc-grid .calc-utility { background:#e2e8f0; }
+    .calc-grid .calc-operator { background:#eff6ff; color:var(--primary); }
+    .calc-grid .calc-equals { grid-column:4; grid-row:5; min-height:54px; font-size:1.35rem; background:var(--primary); color:white; }
+
   </style>
 </head>
 <body>
@@ -1461,6 +1469,7 @@
         view: "form",
         portal: "form",
         registeredStudents: [],
+        deletedStudents: [],
         currentStudent: null,
         selectedStudentForAdmin: "",
         selectedSubjectId: null,
@@ -1500,6 +1509,7 @@
         merged.customQuestions = custom;
         merged.subjects = buildSubjects(custom);
         merged.notifications = Array.isArray(saved.notifications) ? saved.notifications : [];
+        merged.deletedStudents = Array.isArray(saved.deletedStudents) ? saved.deletedStudents : [];
         merged.studentCbtResults = saved.studentCbtResults || {};
         merged.weeklyLeaderboardPublished = saved.weeklyLeaderboardPublished || null;
         merged.activeCbt = saved.activeCbt || null;
@@ -1657,10 +1667,14 @@
       else setView(state.portal === 'student' ? 'student-subjects' : state.portal === 'admin' ? 'admin-panel' : 'form');
     }
     window.addEventListener('popstate', (event) => {
+      if (state.portal === 'form') {
+        history.pushState({ dhApp:true, view:'form', loggedOut:true }, '', location.pathname + location.search + '#form');
+        showToast('You are logged out. Close this browser tab to exit; your previous signed-in page is protected.');
+        return;
+      }
       if (!event.state?.dhApp) {
-        // Keep the installed web app inside its own navigation stack when the
-        // browser delivers a back gesture at the first in-app screen.
-        history.pushState({ dhApp:true, view:state.view, subjectId:state.selectedSubjectId, topicId:state.selectedTopicId, subtopicId:state.selectedSubtopicId }, '', location.pathname + location.search + '#' + state.view);
+        history.pushState({ dhApp:true, view:state.portal==='form'?'form':state.view, loggedOut:state.portal==='form' }, '', location.pathname + location.search + '#' + (state.portal==='form'?'form':state.view));
+        if (state.portal==='form') { showToast('You are logged out. Close this browser tab to exit; your previous signed-in page is protected.'); return; }
         if (state.view !== 'form') setView(state.portal === 'student' ? 'student-subjects' : state.portal === 'admin' ? 'admin-panel' : 'form');
         return;
       }
@@ -1672,6 +1686,7 @@
       notifOpen = false;
       saveState();
       render();
+      if(event.state?.resultId) setTimeout(()=>document.getElementById('cbt-result-'+event.state.resultId)?.scrollIntoView({behavior:'smooth'}),150);
       window.__handlingDhPop = false;
     });
     if (!history.state?.dhApp) history.replaceState({ dhApp:true, view:state.view, subjectId:state.selectedSubjectId, topicId:state.selectedTopicId, subtopicId:state.selectedSubtopicId }, '', location.pathname + location.search + '#'+state.view);
@@ -1884,7 +1899,7 @@
 
     function markNotifRead(id) {
       const n = state.notifications.find((x) => x.id === id);
-      if (n) n.read = true;
+      if (n) { n.read = true; n.readAt = n.readAt || Date.now(); }
       saveState();
       refreshBell();
     }
@@ -1893,6 +1908,7 @@
       const me = recipientName();
       if (!me) return;
       markNotifsWhere(me, () => true);
+      state.notifications.forEach(n => { if (n.to === me && n.read && !n.readAt) n.readAt = Date.now(); });
       saveState();
       refreshBell();
     }
@@ -1901,6 +1917,8 @@
       const n = state.notifications.find((x) => x.id === id);
       if (!n) return;
       n.read = true;
+      n.readAt = n.readAt || Date.now();
+      saveState();
       notifOpen = false;
       const t = n.target || {};
       if (t.student && state.portal === "admin") {
@@ -2213,6 +2231,14 @@
       let remote = null, remoteErr = null;
       if (window.cloud && window.cloud.ready) { try { remote = await window.cloud.fetchStudent(clean); } catch (err) { remoteErr = err; } }
       const local = state.registeredStudents.find((s) => s.name.toLowerCase() === clean.toLowerCase());
+      if (window.cloud && window.cloud.ready && remoteErr) {
+        showToast("Could not verify this account with the server. Connect to the internet and try again.");
+        return;
+      }
+      if (remote && remote.__deletedStudent) {
+        showToast("This student account has been deleted by the administrator. Login is disabled. Contact the administrator if you believe this is a mistake.");
+        return;
+      }
       const source = remote || local;
       if (!source) {
         showToast(remoteErr ? "Could not reach the server: " + window.cloud.explain(remoteErr) : "Student name not found. Register first or check your spelling.");
@@ -2836,11 +2862,11 @@
         return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-subjects')">Dashboard</span><span>/</span><span>CBT Examination</span></div>
           <div class="card">
             <div class="qa-top"><span class="badge">LIVE CBT · ${escapeHtml(active.subjectName)}</span><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="toggleCbtCalculator()">🧮 Calculator</button><strong id="cbtClock" style="font-size:1.2rem;color:${left<60?'var(--danger)':'var(--primary)'}">⏱ ${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}</strong></div></div>
-            <div id="cbtCalculator" class="card" style="display:none;margin-top:12px;border:2px solid var(--primary);max-width:340px"><div class="qa-top"><b>JAMB Basic Calculator</b><button class="btn btn-outline btn-sm" onclick="toggleCbtCalculator(false)">✕ Close</button></div><input id="cbtCalcDisplay" value="0" readonly style="width:100%;font-size:1.6rem;text-align:right;padding:12px;margin-bottom:8px"><div class="calc-grid">${['7','8','9','÷','4','5','6','×','1','2','3','−','C','0','.','+','=','⌫'].map(k=>`<button class="btn btn-outline" onclick="cbtCalcKey('${k}')">${k}</button>`).join('')}</div></div>
+            <div id="cbtCalculator" class="card" style="display:none;margin-top:12px;border:2px solid var(--primary);max-width:340px"><div class="qa-top"><b>JAMB Basic Calculator</b><button class="btn btn-outline btn-sm" onclick="toggleCbtCalculator(false)">✕ Close</button></div><input id="cbtCalcDisplay" value="0" readonly style="width:100%;font-size:1.6rem;text-align:right;padding:12px;margin-bottom:8px"><div class="calc-grid">${['C','⌫','(',')','7','8','9','÷','4','5','6','×','1','2','3','−','0','00','.','='].map(k=>`<button class="btn btn-outline calc-key calc-${k==='='?'equals':['÷','×','−','+'].includes(k)?'operator':['C','⌫'].includes(k)?'utility':'number'}" onclick="cbtCalcKey('${k}')">${k}</button>`).join('')}</div></div>
             <div class="stat-grid"><div class="stat-box"><div class="stat-val">${active.index+1}/${active.questions.length}</div><div class="stat-lbl">Question</div></div><div class="stat-box"><div class="stat-val">${Object.keys(answered).length}</div><div class="stat-lbl">Attempted</div></div><div class="stat-box"><div class="stat-val">${active.questions.length-Object.keys(answered).length}</div><div class="stat-lbl">Unanswered</div></div></div>
             <div class="mt-2"><h2>Question ${active.index+1}</h2><p class="muted">${escapeHtml(current.topicTitle)} · ${escapeHtml(current.subtopicTitle)}</p><h3 class="mt-1" style="white-space:pre-line">${fmtQ(current.prompt)}</h3>
             ${qContext(current)}
-            <div class="mt-2">${current.options.map((o,i)=>`<button class="option-btn ${answered[current.id]===i?'correct':''}" onclick="cbtAnswer(${i})"><span><b>${String.fromCharCode(65+i)}.</b> ${escapeHtml(o)}</span><span>${answered[current.id]===i?'✓':''}</span></button>`).join('')}</div></div>
+            <div class="mt-2">${current.options.map((o,i)=>`<button class="option-btn ${answered[current.id]===i?'selected':''}" onclick="cbtAnswer(${i})"><span><b>${String.fromCharCode(65+i)}.</b> ${escapeHtml(o)}</span><span>${answered[current.id]===i?'●':''}</span></button>`).join('')}</div></div>
             <div class="btn-row mt-2"><button class="btn btn-outline" onclick="cbtGo(${Math.max(0,active.index-1)})" ${active.index===0?'disabled':''}>← Previous</button><button class="btn btn-primary" onclick="cbtGo(${Math.min(active.questions.length-1,active.index+1)})" ${active.index===active.questions.length-1?'disabled':''}>Next →</button><button class="btn btn-danger" onclick="cbtConfirmSubmit()">Submit Test</button></div>
           </div><div class="card"><h3>Question Navigator</h3><p class="muted mb-1">Tap a number to move to that question. Green check indicates an answer has been selected.</p><div class="btn-row">${nav}</div></div>`;
       }
@@ -2858,17 +2884,35 @@
           <div class="form-group"><label for="cbtDuration">Time Allowed</label><select id="cbtDuration"><option value="20">20 minutes</option><option value="30" selected>30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1 hour 30 minutes</option></select></div></div>
           <button class="btn btn-primary" onclick="cbtStart()">Start Examination →</button>
         </div>
-        <div class="card"><h2>📊 Weekly performance</h2><p class="muted">Individual CBT scores remain confidential until the admin publishes the weekly report.</p>${state.weeklyLeaderboardPublished ? `<button class="btn btn-primary" onclick="setView('student-leaderboard')">View published leaderboard &amp; my report →</button>` : `<div class="lb lb-tip"><p>🔒 Your weekly scores and ranking will be revealed when the admin publishes the results.</p></div>`}</div>`;
+        <div class="card"><h2>📊 Weekly performance</h2><p class="muted">Individual CBT scores remain confidential until the admin publishes the weekly report.</p>${state.weeklyLeaderboardPublished ? `<button class="btn btn-primary" onclick="setView('student-leaderboard')">View published leaderboard &amp; my report →</button>` : `<div class="lb lb-tip"><p>🔒 Your weekly scores and ranking will be revealed when the admin publishes the results.</p></div>`}</div>${results.slice().reverse().map(renderCbtResultCard).join('')}`;
+    }
+
+    function renderCbtResultCard(result){
+      const attempted=(result.answers||[]).filter(a=>a.chosenIndex!==null).length;
+      const accuracy=attempted?Math.round(result.correct/attempted*100):0;
+      return `<section class="card cbt-result-card" id="cbt-result-${escapeHtml(result.id)}">
+        <div class="qa-top"><div><span class="badge">SUBMITTED RESULT</span><h2>${escapeHtml(result.subjectName)}</h2><p class="muted">${escapeHtml(result.dateLabel||'')}</p></div><button class="btn btn-outline btn-sm" onclick="downloadCbtCorrection('${escapeHtml(result.id)}')">⬇ Download correction PDF</button></div>
+        <div class="stat-grid"><div class="stat-box"><div class="stat-val">${result.correct}/${result.total}</div><div class="stat-lbl">Correct answers</div></div><div class="stat-box"><div class="stat-val">${result.score}%</div><div class="stat-lbl">Score</div></div><div class="stat-box"><div class="stat-val">${accuracy}%</div><div class="stat-lbl">Accuracy</div></div><div class="stat-box"><div class="stat-val">${Math.round((result.durationSeconds||0)/60)} min</div><div class="stat-lbl">Time used</div></div></div>
+        ${(result.answers||[]).map((a,i)=>`<div class="question-review mt-2"><h3>${i+1}. ${fmtQ(a.question||'')}</h3><p class="muted">${escapeHtml(a.topicTitle||'')} ${a.subtopicTitle?'· '+escapeHtml(a.subtopicTitle):''}</p>${(a.options||[]).map((o,j)=>`<div class="option-btn ${j===a.correctIndex?'correct':j===a.chosenIndex&&!a.isCorrect?'wrong':''}" style="cursor:default"><span><b>${String.fromCharCode(65+j)}.</b> ${escapeHtml(o)}</span><span>${j===a.correctIndex?'✓ Correct':j===a.chosenIndex&&!a.isCorrect?'✕ Your answer':''}</span></div>`).join('')}<div class="explanation-panel ${a.isCorrect?'right':'wrong'}"><strong>${a.isCorrect?'Correct.':'Incorrect. Correct answer: '+String.fromCharCode(65+(a.correctIndex||0))+'.'}</strong><p class="mt-1">${escapeHtml(a.explanation||'')}</p></div></div>`).join('')}
+      </section>`;
+    }
+    function downloadCbtCorrection(id){
+      const result=(state.studentCbtResults?.[state.currentStudent?.name]||[]).find(x=>x.id===id);
+      if(!result)return showToast('Correction not found.');
+      const w=window.open('','_blank'); if(!w)return showToast('Allow pop-ups to create your PDF correction.');
+      const body=(result.answers||[]).map((a,i)=>`<article><h3>${i+1}. ${escapeHtml(a.question||'')}</h3>${(a.options||[]).map((o,j)=>`<p style="color:${j===a.correctIndex?'#15803d':j===a.chosenIndex&&!a.isCorrect?'#b91c1c':'#222'}">${String.fromCharCode(65+j)}. ${escapeHtml(o)} ${j===a.correctIndex?'✓ Correct':j===a.chosenIndex&&!a.isCorrect?'— Your answer':''}</p>`).join('')}<p><b>Explanation:</b> ${escapeHtml(a.explanation||'')}</p></article>`).join('');
+      w.document.write(`<html><head><title>${escapeHtml(result.subjectName)} CBT Correction</title><style>body{font:14px Arial;padding:24px;color:#111}h1{color:#1d4ed8}article{page-break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}p{margin:5px 0}</style></head><body><h1>Destiny Helper — CBT Correction</h1><h2>${escapeHtml(result.subjectName)}</h2><p>Score: ${result.correct}/${result.total} (${result.score}%) · ${escapeHtml(result.dateLabel||'')}</p>${body}</body></html>`);
+      w.document.close();
     }
     function cbtStart() {
       const subject = state.subjects.find(x=>x.id===document.getElementById('cbtSubject')?.value);
       if(!subject) return showToast('Please select a subject.');
-      const pool = allSubjectQuestions(subject);
+      const pool = allSubjectQuestions(subject).filter(q=>Array.isArray(q.options)&&q.options.length>=2&&Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<q.options.length);
       if(!pool.length) return showToast('There are no questions available for this subject yet.');
       const requested = document.getElementById('cbtCount').value;
       const count = requested==='all'?pool.length:Math.min(Number(requested),pool.length);
       const shuffled = pool.slice(); for (let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];} const questions = shuffled.slice(0,count);
-      const testQuestions = questions.map(q=>{ const copy=JSON.parse(JSON.stringify(q)); const pairs=copy.options.map((v,i)=>({v,correct:i===copy.correctIndex})); for(let i=pairs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pairs[i],pairs[j]]=[pairs[j],pairs[i]];} copy.options=pairs.map(x=>x.v); copy.correctIndex=pairs.findIndex(x=>x.correct); return copy; });
+      const positionPools={}; questions.forEach(q=>{const n=q.options.length;(positionPools[n]||(positionPools[n]=[])).push(...Array.from({length:n},(_,i)=>i));}); Object.values(positionPools).forEach(pool=>{for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}}); const positionUse={}; const testQuestions = questions.map(q=>{ const copy=JSON.parse(JSON.stringify(q)); const n=copy.options.length; const target=(positionPools[n]||[])[positionUse[n]||0]??Math.floor(Math.random()*n); positionUse[n]=(positionUse[n]||0)+1; const correct=copy.options[copy.correctIndex]; const wrong=copy.options.filter((v,i)=>i!==copy.correctIndex); for(let i=wrong.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[wrong[i],wrong[j]]=[wrong[j],wrong[i]];} const opts=wrong.slice(); opts.splice(target,0,correct); copy.options=opts; copy.correctIndex=target; return copy; });
       const duration = Number(document.getElementById('cbtDuration').value)*60;
       state.activeCbt={id:'cbt-'+Date.now(),studentName:state.currentStudent?.name,subjectId:subject.id,subjectName:subject.name,questions:testQuestions,answers:{},index:0,startedAt:Date.now(),endsAt:Date.now()+duration*1000,submitted:false};
       saveState(); render(); startCbtTicker();
@@ -2884,10 +2928,11 @@
       const a=state.activeCbt;if(!a||a.submitted)return;clearInterval(cbtTicker);
       const correct=a.questions.filter(q=>a.answers[q.id]===q.correctIndex).length;
       const durationSeconds=Math.max(0,Math.round((Date.now()-a.startedAt)/1000));
-      const result={id:a.id,subjectId:a.subjectId,subjectName:a.subjectName,total:a.questions.length,correct,score:Math.round(correct/a.questions.length*100),durationSeconds,ts:Date.now(),dateLabel:new Date().toLocaleString(),autoSubmitted:auto,answers:a.questions.map(q=>({questionId:q.id,question:q.prompt,chosenIndex:a.answers[q.id]??null,correctIndex:q.correctIndex,isCorrect:a.answers[q.id]===q.correctIndex,explanation:q.explanation}))};
+      const attempted=Object.keys(a.answers||{}).length; const result={id:a.id,subjectId:a.subjectId,subjectName:a.subjectName,total:a.questions.length,attempted,correct,accuracy:attempted?Math.round(correct/attempted*100):0,score:Math.round(correct/a.questions.length*100),durationSeconds,ts:Date.now(),dateLabel:new Date().toLocaleString(),autoSubmitted:auto,answers:a.questions.map(q=>({questionId:q.id,question:q.prompt,options:q.options.slice(),topicTitle:q.topicTitle||'',subtopicTitle:q.subtopicTitle||'',chosenIndex:a.answers[q.id]??null,correctIndex:q.correctIndex,isCorrect:a.answers[q.id]===q.correctIndex,explanation:q.explanation||'Review the lesson notes for this topic.'}))};
       const name=a.studentName;
-      if(name){state.studentCbtResults[name]=state.studentCbtResults[name]||[];state.studentCbtResults[name].push(result);pushNotif(name,{kind:'info',title:'CBT submission received',text:`Your ${a.subjectName} examination has been submitted. Scores will remain hidden until the weekly report is published.`,target:{view:'student-cbt'}});}
-      state.activeCbt=null;saveState();render();showToast(auto?'Time is up. Your examination was submitted automatically.':'Your examination has been submitted.');
+      if(name){state.studentCbtResults[name]=state.studentCbtResults[name]||[];state.studentCbtResults[name].push(result);pushNotif(name,{kind:'info',title:'CBT submission received',text:`Your ${a.subjectName} CBT is submitted. Score: ${correct}/${a.questions.length} (${Math.round(correct/a.questions.length*100)}%). Tap to review your solutions.`,target:{view:'student-cbt',resultId:result.id}});}
+      if(name) pushNotif('Admin',{kind:'info',title:'New CBT submission',text:`${name} submitted ${a.subjectName}: ${correct}/${a.questions.length} (${Math.round(correct/a.questions.length*100)}% score, ${attempted?Math.round(correct/attempted*100):0}% accuracy).`,target:{view:'admin-panel'}});
+      state.activeCbt=null;saveState();render();showToast(auto?'Time is up. Your examination was submitted automatically.':'Your examination has been submitted. Your score and solutions are now available below.');
     }
 
     function renderStudentQuestionsView() {
@@ -3605,19 +3650,34 @@
         const subjects=[...new Set(rs.map(r=>r.subjectName))]; const subtopics=new Set();
         rs.forEach(r=>(r.answers||[]).forEach(a=>{const q=findQuestion(a.questionId);if(q){for(const su of state.subjects)for(const tp of su.topics)for(const sb of tp.subtopics)if(sb.questions.some(x=>x.id===q.id))subtopics.add(sb.title);}}));
         const avg=total?Math.round(correct/total*100):0; const score= Math.round(avg*0.65 + Math.min(subjects.length/4,1)*20 + Math.min(total/100,1)*10 + Math.min(subtopics.size/12,1)*5);
-        rows.push({name:st.name,score,avg,total,correct,subjects,subjectCount:subjects.length,subtopics:[...subtopics],tests:rs.length});
+        const subjectBreakdown=subjects.map(subjectName=>{const sr=rs.filter(x=>x.subjectName===subjectName);const sc=sr.reduce((n,x)=>n+(x.correct||0),0);const stotal=sr.reduce((n,x)=>n+(x.total||0),0);return {subjectName,correct:sc,total:stotal,score:stotal?Math.round(sc/stotal*100):0,tests:sr.length};});
+        rows.push({name:st.name,score,avg,total,correct,subjects,subjectCount:subjects.length,subjectBreakdown,subtopics:[...subtopics],tests:rs.length});
       }
       return rows.sort((a,b)=>b.score-a.score||b.avg-a.avg||b.total-a.total||a.name.localeCompare(b.name)).map((r,i)=>({...r,rank:i+1}));
     }
-    function renderWeeklyAdminPanel(){ const w=weekBounds(); const rows=weeklyRows(); const pub=state.weeklyLeaderboardPublished; return `<div class="card"><div class="qa-top"><div><h2>🏆 Weekly Leaderboard</h2><p class="muted">Week: ${escapeHtml(w.label)} · Scores remain private until published.</p></div><span class="badge">${rows.length} participants</span></div><p class="muted">Ranking uses average accuracy (65%), completion of up to four subjects (20%), question volume (10%) and topic coverage (5%).</p><div class="btn-row mt-1"><button class="btn btn-admin" onclick="publishWeeklyLeaderboard()">Publish this week's results &amp; explanations</button>${pub?`<span class="badge">Last published: ${escapeHtml(pub.publishedLabel||'')}</span>`:''}</div></div>`; }
+    function renderWeeklyAdminPanel(){ const w=weekBounds(); const rows=weeklyRows(); const pub=state.weeklyLeaderboardPublished; return `<div class="card"><div class="qa-top"><div><h2>🏆 Weekly Leaderboard</h2><p class="muted">Week: ${escapeHtml(w.label)} · Scores remain private until published.</p></div><span class="badge">${rows.length} participants</span></div><p class="muted">Ranking uses average accuracy (65%), completion of up to four subjects (20%), question volume (10%) and topic coverage (5%).</p><div class="btn-row mt-1"><button class="btn btn-admin" onclick="publishWeeklyLeaderboard()">Publish this week's results &amp; explanations</button>${pub?`<span class="badge">Last published: ${escapeHtml(pub.publishedLabel||'')}</span><button class="btn btn-danger btn-sm" onclick="deleteWeeklyLeaderboard()">Delete published leaderboard</button>`:''}</div></div>`; }
     function publishWeeklyLeaderboard(){ if(state.portal!=='admin')return; const w=weekBounds(),rows=weeklyRows(); if(!rows.length)return showToast('There are no CBT submissions for this week yet.'); if(!confirm(`Publish the weekly leaderboard for ${rows.length} student(s)? Their scores and personalised reports will become visible.`))return;
       const reports={}; rows.forEach(r=>{const tests=(state.studentCbtResults?.[r.name]||[]).filter(x=>(x.ts||0)>=w.start&&(x.ts||0)<w.end); reports[r.name]={...r,tests:tests.map(t=>({id:t.id,subjectName:t.subjectName,score:t.score,correct:t.correct,total:t.total,answers:t.answers||[]}))};});
       state.weeklyLeaderboardPublished={weekStart:w.start,weekEnd:w.end,weekLabel:w.label,publishedAt:Date.now(),publishedLabel:new Date().toLocaleString(),rows,reports};
       for(const r of state.registeredStudents) pushNotif(r.name,{kind:'commend',title:'🏆 Weekly CBT leaderboard published',text:`The weekly results for ${w.label} are now available. Tap to view your personalised report and class ranking.`,target:{view:'student-leaderboard'}});
       saveState();render();showToast('Weekly leaderboard published and students notified.');
     }
-    function renderWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(!p)return `<div class="card"><h2>Weekly leaderboard</h2><p class="muted">The admin has not published this week's results yet.</p></div>`;const me=state.currentStudent?.name;const mine=p.reports?.[me];return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-cbt')">CBT Centre</span><span>/</span><span>Weekly leaderboard</span></div><div class="card" id="weeklyLeaderboardCard"><div class="qa-top"><div><span class="badge">DESTINY HELPER · WEEKLY REPORT</span><h1>🏆 Weekly Leaderboard</h1><p class="muted">${escapeHtml(p.weekLabel)} · Published ${escapeHtml(p.publishedLabel)}</p></div><button class="btn btn-primary" onclick="saveLeaderboardImage()">⬇ Save as image</button></div><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Rank</th><th align="left">Student</th><th>Score</th><th>Subjects</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${p.rows.map(r=>`<tr style="border-top:1px solid var(--border);background:${r.name===me?'#eff6ff':'transparent'}"><td style="padding:10px">${r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':r.rank}</td><td>${escapeHtml(r.name)} ${r.name===me?'(You)':''}</td><td align="center"><b>${r.score}</b></td><td align="center">${r.subjectCount}/4</td><td align="center">${r.avg}%</td><td align="center">${r.total}</td></tr>`).join('')}</tbody></table></div></div>${mine?`<div class="card"><h2>📘 Your Personal Weekly Report</h2><div class="stat-grid"><div class="stat-box"><div class="stat-val">#${mine.rank}</div><div class="stat-lbl">Class rank</div></div><div class="stat-box"><div class="stat-val">${mine.avg}%</div><div class="stat-lbl">Average accuracy</div></div><div class="stat-box"><div class="stat-val">${mine.subjectCount}/4</div><div class="stat-lbl">Subjects completed</div></div><div class="stat-box"><div class="stat-val">${mine.total}</div><div class="stat-lbl">Questions attempted</div></div></div><h3 class="mt-2">Subjects and scores</h3>${mine.tests.map(t=>`<div class="note-item"><b>${escapeHtml(t.subjectName)} — ${t.score}%</b><p>${t.correct}/${(t.answers||[]).filter(a=>a.chosenIndex!==null).length} attempted answers correct · ${t.total} questions in test</p><details><summary>Review questions and explanations</summary>${t.answers.map((a,i)=>`<p class="mt-1"><b>${i+1}. ${escapeHtml(a.question||'')}</b><br>${a.chosenIndex===null?'Not answered':`Your answer: ${String.fromCharCode(65+a.chosenIndex)}`} · Correct: ${String.fromCharCode(65+a.correctIndex)} · ${a.isCorrect?'Correct':'Incorrect'}<br><span class="muted">${escapeHtml(a.explanation||'Explanation not provided.')}</span></p>`).join('')}</details></div>`).join('')}<h3 class="mt-2">Topics covered</h3><p>${mine.subtopics.map(escapeHtml).join(' · ')||'No topic metadata available.'}</p></div>`:'<div class="card"><p class="muted">Your personal report is not available in this published snapshot.</p></div>'}`;}
-    function saveLeaderboardImage(){const p=state.weeklyLeaderboardPublished;if(!p)return;const rows=p.rows;const c=document.createElement('canvas');c.width=1200;c.height=Math.max(520,230+rows.length*62);const x=c.getContext('2d');x.fillStyle='#f3f6ff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#173ea5';x.fillRect(0,0,c.width,165);x.fillStyle='#fff';x.font='bold 48px Arial';x.fillText('DESTINY HELPER',55,65);x.font='bold 38px Arial';x.fillText('WEEKLY CBT LEADERBOARD',55,120);x.fillStyle='#1e293b';x.font='22px Arial';x.fillText(p.weekLabel+'  |  Published '+p.publishedLabel,55,205);x.font='bold 20px Arial';x.fillText('RANK',60,265);x.fillText('STUDENT',180,265);x.fillText('SCORE',700,265);x.fillText('SUBJECTS',840,265);x.fillText('ACCURACY',1010,265);rows.forEach((r,i)=>{const y=305+i*62;x.fillStyle=i%2?'#fff':'#e7edff';x.fillRect(45,y-32,1110,54);x.fillStyle='#15213b';x.font='22px Arial';x.fillText(String(r.rank),70,y);x.fillText(r.name.slice(0,30),180,y);x.fillText(String(r.score),725,y);x.fillText(r.subjectCount+'/4',865,y);x.fillText(r.avg+'%',1040,y);});const a=document.createElement('a');a.download='Destiny-Helper-Weekly-Leaderboard.png';a.href=c.toDataURL('image/png');a.click();}
+    function deleteWeeklyLeaderboard(){
+      if(state.portal!=='admin'||!state.weeklyLeaderboardPublished)return;
+      if(!confirm('Delete the currently published weekly leaderboard? Students will no longer see it. You can correct records and publish again.'))return;
+      state.weeklyLeaderboardPublished=null;saveState();render();showToast('Published leaderboard deleted. You can publish it again when ready.');
+    }
+    function renderWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(!p)return `<div class="card"><h2>Weekly leaderboard</h2><p class="muted">The admin has not published this week's results yet.</p></div>`;const me=state.currentStudent?.name;const mine=p.reports?.[me];return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-cbt')">CBT Centre</span><span>/</span><span>Weekly leaderboard</span></div><div class="card" id="weeklyLeaderboardCard"><div class="qa-top"><div><span class="badge">DESTINY HELPER · WEEKLY REPORT</span><h1>🏆 Weekly Leaderboard</h1><p class="muted">${escapeHtml(p.weekLabel)} · Published ${escapeHtml(p.publishedLabel)}</p></div><button class="btn btn-primary" onclick="saveLeaderboardImage()">⬇ Save as image</button></div><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Rank</th><th align="left">Student</th><th>Score</th><th>Subject scores</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${p.rows.map(r=>`<tr style="border-top:1px solid var(--border);background:${r.name===me?'#eff6ff':'transparent'}"><td style="padding:10px">${r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':r.rank}</td><td>${escapeHtml(r.name)} ${r.name===me?'(You)':''}</td><td align="center"><b>${r.score}</b></td><td align="left">${(r.subjectBreakdown||[]).map(x=>`${escapeHtml(x.subjectName)}: ${x.score}%`).join('<br>')}</td><td align="center">${r.avg}%</td><td align="center">${r.total}</td></tr>`).join('')}</tbody></table></div></div>${mine?`<div class="card"><h2>📘 Your Personal Weekly Report</h2><div class="stat-grid"><div class="stat-box"><div class="stat-val">#${mine.rank}</div><div class="stat-lbl">Class rank</div></div><div class="stat-box"><div class="stat-val">${mine.avg}%</div><div class="stat-lbl">Average accuracy</div></div><div class="stat-box"><div class="stat-val">${mine.subjectCount}</div><div class="stat-lbl">Subjects completed</div></div><div class="stat-box"><div class="stat-val">${mine.total}</div><div class="stat-lbl">Questions attempted</div></div></div><h3 class="mt-2">Subjects and scores</h3>${mine.tests.map(t=>`<div class="note-item"><b>${escapeHtml(t.subjectName)} — ${t.score}%</b><p>${t.correct}/${(t.answers||[]).filter(a=>a.chosenIndex!==null).length} attempted answers correct · ${t.total} questions in test</p><details><summary>Review questions and explanations</summary>${t.answers.map((a,i)=>`<p class="mt-1"><b>${i+1}. ${escapeHtml(a.question||'')}</b><br>${a.chosenIndex===null?'Not answered':`Your answer: ${String.fromCharCode(65+a.chosenIndex)}`} · Correct: ${String.fromCharCode(65+a.correctIndex)} · ${a.isCorrect?'Correct':'Incorrect'}<br><span class="muted">${escapeHtml(a.explanation||'Explanation not provided.')}</span></p>`).join('')}</details></div>`).join('')}<h3 class="mt-2">Topics covered</h3><p>${mine.subtopics.map(escapeHtml).join(' · ')||'No topic metadata available.'}</p></div>`:'<div class="card"><p class="muted">Your personal report is not available in this published snapshot.</p></div>'}`;}
+    function saveLeaderboardImage(){
+      const p=state.weeklyLeaderboardPublished;if(!p)return;const rows=p.rows;
+      const rowH=96, c=document.createElement('canvas');c.width=1500;c.height=Math.max(560,300+rows.length*rowH);
+      const x=c.getContext('2d');x.fillStyle='#f3f6ff';x.fillRect(0,0,c.width,c.height);
+      x.fillStyle='#173ea5';x.fillRect(0,0,c.width,180);x.fillStyle='#fff';x.font='bold 48px Arial';x.fillText('DESTINY HELPER',55,70);x.font='bold 38px Arial';x.fillText('WEEKLY CBT LEADERBOARD',55,130);
+      x.fillStyle='#1e293b';x.font='22px Arial';x.fillText(p.weekLabel+'  |  Published '+p.publishedLabel,55,225);
+      x.font='bold 20px Arial';x.fillText('RANK',60,285);x.fillText('STUDENT',170,285);x.fillText('WEEKLY SCORE',650,285);x.fillText('SUBJECT SCORES',850,285);x.fillText('ACCURACY',1320,285);
+      rows.forEach((r,i)=>{const y=330+i*rowH;x.fillStyle=i%2?'#fff':'#e7edff';x.fillRect(45,y-34,1410,rowH-8);x.fillStyle='#15213b';x.font='bold 22px Arial';x.fillText(String(r.rank),70,y);x.font='22px Arial';x.fillText(r.name.slice(0,28),170,y);x.font='bold 24px Arial';x.fillText(String(r.score),690,y);x.font='16px Arial';(r.subjectBreakdown||[]).slice(0,4).forEach((sub,j)=>x.fillText(sub.subjectName+': '+sub.score+'%',850,y-18+j*19));x.font='22px Arial';x.fillText(r.avg+'%',1350,y);});
+      const a=document.createElement('a');a.download='Destiny-Helper-Weekly-Leaderboard.png';a.href=c.toDataURL('image/png');a.click();
+    }
     // Basic four-function calculator, available only inside an active CBT.
     function toggleCbtCalculator(force){const el=document.getElementById('cbtCalculator');if(!el)return;el.style.display=force===false?'none':el.style.display==='none'?'block':'none';}
     function cbtCalcKey(k){const d=document.getElementById('cbtCalcDisplay');if(!d)return;let v=d.value||'0';if(k==='C'){d.value='0';return;}if(k==='⌫'){d.value=v.length>1?v.slice(0,-1):'0';return;}if(k==='='){try{const safe=v.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-');if(!/^[0-9+*/(). -]+$/.test(safe))throw 0;const n=Function('"use strict";return ('+safe+')')();d.value=Number.isFinite(n)?String(Math.round(n*1e8)/1e8):'Error';}catch{d.value='Error';}return;}d.value=(v==='0'&&/[0-9]/.test(k))?k:v+k;}
@@ -3676,7 +3736,7 @@
       const cbtResultsHtml = cbtResults.length ? `<div class="hist-scroll">${cbtResults.slice().reverse().map(r => `
         <div class="note-item" id="admin-cbt-${escapeHtml(r.id)}">
           <div class="qa-top"><strong>${escapeHtml(r.subjectName)} CBT</strong><span class="badge">${r.score}%</span></div>
-          <p class="muted">${r.correct}/${r.total} correct · ${escapeHtml(r.dateLabel || '')} · ${r.autoSubmitted ? 'Auto-submitted' : 'Submitted by student'}</p>
+          <p class="muted">${r.correct}/${r.total} correct · ${r.accuracy??Math.round((r.correct/Math.max(1,(r.answers||[]).filter(a=>a.chosenIndex!==null).length))*100)}% accuracy · ${escapeHtml(r.dateLabel || '')} · ${r.autoSubmitted ? 'Auto-submitted' : 'Submitted by student'}</p>
           ${(r.feedback||[]).map(f=>`<div class="lb lb-tip mt-1"><b>Feedback sent · ${escapeHtml(f.time||'')}</b><p>${escapeHtml(f.text||'')}</p></div>`).join('')}
           <div class="form-group mt-1"><label for="cbt-feedback-${escapeHtml(r.id)}">Comment on this examination</label><textarea id="cbt-feedback-${escapeHtml(r.id)}" placeholder="Give specific feedback on this student's performance..."></textarea></div>
           <button type="button" class="btn btn-admin btn-sm" data-name="${escapeHtml(sName)}" data-result="${escapeHtml(r.id)}" onclick="commentOnCbtResult(this.dataset.name,this.dataset.result)">Send feedback to student</button>
@@ -3734,6 +3794,8 @@
 
 
         ${rosterHtml}
+        ${renderDeletedStudentsPanel()}
+        <div class="card"><h2>📲 App update control</h2><p class="muted">GitHub Pages updates normally appear automatically when students next open the app online. Use this control when you want to force an update notice for everyone.</p><div class="btn-row"><button class="btn btn-admin" onclick="triggerAppUpdate(true)">Require app update for all students</button><button class="btn btn-outline" onclick="triggerAppUpdate(false)">Clear update requirement</button></div></div>
         ${renderWeeklyAdminPanel()}
 
         ${
@@ -3965,31 +4027,52 @@
         danger: true,
         confirmLabel: "Delete student",
         bodyHtml: `<p><strong>${escapeHtml(name)}</strong> will be removed from the class.</p>
-          <p class="muted mt-1">This permanently deletes their registration, ${att} recorded attempt(s), your notes about them, private chat history, notifications, and any Q&amp;A posts they wrote. This cannot be undone.</p>`,
+          <p class="muted mt-1">This disables the student's login and moves the account to Deleted Students. Their records will be retained so you can restore the account later.</p>`,
         onConfirm: () => deleteStudent(name)
       });
     }
 
-    function deleteStudent(name) {
-      state.registeredStudents = state.registeredStudents.filter((s) => s.name !== name);
-      delete state.studentAttempts[name];
-      delete state.studentNotes[name];
-      delete state.privateChats[name];
-      state.notifications = (state.notifications || []).filter((n) => n.to !== name);
-      state.qaPosts = (state.qaPosts || [])
-        .filter((p) => p.author !== name)
-        .map((p) => ({
-          ...p,
-          comments: (p.comments || [])
-            .filter((c) => c.author !== name)
-            .map((c) => ({ ...c, replies: (c.replies || []).filter((r) => r.author !== name) }))
-        }));
+    async function deleteStudent(name) {
+      const rec = state.registeredStudents.find(s => s.name === name);
+      if (!rec) return;
+      const archived = { name, profile: { ...rec }, attempts: state.studentAttempts[name] || {}, cbtResults: state.studentCbtResults?.[name] || [], notes: state.studentNotes[name] || [], privateChat: state.privateChats[name] || [], deletedAt: Date.now() };
+      if (window.cloud?.ready) {
+        try { await window.cloud.softDeleteStudent(name, archived); }
+        catch (e) { console.error(e); return showToast('Could not archive this account on the server. Nothing was deleted. Check your connection and try again.'); }
+      }
+      state.deletedStudents = (state.deletedStudents || []).filter(x => x.name !== name);
+      state.deletedStudents.unshift(archived);
+      state.registeredStudents = state.registeredStudents.filter(s => s.name !== name);
       if (state.selectedStudentForAdmin === name) state.selectedStudentForAdmin = "";
       if (state.activePrivateChatStudent === name) state.activePrivateChatStudent = "";
-      if (state.currentStudent?.name === name) { state.currentStudent = null; }
-      saveState();
-      render();
-      showToast(`${name} was deleted.`);
+      if (state.currentStudent?.name === name) { state.currentStudent = null; state.portal = "form"; state.view = "form"; }
+      saveState(); render(); showToast(`${name}'s login has been disabled. You can restore the account from Deleted Students.`);
+    }
+
+    function renderDeletedStudentsPanel() {
+      const rows = state.deletedStudents || [];
+      return `<div class="card"><div class="qa-top"><div><h2>🗑 Deleted Students</h2><p class="muted">Deleted accounts cannot log in. Restore an account to allow access again.</p></div><span class="badge">${rows.length}</span></div>${rows.length ? rows.map(x => `<div class="roster-row"><div class="roster-main"><span class="avatar">${escapeHtml(initials(x.name))}</span><span class="roster-text"><strong>${escapeHtml(x.name)}</strong><small>Deleted ${new Date(x.deletedAt || Date.now()).toLocaleDateString()}</small></span></div><button class="btn btn-admin btn-sm" data-name="${escapeHtml(x.name)}" onclick="restoreDeletedStudent(this.dataset.name)">Restore</button></div>`).join('') : '<p class="muted">No deleted student accounts.</p>'}</div>`;
+    }
+
+    async function restoreDeletedStudent(name) {
+      const archived = (state.deletedStudents || []).find(x => x.name === name);
+      if (!archived) return showToast('Deleted account not found.');
+      if (window.cloud?.ready) {
+        try { await window.cloud.restoreStudent(name); }
+        catch (e) { console.error(e); return showToast('Could not restore from cloud. Check your connection and try again.'); }
+      }
+      state.deletedStudents = state.deletedStudents.filter(x => x.name !== name);
+      if (!state.registeredStudents.some(s => s.name === name)) state.registeredStudents.push(archived.profile || { name });
+      state.studentAttempts[name] = archived.attempts || {};
+      state.studentCbtResults = state.studentCbtResults || {}; state.studentCbtResults[name] = archived.cbtResults || [];
+      state.studentNotes[name] = archived.notes || []; state.privateChats[name] = archived.privateChat || [];
+      saveState(); render(); showToast(`${name} has been restored and can log in again.`);
+    }
+
+    async function triggerAppUpdate(required) {
+      if (state.portal !== 'admin' || !window.cloud?.ready) return showToast('Connect to Firebase before changing update settings.');
+      try { await window.cloud.setUpdateRequired(required); showToast(required ? 'Update requirement sent. Students will be asked to update when they open the app.' : 'Update requirement cleared.'); }
+      catch (e) { console.error(e); showToast('Could not update app settings. Check your connection.'); }
     }
 
     function confirmResetStudent(name) {
@@ -4345,7 +4428,7 @@
   </script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, collectionGroup, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, setDoc, updateDoc, deleteDoc, collection, collectionGroup, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
   import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
   const firebaseConfig = {
@@ -4366,6 +4449,7 @@
 
   let db = null, role = null, me = null, unsubs = [], pushTimer = null, renderTimer = null, lastSecs = {};
   const synced = { groups: {}, chat: {}, notifs: {}, qa: {}, questions: {} };
+  let deletedSnapshotReady = false, updateNoticeShown = false;
 
   let auth = null, authPromise = null, startToken = 0;
   try {
@@ -4425,10 +4509,8 @@
       d.groups[id + "|attempts"] = { id, field: "attempts", val: s.studentAttempts[r.name] || {} };
       d.groups[id + "|cbtResults"] = { id, field: "cbtResults", val: s.studentCbtResults?.[r.name] || [] };
       const published = s.weeklyLeaderboardPublished;
-      if (published) {
-        const studentSnapshot = { ...published, reports: published.reports?.[r.name] ? { [r.name]: published.reports[r.name] } : {} };
-        d.groups[id + "|weeklyLeaderboard"] = { id, field: "weeklyLeaderboard", val: studentSnapshot };
-      }
+      const studentSnapshot = published ? { ...published, reports: published.reports?.[r.name] ? { [r.name]: published.reports[r.name] } : {} } : null;
+      d.groups[id + "|weeklyLeaderboard"] = { id, field: "weeklyLeaderboard", val: studentSnapshot };
       d.groups[id + "|notes"] = { id, field: "notes", val: s.studentNotes[r.name] || [] };
       d.groups[id + "|secs"] = { id, field: "studySeconds", val: r.studySeconds || 0, throttle: true };
     }
@@ -4525,7 +4607,7 @@
     if (!s.studentCbtResults) s.studentCbtResults = {};
     const cj = sj(data.cbtResults || []);
     if (synced.groups[id + "|cbtResults"] !== cj) { s.studentCbtResults[rec.name] = data.cbtResults || []; synced.groups[id + "|cbtResults"] = cj; }
-    const wj=sj(data.weeklyLeaderboard||null); if(synced.groups[id+"|weeklyLeaderboard"]!==wj){if(role==="student" && data.weeklyLeaderboard)s.weeklyLeaderboardPublished=data.weeklyLeaderboard;synced.groups[id+"|weeklyLeaderboard"]=wj;}
+    const wj=sj(data.weeklyLeaderboard||null); if(synced.groups[id+"|weeklyLeaderboard"]!==wj){if(role==="student")s.weeklyLeaderboardPublished=data.weeklyLeaderboard||null;synced.groups[id+"|weeklyLeaderboard"]=wj;}
     const nj = sj(data.notes || []);
     if (synced.groups[id + "|notes"] !== nj) { s.studentNotes[rec.name] = data.notes || []; synced.groups[id + "|notes"] = nj; }
     const sec = data.studySeconds || 0, sjv = sj(sec);
@@ -4559,10 +4641,13 @@
     if (removed) { delete synced[kind][id]; }
     else { const j = sj(data); if (synced[kind][id] === j) return false; synced[kind][id] = j; }
     if (kind === "notifs") {
-      const existed = (s.notifications || []).some(n => n.id === id);
+      const previous = (s.notifications || []).find(n => n.id === id);
+      const existed = !!previous;
       s.notifications = (s.notifications || []).filter((n) => n.id !== id);
       if (!removed) {
-        s.notifications.push(data);
+        const merged = previous?.read ? { ...data, read: true, readAt: previous.readAt || Date.now() } : data;
+        s.notifications.push(merged);
+        if (previous?.read && !data.read) schedulePush();
         if (!existed && data.ts && Date.now() - data.ts < 120000) showSystemNotification(data);
       }
       s.notifications.sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -4576,6 +4661,19 @@
       App.rebuild();
     }
     return true;
+  }
+
+  function applyUpdateControl(snap) {
+    if (!snap.exists()) return;
+    const v = snap.data();
+    if (role !== 'admin' && v.required && !updateNoticeShown && localStorage.getItem('dhForcedUpdateAt') !== String(v.updatedAt || 'required')) {
+      updateNoticeShown = true;
+      localStorage.setItem('dhForcedUpdateAt', String(v.updatedAt || 'required'));
+      setTimeout(() => {
+        alert(v.message || 'A new version of Destiny Helper is available. The app will refresh now.');
+        if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(reg => reg?.update()).finally(() => setTimeout(() => location.reload(), 500)); else location.reload();
+      }, 500);
+    }
   }
 
   function listen(q, handler) {
@@ -4607,6 +4705,7 @@
       listen(collection(db, "students"), (snap) => changes(snap, (c, rm) => rm ? removeStudentLocal(c.doc.id) : applyStudentDoc(c.doc.id, c.doc.data())));
       listen(collectionGroup(db, "chat"), (snap) => changes(snap, (c, rm) => applyChat(c.doc.id, c.doc.ref.parent.parent.id, c.doc.data(), rm)));
       listen(query(collection(db, "notifs"), where("to", "==", "Admin")), flat("notifs"));
+      listen(collection(db, 'deletedStudents'), snap => { const a=[]; snap.forEach(d => { const v=d.data(); a.push(v.localArchive || { name:v.name, profile:v.profile, deletedAt:v.deletedAt }); }); App.st().deletedStudents=a; });
     } else {
       const id = slug(name);
       unsubs.push(onSnapshot(doc(db, "students", id), (snap) => {
@@ -4635,10 +4734,23 @@
     explain,
     async studentExists(name) { return !!(await this.fetchStudent(name)); },
     async fetchStudent(name) {
-      // never hang: give the server 6 seconds in total, then fail with a readable error
-      const work = (async () => { await authSoft(); const s = await getDoc(doc(db, "students", slug(name))); return s.exists() ? s.data() : null; })();
+      const work = (async () => { await authSoft(); const id = slug(name); const s = await getDocFromServer(doc(db, "students", id)); if (s.exists()) return s.data(); const gone = await getDocFromServer(doc(db, "deletedStudents", id)); return gone.exists() ? { __deletedStudent: true, name: gone.data().name || name } : null; })();
       return Promise.race([work, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { code: lastAuthError ? (lastAuthError.code || "auth/timeout") : "auth/timeout" })), 6000))]);
     },
+    async softDeleteStudent(name, localArchive) {
+      await authSoft(); const id = slug(name); const ref = doc(db, 'students', id); const snap = await getDocFromServer(ref);
+      const payload = snap.exists() ? snap.data() : {};
+      await setDoc(doc(db, 'deletedStudents', id), { name, profile: profVal(localArchive.profile || {}), studentData: clean(payload), localArchive: { name, profile: profVal(localArchive.profile || {}), deletedAt: localArchive.deletedAt || Date.now() }, deletedAt: Date.now(), disabled: true });
+      await deleteDoc(ref);
+    },
+    async restoreStudent(name) {
+      await authSoft(); const id = slug(name); const ref = doc(db, 'deletedStudents', id); const snap = await getDocFromServer(ref);
+      if (!snap.exists()) throw new Error('Deleted student record not found.');
+      const a = snap.data(); const restored = a.studentData && a.studentData.name ? a.studentData : { ...(a.profile || {}), name };
+      await setDoc(doc(db, 'students', id), clean(restored), { merge: true });
+      await deleteDoc(ref);
+    },
+    async setUpdateRequired(required) { await authSoft(); await setDoc(doc(db, 'appControl', 'updates'), { required: !!required, updatedAt: Date.now(), message: 'A new version of Destiny Helper is available. Please update before continuing.' }, { merge: true }); },
     adopt(data) { applyStudentDoc(slug(data.name), data); App.saveLocal(); },
     async savePushSubscription(subscription) {
       await authSoft();
@@ -4649,6 +4761,8 @@
     }
   };
 
+  authSoft().then(() => { if (db) onSnapshot(doc(db, 'appControl', 'updates'), applyUpdateControl, e => console.warn('app update control', e)); });
+
   const st0 = App.st();
   if (st0.portal === "admin") start("admin");
   else if (st0.portal === "student" && st0.currentStudent) start("student", st0.currentStudent.name);
@@ -4657,16 +4771,16 @@
 <script>
   // Offline support: saves the app and Firebase code on the phone after the first online visit
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-    const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register("sw.js").catch((e) => console.warn("sw", e));
+    let dhControllerReloading = false;
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(reg => {
+      // Check GitHub Pages for a newer service worker whenever the app is opened online.
+      if (navigator.onLine) reg.update().catch(() => {});
+    }).catch((e) => console.warn("sw", e));
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      // first install only: reload once so every file is saved for offline use
-      const a = document.activeElement;
-      const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-      if (!hadController && !typing && !sessionStorage.getItem("dhSwReload")) {
-        sessionStorage.setItem("dhSwReload", "1");
-        location.reload();
-      }
+      // A newly installed worker takes control immediately (skipWaiting in sw.js).
+      if (dhControllerReloading) return;
+      dhControllerReloading = true;
+      location.reload();
     });
   }
 </script>
