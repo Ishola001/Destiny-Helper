@@ -1778,16 +1778,21 @@
       let permission = Notification.permission;
       if (permission === 'default') { try { permission = await Notification.requestPermission(); } catch {} }
       if (permission !== 'granted') { showToast('Notifications were not enabled. Allow notifications in your phone settings, then try again.'); return; }
-      // No Firebase billing, Cloud Function, or FCM subscription is needed for live
-      // in-app alerts and system notifications while the portal is open.
-      showToast('Phone alerts are enabled. New messages will appear immediately while Destiny Helper is open.');
+      // Foreground/system alerts use the installed service worker where available.
+      // This does not create background push delivery when the app is fully closed.
+      try {
+        if ('serviceWorker' in navigator) await navigator.serviceWorker.ready;
+      } catch (e) { console.warn('Service worker not ready for notifications:', e); }
+      showToast('Phone notifications are enabled. New alerts can appear while Destiny Helper is open or active.');
     }
     function showSystemNotification(n) {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
       const title = n.title || 'Destiny Helper';
       const options = { body: n.text || 'You have a new notification.', icon: './icon-192.png', badge: './icon-192.png', tag: n.id || ('dh-'+Date.now()), data: { target:n.target || null } };
-      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-        navigator.serviceWorker.ready.then(reg => reg.showNotification(title, options)).catch(()=>{});
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready
+          .then(reg => reg.showNotification(title, options))
+          .catch((e) => { console.warn('Service-worker notification failed:', e); try { new Notification(title, options); } catch {} });
       } else {
         try { new Notification(title, options); } catch {}
       }
@@ -1875,7 +1880,16 @@
         read: false
       });
       if (state.notifications.length > 300) state.notifications.length = 300;
-      if (to === recipientName()) showSystemNotification(state.notifications[0]);
+      const created = state.notifications[0];
+      if (to === recipientName()) showSystemNotification(created);
+      // Write the notification immediately instead of waiting for the general
+      // 800 ms state-sync queue. The recipient's Firestore listener updates its bell.
+      if (window.cloud?.writeNotification) {
+        window.cloud.writeNotification(created).catch((e) => {
+          console.warn('Immediate notification write failed:', e);
+          showToast('Notification could not reach the other device. Check Firestore Rules and connection.');
+        });
+      }
     }
 
     function markNotifsWhere(to, fn) {
@@ -5148,13 +5162,16 @@
   }
 
   function listen(q, handler) {
-    unsubs.push(onSnapshot(q, (snap) => {
+    unsubs.push(onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
       window.__applyingRemote = true;
       try { handler(snap); App.saveLocal(); } finally { window.__applyingRemote = false; }
       pill("Synced ✓", true); renderSoon();
-    }, (e) => { console.warn("listen", e); pill("Sync problem", false); }));
+    }, (e) => { console.warn("Firestore realtime listener failed:", e); pill("Sync problem", false); }));
   }
-  const changes = (snap, fn) => snap.docChanges().forEach((c) => { if (c.doc.metadata && c.doc.metadata.hasPendingWrites) return; fn(c, c.type === "removed"); });
+  // Process local pending changes too. Firestore's own listener then reconciles
+  // them with the server acknowledgement; ignoring pending snapshots could leave
+  // the UI waiting for a later unrelated refresh.
+  const changes = (snap, fn) => snap.docChanges().forEach((c) => fn(c, c.type === "removed"));
   const flat = (kind) => (snap) => changes(snap, (c, rm) => applyFlat(kind, c.doc.id, c.doc.data(), rm));
 
   function stop() { startToken++; unsubs.forEach((u) => { try { u(); } catch {} }); unsubs = []; role = null; me = null; adminStudentsLoaded = false; adminStudentsSnapshotReady = false; deletedSnapshotReady = false; }
@@ -5267,6 +5284,14 @@
       const key = id + '/' + message.id;
       await setDoc(doc(db, 'students', id, 'chat', message.id), payload);
       synced.chat[key] = sj(payload);
+      return true;
+    },
+    async writeNotification(notification) {
+      await authSoft();
+      if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
+      const value = clean(notification);
+      await setDoc(doc(db, 'notifs', value.id), value);
+      synced.notifs[value.id] = sj(value);
       return true;
     },
     async savePublishedLeaderboards(items, deletedItems=[]) { await authSoft(); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), deletedItems: clean(deletedItems || []), updatedAt: Date.now() }, { merge:true }); },
