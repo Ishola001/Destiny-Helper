@@ -1388,11 +1388,21 @@
     // ---- Question bank helpers (bank is NOT saved in localStorage, only custom admin questions are) ----
     function buildSubjects(customQuestions) {
       const subjects = JSON.parse(JSON.stringify(INITIAL_SUBJECTS));
+      const normLabel = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
       (customQuestions || []).forEach((c) => {
         const s = subjects.find((x) => x.id === c.subjectId);
-        const t = s && s.topics.find((x) => x.id === c.topicId);
-        const st = t && t.subtopics.find((x) => x.id === c.subtopicId);
-        if (st && c.question) st.questions.push(c.question);
+        if (!s || !c.question) return;
+        let t = s.topics.find((x) => x.id === c.topicId) || s.topics.find((x) => normLabel(x.title) === normLabel(c.topicTitle));
+        if (!t) {
+          t = { id: c.topicId || (s.id + "-custom-topic"), title: c.topicTitle || "Imported Questions", subtopics: [] };
+          s.topics.push(t);
+        }
+        let st = t.subtopics.find((x) => x.id === c.subtopicId) || t.subtopics.find((x) => normLabel(x.title) === normLabel(c.subtopicTitle));
+        if (!st) {
+          st = { id: c.subtopicId || (t.id + "-custom-subtopic"), title: c.subtopicTitle || "Imported Questions", questions: [] };
+          t.subtopics.push(st);
+        }
+        if (!st.questions.some((q) => q.id === c.question.id)) st.questions.push(c.question);
       });
       const all = addPastQuestions(subjects);
       // Stable per-question option shuffle: answer positions are distributed instead of repeatedly appearing as B.
@@ -4206,6 +4216,99 @@
       });
     }
 
+    // Downloadable CSV template and multi-subject JAMB question importer.
+    function downloadQuestionTemplate() {
+      const headers = ["Subject", "Topic", "Subtopic", "Question", "Option A", "Option B", "Option C", "Option D", "Correct Option", "Explanation"];
+      const csv = "\uFEFF" + headers.map(v => '"' + v.replace(/"/g, '""') + '"').join(",") + "\r\n";
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "Destiny-Helper-JAMB-Questions-Template.csv";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function parseQuestionCsv(text) {
+      const rows = []; let row = [], cell = "", quoted = false;
+      const src = String(text || "").replace(/^\uFEFF/, "");
+      for (let i = 0; i < src.length; i++) {
+        const ch = src[i];
+        if (quoted) {
+          if (ch === '"' && src[i + 1] === '"') { cell += '"'; i++; }
+          else if (ch === '"') quoted = false;
+          else cell += ch;
+        } else if (ch === '"') quoted = true;
+        else if (ch === ",") { row.push(cell); cell = ""; }
+        else if (ch === "\n") { row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; }
+        else cell += ch;
+      }
+      row.push(cell.replace(/\r$/, "")); if (row.some(v => String(v).trim())) rows.push(row);
+      return rows;
+    }
+
+    function questionImportSlug(value) {
+      return String(value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "general";
+    }
+
+    function importQuestionFile(input) {
+      const file = input?.files?.[0]; if (!file) return;
+      const resultBox = document.getElementById("fileImportResult");
+      const showResult = (html) => { if (resultBox) resultBox.innerHTML = html; };
+      if (!/\.csv$/i.test(file.name)) {
+        showResult('<div class="guide guide-warn">Please upload a CSV file. If you are using Excel, choose Save As → CSV UTF-8 first.</div>');
+        input.value = ""; return;
+      }
+      file.text().then((raw) => {
+        const rows = parseQuestionCsv(raw);
+        if (rows.length < 2) throw new Error("The file is empty. Add your questions below the template headings.");
+        const key = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const headers = rows[0].map(key);
+        const aliases = {
+          subject: ["subject"], topic: ["topic"], subtopic: ["subtopic"], question: ["question", "questiontext"],
+          a: ["optiona", "a"], b: ["optionb", "b"], c: ["optionc", "c"], d: ["optiond", "d"],
+          correct: ["correctoption", "correctanswer", "correct", "answer"], explanation: ["explanation", "solution"]
+        };
+        const col = {};
+        Object.entries(aliases).forEach(([name, names]) => { col[name] = headers.findIndex(h => names.includes(h)); });
+        const missing = Object.keys(aliases).filter(name => col[name] < 0);
+        if (missing.length) throw new Error("Missing template columns: " + missing.join(", ") + ". Please use the downloaded template.");
+        const norm = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+        const errors = []; let added = 0;
+        for (let ri = 1; ri < rows.length; ri++) {
+          const cells = rows[ri]; if (!cells.some(v => String(v || "").trim())) continue;
+          const get = name => String(cells[col[name]] ?? "").trim();
+          const subjectText = get("subject"), topicTitle = get("topic"), subtopicTitle = get("subtopic"), prompt = get("question");
+          const options = [get("a"), get("b"), get("c"), get("d")];
+          const correctRaw = get("correct").toUpperCase().replace(/^OPTION\s*/, "").replace(/[.)]$/, "").trim();
+          const correctIndex = /^[A-D]$/.test(correctRaw) ? "ABCD".indexOf(correctRaw) : (/^[1-4]$/.test(correctRaw) ? Number(correctRaw) - 1 : -1);
+          const explanation = get("explanation");
+          const subj = state.subjects.find(x => norm(x.name) === norm(subjectText) || norm(x.id) === norm(subjectText));
+          if (!subj) { errors.push(`Row ${ri + 1}: subject “${subjectText || "(blank)"}” was not found in the portal.`); continue; }
+          if (!topicTitle || !subtopicTitle || !prompt || options.some(x => !x) || correctIndex < 0 || !explanation) {
+            errors.push(`Row ${ri + 1}: complete the topic, subtopic, question, all four options, correct option (A–D), and explanation.`); continue;
+          }
+          let topic = subj.topics.find(x => norm(x.title) === norm(topicTitle));
+          if (!topic) {
+            const topicId = `${subj.id}-import-${questionImportSlug(topicTitle)}`;
+            topic = { id: topicId, title: topicTitle, subtopics: [] }; subj.topics.push(topic);
+          }
+          let subtopic = topic.subtopics.find(x => norm(x.title) === norm(subtopicTitle));
+          if (!subtopic) {
+            const subtopicId = `${topic.id}-${questionImportSlug(subtopicTitle)}`;
+            subtopic = { id: subtopicId, title: subtopicTitle, questions: [] }; topic.subtopics.push(subtopic);
+          }
+          const qid = "q-import-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + ri);
+          const question = { id: qid, prompt, options, correctIndex, explanation };
+          subtopic.questions.push(question);
+          state.customQuestions.push({ subjectId: subj.id, topicId: topic.id, subtopicId: subtopic.id, topicTitle: topic.title, subtopicTitle: subtopic.title, question });
+          added++;
+        }
+        QINDEX = null; state.subjects = buildSubjects(state.customQuestions); saveState(); render();
+        const box = document.getElementById("fileImportResult");
+        if (box) box.innerHTML = `<div class="guide ${errors.length ? "guide-warn" : "guide-ok"}"><strong>${added} question(s) imported successfully.</strong>${errors.length ? `<p>${errors.length} row(s) skipped:</p><ul>${errors.slice(0, 12).map(e => `<li>${escapeHtml(e)}</li>`).join("")}</ul>${errors.length > 12 ? `<p>And ${errors.length - 12} more error(s).</p>` : ""}` : "<p>All questions have been added to the student question bank.</p>"}</div>`;
+        showToast(`${added} JAMB question(s) imported${errors.length ? `; ${errors.length} row(s) skipped` : ""}.`);
+      }).catch((err) => showResult(`<div class="guide guide-warn">${escapeHtml(err.message || "The CSV file could not be read.")}</div>`))
+        .finally(() => { input.value = ""; });
+    }
+
     // ---- bulk question import (pipe-separated lines) ----
     function bulkImportQuestions() {
       const subjId = document.getElementById("admSubj")?.value;
@@ -4231,7 +4334,7 @@
         }
         const q = { id: "q-" + Date.now() + "-" + i, prompt: p[0], options: p.slice(1, 5), correctIndex: idx, explanation: p.slice(6).join(" | ") };
         st.questions.push(q);
-        state.customQuestions.push({ subjectId: subj.id, topicId: topic.id, subtopicId: st.id, question: q });
+        state.customQuestions.push({ subjectId: subj.id, topicId: topic.id, subtopicId: st.id, topicTitle: topic.title, subtopicTitle: st.title, question: q });
         added++;
       });
       QINDEX = null;
@@ -4328,6 +4431,17 @@
           <p class="muted">Create new multiple-choice questions with explanations under any subject, topic, and subtopic.</p>
         </div>
 
+        <div class="card">
+          <h2>📥 Bulk Question Upload</h2>
+          <p class="muted mb-1">Download the CSV template, fill it in with as many questions as you need, then upload it here. Each row can belong to a different subject, topic, or subtopic. New topic and subtopic names will be created automatically where necessary.</p>
+          <div class="btn-row">
+            <button class="btn btn-outline" type="button" onclick="downloadQuestionTemplate()">⬇ Download Questions Template</button>
+            <label class="btn btn-admin" for="questionCsvFile">Choose Questions CSV</label>
+            <input id="questionCsvFile" type="file" accept=".csv,text/csv" style="display:none" onchange="importQuestionFile(this)" />
+          </div>
+          <p class="muted mt-1" style="font-size:.82rem">Required columns: Subject, Topic, Subtopic, Question, Option A, Option B, Option C, Option D, Correct Option (A–D), Explanation. Save your spreadsheet as CSV UTF-8 before uploading.</p>
+          <div id="fileImportResult" aria-live="polite"></div>
+        </div>
 
         <div class="card">
           <h2>Question Details</h2>
@@ -4435,7 +4549,7 @@
         explanation
       };
       st.questions.push(newQ);
-      state.customQuestions.push({ subjectId: subj.id, topicId: topic.id, subtopicId: st.id, question: newQ });
+      state.customQuestions.push({ subjectId: subj.id, topicId: topic.id, subtopicId: st.id, topicTitle: topic.title, subtopicTitle: st.title, question: newQ });
       QINDEX = null;
       saveState();
       render();
@@ -4460,12 +4574,14 @@
       return h;
     }
     function buildDetailedQuestionExplanation(q) {
-      // Show only the teaching explanation for the keyed answer. Do not repeat
-      // option-by-option judgements or add Correct/Incorrect labels here.
+      // Keep the teaching explanation only. Strip old answer-review material
+      // that was accidentally stored inside some question-bank explanations.
       let explanation = String(q?.explanation || '').trim();
       explanation = explanation
         .replace(/^\s*(?:correct answer|answer)\s*[:：-]\s*[a-d]?(?:\s*[.)-])?\s*/i, '')
         .replace(/^\s*(?:correct|incorrect)\s*[:：-]\s*/i, '')
+        .replace(/\s*(?:your answer|other options)\s*:[\s\S]*$/i, '')
+        .replace(/^\s*[A-D][.)]\s+.*(?:meaning not supplied|not supplied in the question bank)[^\r\n]*(?:\r?\n|$)/gim, '')
         .trim();
       if (!explanation) {
         const answer = Array.isArray(q?.options) ? q.options[Number(q?.correctIndex)] : '';
