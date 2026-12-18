@@ -1519,6 +1519,9 @@
         activePrivateChatStudent: "",
         subjects: buildSubjects([]),
         customQuestions: [],
+        questionImports: [],
+        deletedQuestionImports: [],
+        selectedQuestionImportId: null,
         notifications: [],
         dataVersion: DATA_VERSION,
         attempts: {},
@@ -1550,6 +1553,9 @@
         const merged = { ...defaultState(), ...saved };
         const custom = Array.isArray(saved.customQuestions) ? saved.customQuestions : migrateOldCustomQuestions(saved.subjects);
         merged.customQuestions = custom;
+        merged.questionImports = Array.isArray(saved.questionImports) ? saved.questionImports : [];
+        merged.deletedQuestionImports = Array.isArray(saved.deletedQuestionImports) ? saved.deletedQuestionImports : [];
+        merged.selectedQuestionImportId = saved.selectedQuestionImportId || null;
         merged.subjects = buildSubjects(custom);
         merged.notifications = Array.isArray(saved.notifications) ? saved.notifications : [];
         merged.deletedStudents = Array.isArray(saved.deletedStudents) ? saved.deletedStudents : [];
@@ -1718,36 +1724,34 @@
         if (leave) { cbtSubmit(false); setView('student-cbt'); }
         return;
       }
-      // An admin session must never traverse into a stale student-portal history entry.
-      if (state.portal === 'admin' && (!event.state?.dhApp || String(event.state.view || '').startsWith('student-'))) {
-        state.currentStudent = null; state.portal = 'form'; state.view = 'form';
-        if (window.cloud) window.cloud.stop();
-        history.replaceState({ dhApp:true, view:'form', loggedOut:true }, '', location.pathname + location.search + '#form');
-        saveState(); render(); showToast('Returned to the sign-in page.'); return;
+      // A signed-in user must never be taken to the login form by stale browser history.
+      const signedIn = state.portal === 'student' || state.portal === 'admin';
+      if (signedIn && (!event.state?.dhApp || !event.state.view || event.state.view === 'form')) {
+        const home = state.portal === 'student' ? 'student-subjects' : 'admin-panel';
+        state.view = home;
+        history.replaceState({ dhApp:true, view:home, subjectId:state.selectedSubjectId, topicId:state.selectedTopicId, subtopicId:state.selectedSubtopicId }, '', location.pathname + location.search + '#' + home);
+        saveState(); render(); showToast('You are still signed in. Your portal is protected.'); return;
       }
+      // While logged out, keep the sign-in page as the only app screen. A back swipe
+      // asks whether the user wants to leave instead of exposing an old portal view.
       if (state.portal === 'form') {
-        history.pushState({ dhApp:true, view:'form', loggedOut:true }, '', location.pathname + location.search + '#form');
-        showToast('You are logged out. Close this browser tab to exit; your previous signed-in page is protected.');
-        return;
-      }
-      if (!event.state?.dhApp) {
-        history.pushState({ dhApp:true, view:state.portal==='form'?'form':state.view, loggedOut:state.portal==='form' }, '', location.pathname + location.search + '#' + (state.portal==='form'?'form':state.view));
-        if (state.portal==='form') { showToast('You are logged out. Close this browser tab to exit; your previous signed-in page is protected.'); return; }
-        if (state.view !== 'form') setView(state.portal === 'student' ? 'student-subjects' : state.portal === 'admin' ? 'admin-panel' : 'form');
+        const exit = confirm('Do you want to exit Destiny Helper?');
+        if (!exit) history.pushState({ dhApp:true, view:'form', loggedOut:true }, '', location.pathname + location.search + '#form');
+        else showToast('You can close Destiny Helper from your browser or app switcher.');
         return;
       }
       window.__handlingDhPop = true;
-      state.view = event.state.view || 'student-subjects';
+      state.view = event.state.view || (state.portal === 'student' ? 'student-subjects' : 'admin-panel');
       if (event.state.subjectId) state.selectedSubjectId = event.state.subjectId;
       if (event.state.topicId) state.selectedTopicId = event.state.topicId;
       if (event.state.subtopicId) state.selectedSubtopicId = event.state.subtopicId;
       notifOpen = false;
-      saveState();
-      render();
+      saveState(); render();
       if(event.state?.resultId) setTimeout(()=>document.getElementById('cbt-result-'+event.state.resultId)?.scrollIntoView({behavior:'smooth'}),150);
       window.__handlingDhPop = false;
     });
-    if (!history.state?.dhApp) history.replaceState({ dhApp:true, view:state.view, subjectId:state.selectedSubjectId, topicId:state.selectedTopicId, subtopicId:state.selectedSubtopicId }, '', location.pathname + location.search + '#'+state.view);
+    if (!history.state?.dhApp) history.replaceState({ dhApp:true, view:state.portal === 'form' ? 'form' : state.view, subjectId:state.selectedSubjectId, topicId:state.selectedTopicId, subtopicId:state.selectedSubtopicId }, '', location.pathname + location.search + '#'+(state.portal === 'form' ? 'form' : state.view));
+    if (state.portal === 'form') history.pushState({ dhApp:true, view:'form', loggedOut:true }, '', location.pathname + location.search + '#form');
 
     // Paste the Firebase Web Push public VAPID key here after generating it
     // with `npx web-push generate-vapid-keys`. Background delivery also needs
@@ -1770,18 +1774,13 @@
       return true;
     }
     async function requestSystemNotifications() {
-      if (!('Notification' in window)) { showToast('This browser does not support system notifications.'); return; }
-      if (!('serviceWorker' in navigator) || !('PushManager' in window)) { showToast('This browser does not support background push notifications. Open Destiny Helper in Chrome and install it to your home screen.'); return; }
+      if (!('Notification' in window)) { showToast('This browser does not support phone notifications.'); return; }
       let permission = Notification.permission;
       if (permission === 'default') { try { permission = await Notification.requestPermission(); } catch {} }
       if (permission !== 'granted') { showToast('Notifications were not enabled. Allow notifications in your phone settings, then try again.'); return; }
-      try {
-        await registerBackgroundPushSubscription();
-        showToast('Phone notifications are enabled on this device. You can now receive admin messages, question discussions and leaderboard alerts.');
-      } catch (e) {
-        console.warn('push subscription', e);
-        showToast('Permission is allowed, but background notification setup failed: ' + (e.message || 'Please try again.'));
-      }
+      // No Firebase billing, Cloud Function, or FCM subscription is needed for live
+      // in-app alerts and system notifications while the portal is open.
+      showToast('Phone alerts are enabled. New messages will appear immediately while Destiny Helper is open.');
     }
     function showSystemNotification(n) {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -2327,7 +2326,6 @@
       saveState();
       render();
       if (window.cloud) window.cloud.start("student", match.name);
-      if ('Notification' in window && Notification.permission === 'granted') setTimeout(() => registerBackgroundPushSubscription().catch(e => console.warn('push re-registration', e)), 900);
       startIdleSession();
       showToast(`Welcome back, ${match.name}`);
     }
@@ -4391,7 +4389,7 @@
       return String(value || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'general';
     }
 
-    function processQuestionRows(rows) {
+    function processQuestionRows(rows, originalFileName = 'Uploaded questions file') {
       if (!rows || rows.length < 2) throw new Error('The file is empty. Add your questions below the template headings.');
       const key = v => String(v || '').replace(/^ï»¿/, '').replace(/^\uFEFF/, '').replace(/^['"]+|['"]+$/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
       const headers = rows[0].map(key);
@@ -4405,6 +4403,8 @@
       if (missing.length) throw new Error('Missing template columns: ' + missing.join(', ') + '. Use the Questions sheet in the downloaded template.');
       const norm = v => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
       const errors = []; let added = 0;
+      const batchId = 'qbatch-' + Date.now() + '-' + Math.random().toString(36).slice(2,8);
+      const importedQuestions = [];
       for (let ri=1; ri<rows.length; ri++) {
         const cells = rows[ri] || []; if (!cells.some(v => String(v ?? '').trim())) continue;
         const get = name => String(cells[col[name]] ?? '').trim();
@@ -4425,12 +4425,47 @@
         if(!subtopic){subtopic={id:`${topic.id}-${questionImportSlug(subtopicTitle)}`,title:subtopicTitle,questions:[]};topic.subtopics.push(subtopic);}
         const qid='q-import-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+ri);
         const question={id:qid,prompt,options,correctIndex,explanation}; subtopic.questions.push(question);
-        state.customQuestions.push({subjectId:subj.id,topicId:topic.id,subtopicId:subtopic.id,topicTitle:topic.title,subtopicTitle:subtopic.title,question}); added++;
+        const importedItem={subjectId:subj.id,topicId:topic.id,subtopicId:subtopic.id,topicTitle:topic.title,subtopicTitle:subtopic.title,question,importBatchId:batchId,importFileName:originalFileName};
+        state.customQuestions.push(importedItem); importedQuestions.push(importedItem); added++;
       }
+      if (added) { state.questionImports = state.questionImports || []; state.questionImports.unshift({ id:batchId, fileName:String(originalFileName || 'Uploaded questions file'), importedAt:Date.now(), questionCount:added, questionIds:importedQuestions.map(x=>x.question.id), subjects:[...new Set(importedQuestions.map(x=>state.subjects.find(s=>s.id===x.subjectId)?.name || x.subjectId))] }); state.selectedQuestionImportId=batchId; }
       QINDEX=null; state.subjects=buildSubjects(state.customQuestions); saveState(); render();
       const box=document.getElementById('fileImportResult');
       if(box) box.innerHTML=`<div class="guide ${errors.length?'guide-warn':'guide-ok'}"><strong>${added} question(s) imported successfully.</strong>${errors.length?`<p>${errors.length} row(s) skipped:</p><ul>${errors.slice(0,12).map(e=>`<li>${escapeHtml(e)}</li>`).join('')}</ul>${errors.length>12?`<p>And ${errors.length-12} more error(s).</p>`:''}`:'<p>All questions have been added to the student question bank.</p>'}</div>`;
       showToast(`${added} JAMB question(s) imported${errors.length?`; ${errors.length} row(s) skipped`:''}.`);
+    }
+
+    function viewQuestionImport(id) { state.selectedQuestionImportId=id; render(); }
+    async function deleteQuestionImport(id) {
+      const batch=(state.questionImports||[]).find(x=>x.id===id); if(!batch)return;
+      const items=(state.customQuestions||[]).filter(x=>x.importBatchId===id || (batch.questionIds||[]).includes(x.question?.id));
+      if(!confirm(`Move "${batch.fileName}" and its ${items.length || batch.questionCount || 0} imported questions to Deleted uploads? You can restore it later.`)) return;
+      state.customQuestions=(state.customQuestions||[]).filter(x=>!(x.importBatchId===id || (batch.questionIds||[]).includes(x.question?.id)));
+      state.questionImports=(state.questionImports||[]).filter(x=>x.id!==id);
+      state.deletedQuestionImports=state.deletedQuestionImports||[];
+      state.deletedQuestionImports.unshift({...batch, deletedAt:Date.now(), questions:items});
+      state.selectedQuestionImportId=null; QINDEX=null; state.subjects=buildSubjects(state.customQuestions); saveState();
+      try { if(window.cloud?.saveQuestionImportBatches) await window.cloud.saveQuestionImportBatches(state.questionImports,state.deletedQuestionImports); } catch(e) { showToast('Upload was deleted on this device but cloud archive sync failed.'); }
+      render(); showToast('Uploaded question file moved to Deleted uploads.');
+    }
+    async function restoreQuestionImport(id) {
+      const batch=(state.deletedQuestionImports||[]).find(x=>x.id===id); if(!batch)return;
+      const restored=(batch.questions||[]).filter(x=>x?.question?.id);
+      const existing=new Set((state.customQuestions||[]).map(x=>x.question?.id));
+      restored.forEach(x=>{ if(!existing.has(x.question.id)) state.customQuestions.push(x); });
+      state.deletedQuestionImports=state.deletedQuestionImports.filter(x=>x.id!==id);
+      const {questions,deletedAt,...active}=batch; state.questionImports=state.questionImports||[]; state.questionImports.unshift(active);
+      state.selectedQuestionImportId=id; QINDEX=null; state.subjects=buildSubjects(state.customQuestions); saveState();
+      try { if(window.cloud?.saveQuestionImportBatches) await window.cloud.saveQuestionImportBatches(state.questionImports,state.deletedQuestionImports); } catch(e) { showToast('Questions restored on this device but cloud archive sync failed.'); }
+      render(); showToast(`Restored ${restored.length} question(s) from ${batch.fileName}.`);
+    }
+    function questionImportManagerHtml() {
+      const active=state.questionImports||[], deleted=state.deletedQuestionImports||[];
+      const selected=[...active,...deleted].find(x=>x.id===state.selectedQuestionImportId);
+      const row=(b,isDeleted)=>`<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(b.fileName||'Uploaded file')}</b><p class="muted">${Number(b.questionCount||b.questions?.length||0)} questions · ${escapeHtml(new Date(b.importedAt||b.deletedAt||Date.now()).toLocaleString())}</p></div><span class="badge">${isDeleted?'Deleted':'Uploaded'}</span></div><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewQuestionImport('${b.id}')">View details</button>${isDeleted?`<button class="btn btn-primary btn-sm" onclick="restoreQuestionImport('${b.id}')">Restore</button>`:`<button class="btn btn-danger btn-sm" onclick="deleteQuestionImport('${b.id}')">Delete</button>`}</div></div>`;
+      let detail='';
+      if(selected){ const items=selected.questions || (state.customQuestions||[]).filter(x=>x.importBatchId===selected.id || (selected.questionIds||[]).includes(x.question?.id)); detail=`<div class="card"><div class="qa-top"><h3>File details: ${escapeHtml(selected.fileName||'Uploaded file')}</h3><button class="btn btn-outline btn-sm" onclick="state.selectedQuestionImportId=null;render()">Close</button></div><p class="muted">${items.length || selected.questionCount || 0} questions · Imported ${escapeHtml(new Date(selected.importedAt||Date.now()).toLocaleString())}</p>${items.length?items.map((x,i)=>`<div class="note-item"><b>${i+1}. ${escapeHtml(x.question?.prompt||'Question')}</b><p class="muted">${escapeHtml(x.topicTitle||'')} · ${escapeHtml(x.subtopicTitle||'')}</p></div>`).join(''):'<p class="muted">Question details are stored in the deleted archive and can be restored.</p>'}</div>`; }
+      return `<div class="card"><h2>Uploaded question files</h2>${active.length?active.map(b=>row(b,false)).join(''):'<p class="muted">No uploaded question files yet.</p>'}</div><div class="card"><h2>Deleted uploads</h2>${deleted.length?deleted.map(b=>row(b,true)).join(''):'<p class="muted">No deleted uploads.</p>'}</div>${detail}`;
     }
 
     function importQuestionFile(input) {
@@ -4439,7 +4474,7 @@
       const showResult=html=>{if(resultBox)resultBox.innerHTML=html;};
       const ext=(file.name.split('.').pop()||'').toLowerCase();
       if(!['xlsx','xls','csv'].includes(ext)){showResult('<div class="guide guide-warn">Please upload an Excel (.xlsx) or CSV file.</div>');input.value='';return;}
-      const run=rows=>processQuestionRows(rows);
+      const run=rows=>processQuestionRows(rows, file.name);
       if(ext==='csv') file.text().then(raw=>run(parseQuestionCsv(raw))).catch(err=>showResult(`<div class="guide guide-warn">${escapeHtml(err.message||'Could not read the CSV file.')}</div>`)).finally(()=>input.value='');
       else {
         if(!window.XLSX){showResult('<div class="guide guide-warn">The Excel reader could not load. Refresh the page and try again.</div>');input.value='';return;}
@@ -4584,6 +4619,7 @@
           <p class="muted mt-1" style="font-size:.82rem">Required columns: Subject, Topic, Subtopic, Question, Option A, Option B, Option C, Option D, Correct Option (A–D). Explanation is optional; the portal will create a learning note when it is blank. Upload the .xlsx workbook directly, or save the Questions sheet as CSV UTF-8.</p>
           <div id="fileImportResult" aria-live="polite"></div>
         </div>
+        ${questionImportManagerHtml()}
 
         <div class="card">
           <h2>Question Details</h2>
@@ -4810,6 +4846,9 @@
     }
 
 
+    window.viewQuestionImport = viewQuestionImport;
+    window.deleteQuestionImport = deleteQuestionImport;
+    window.restoreQuestionImport = restoreQuestionImport;
     window.viewPublishedLeaderboard = viewPublishedLeaderboard;
     window.deletePublishedLeaderboard = deletePublishedLeaderboard;
     window.viewDeletedLeaderboard = viewDeletedLeaderboard;
@@ -4864,7 +4903,7 @@
   const profVal = (o) => ({ name: o.name, department: o.department, course: o.course, subjects: o.subjects || [], pinHash: o.pinHash || null });
 
   let db = null, role = null, me = null, unsubs = [], pushTimer = null, renderTimer = null, lastSecs = {}, adminStudentsLoaded = false, adminStudentsSnapshotReady = false;
-  const synced = { groups: {}, chat: {}, notifs: {}, qa: {}, questions: {} };
+  const synced = { groups: {}, chat: {}, notifs: {}, qa: {}, questions: {}, questionImports: null };
   let deletedSnapshotReady = false, updateNoticeShown = false;
 
   let auth = null, authPromise = null, startToken = 0;
@@ -4909,10 +4948,19 @@
       const st = App.st();
       if (st.view === "form") return;
       const a = document.activeElement;
-      const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !["checkbox", "button", "radio"].includes(a.type) && (a.value || "").length > 0;
-      if (typing) return renderSoon();
+      const keep = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id
+        ? { id:a.id, value:a.value, start:a.selectionStart, end:a.selectionEnd, type:a.type }
+        : null;
       App.render();
-    }, 500);
+      // Preserve a message draft/cursor while refreshing the chat and notification bell.
+      if (keep) {
+        const next = document.getElementById(keep.id);
+        if (next) {
+          if (keep.type !== 'file' && keep.type !== 'checkbox' && keep.type !== 'radio') next.value = keep.value;
+          try { next.focus({preventScroll:true}); if (typeof keep.start === 'number' && next.setSelectionRange) next.setSelectionRange(keep.start, keep.end); } catch {}
+        }
+      }
+    }, 35);
   }
 
   function desired() {
@@ -4984,6 +5032,10 @@
       }
     }
     if (jobs.length) { try { await Promise.all(jobs); pill("Synced ✓", true); } catch { pill("Sync problem", false); } }
+    if (role === 'admin' && (App.st().questionImports || []).length + (App.st().deletedQuestionImports || []).length) {
+      const qj=sj({a:App.st().questionImports||[],d:App.st().deletedQuestionImports||[]});
+      if (synced.questionImports !== qj) { synced.questionImports=qj; setDoc(doc(db,'adminData','publishedLeaderboards'), {questionImports:clean(App.st().questionImports||[]), deletedQuestionImports:clean(App.st().deletedQuestionImports||[]), questionImportsUpdatedAt:Date.now()}, {merge:true}).catch(e=>{delete synced.questionImports; fail('question imports')(e);}); }
+    }
   }
 
   function schedulePush() {
