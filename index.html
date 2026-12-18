@@ -438,6 +438,12 @@
     }
 
 
+    .cbt-question-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin-top:12px; }
+    .cbt-question-box { min-height:40px; padding:7px 4px; border:1px solid var(--border); border-radius:9px; background:var(--surface-alt); color:var(--text); font-weight:700; cursor:pointer; }
+    .cbt-question-box.current { outline:2px solid var(--primary); outline-offset:1px; }
+    .cbt-question-box.answered { background:#15803d; border-color:#15803d; color:#fff; }
+    @media(max-width:420px){ .cbt-question-grid{gap:6px}.cbt-question-box{min-height:36px;padding:5px 2px} }
+
     .btn-row {
       display: flex;
       flex-wrap: wrap;
@@ -1484,6 +1490,7 @@
         studentAttempts: {},
         studentCbtResults: {},
         weeklyLeaderboardPublished: null,
+        publishedLeaderboards: [],
         activeCbt: null,
         preRevealed: {},
         studentNotes: {},
@@ -1512,6 +1519,7 @@
         merged.deletedStudents = Array.isArray(saved.deletedStudents) ? saved.deletedStudents : [];
         merged.studentCbtResults = saved.studentCbtResults || {};
         merged.weeklyLeaderboardPublished = saved.weeklyLeaderboardPublished || null;
+        merged.publishedLeaderboards = Array.isArray(saved.publishedLeaderboards) ? saved.publishedLeaderboards : (saved.weeklyLeaderboardPublished ? [saved.weeklyLeaderboardPublished] : []);
         merged.activeCbt = saved.activeCbt || null;
         merged.dataVersion = DATA_VERSION;
         return merged;
@@ -1667,6 +1675,19 @@
       else setView(state.portal === 'student' ? 'student-subjects' : state.portal === 'admin' ? 'admin-panel' : 'form');
     }
     window.addEventListener('popstate', (event) => {
+      if (state.activeCbt && !state.activeCbt.submitted) {
+        history.pushState({ dhApp:true, view:'student-cbt', cbtLocked:true }, '', location.pathname + location.search + '#student-cbt');
+        const leave = confirm('CAUTION: Your examination is in progress. If you leave now, your current answers will be graded and unanswered questions will count as incorrect. Select OK to exit and submit your current answers, or Cancel to continue the examination.');
+        if (leave) { cbtSubmit(false); setView('student-cbt'); }
+        return;
+      }
+      // An admin session must never traverse into a stale student-portal history entry.
+      if (state.portal === 'admin' && (!event.state?.dhApp || String(event.state.view || '').startsWith('student-'))) {
+        state.currentStudent = null; state.portal = 'form'; state.view = 'form';
+        if (window.cloud) window.cloud.stop();
+        history.replaceState({ dhApp:true, view:'form', loggedOut:true }, '', location.pathname + location.search + '#form');
+        saveState(); render(); showToast('Returned to the sign-in page.'); return;
+      }
       if (state.portal === 'form') {
         history.pushState({ dhApp:true, view:'form', loggedOut:true }, '', location.pathname + location.search + '#form');
         showToast('You are logged out. Close this browser tab to exit; your previous signed-in page is protected.');
@@ -1735,6 +1756,11 @@
     }
 
     function setView(nextView, subjectId = null, topicId = null, subtopicId = null) {
+      if (state.activeCbt && !state.activeCbt.submitted && nextView !== 'student-cbt') {
+        const leave = confirm('Your CBT examination is still in progress. If you exit now, you will be graded using the answers you have selected so far; unanswered questions will count as incorrect. Do you want to exit the examination?');
+        if (!leave) return;
+        cbtSubmit(false);
+      }
       if (!window.__handlingDhPop && history.state?.dhApp) history.pushState({ dhApp:true, view:nextView, subjectId:subjectId ?? state.selectedSubjectId, topicId:topicId ?? state.selectedTopicId, subtopicId:subtopicId ?? state.selectedSubtopicId }, '', '#' + nextView);
       state.view = nextView;
       if (subjectId !== null) state.selectedSubjectId = subjectId;
@@ -2858,7 +2884,7 @@
         const mins = Math.floor(left / 60), secs = left % 60;
         const current = active.questions[active.index] || active.questions[0];
         const answered = active.answers || {};
-        const nav = active.questions.map((q,i)=>`<button class="btn btn-sm ${i===active.index?'btn-primary':'btn-outline'}" onclick="cbtGo(${i})">${i+1}${answered[q.id]!==undefined?' ✓':''}</button>`).join(" ");
+        const nav = active.questions.map((q,i)=>`<button type="button" class="cbt-question-box ${i===active.index?'current':''} ${answered[q.id]!==undefined?'answered':''}" aria-label="Go to question ${i+1}${answered[q.id]!==undefined?', answered':', unanswered'}" onclick="cbtGo(${i})">${i+1}</button>`).join("");
         return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-subjects')">Dashboard</span><span>/</span><span>CBT Examination</span></div>
           <div class="card">
             <div class="qa-top"><span class="badge">LIVE CBT · ${escapeHtml(active.subjectName)}</span><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="toggleCbtCalculator()">🧮 Calculator</button><strong id="cbtClock" style="font-size:1.2rem;color:${left<60?'var(--danger)':'var(--primary)'}">⏱ ${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}</strong></div></div>
@@ -2868,7 +2894,7 @@
             ${qContext(current)}
             <div class="mt-2">${current.options.map((o,i)=>`<button class="option-btn ${answered[current.id]===i?'selected':''}" onclick="cbtAnswer(${i})"><span><b>${String.fromCharCode(65+i)}.</b> ${escapeHtml(o)}</span><span>${answered[current.id]===i?'●':''}</span></button>`).join('')}</div></div>
             <div class="btn-row mt-2"><button class="btn btn-outline" onclick="cbtGo(${Math.max(0,active.index-1)})" ${active.index===0?'disabled':''}>← Previous</button><button class="btn btn-primary" onclick="cbtGo(${Math.min(active.questions.length-1,active.index+1)})" ${active.index===active.questions.length-1?'disabled':''}>Next →</button><button class="btn btn-danger" onclick="cbtConfirmSubmit()">Submit Test</button></div>
-          </div><div class="card"><h3>Question Navigator</h3><p class="muted mb-1">Tap a number to move to that question. Green check indicates an answer has been selected.</p><div class="btn-row">${nav}</div></div>`;
+          </div><div class="card"><h3>Question Navigator</h3><p class="muted mb-1">Tap a box to move to a question. Green means an answer has been selected; unanswered or skipped questions keep their original colour.</p><div class="cbt-question-grid">${nav}</div></div>`;
       }
       const results = student ? (state.studentCbtResults?.[student.name] || []) : [];
       return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-subjects')">Dashboard</span><span>/</span><span>CBT Centre</span></div>
@@ -2893,14 +2919,14 @@
       return `<section class="card cbt-result-card" id="cbt-result-${escapeHtml(result.id)}">
         <div class="qa-top"><div><span class="badge">SUBMITTED RESULT</span><h2>${escapeHtml(result.subjectName)}</h2><p class="muted">${escapeHtml(result.dateLabel||'')}</p></div><button class="btn btn-outline btn-sm" onclick="downloadCbtCorrection('${escapeHtml(result.id)}')">⬇ Download correction PDF</button></div>
         <div class="stat-grid"><div class="stat-box"><div class="stat-val">${result.correct}/${result.total}</div><div class="stat-lbl">Correct answers</div></div><div class="stat-box"><div class="stat-val">${result.score}%</div><div class="stat-lbl">Score</div></div><div class="stat-box"><div class="stat-val">${accuracy}%</div><div class="stat-lbl">Accuracy</div></div><div class="stat-box"><div class="stat-val">${Math.round((result.durationSeconds||0)/60)} min</div><div class="stat-lbl">Time used</div></div></div>
-        ${(result.answers||[]).map((a,i)=>`<div class="question-review mt-2"><h3>${i+1}. ${fmtQ(a.question||'')}</h3><p class="muted">${escapeHtml(a.topicTitle||'')} ${a.subtopicTitle?'· '+escapeHtml(a.subtopicTitle):''}</p>${(a.options||[]).map((o,j)=>`<div class="option-btn ${j===a.correctIndex?'correct':j===a.chosenIndex&&!a.isCorrect?'wrong':''}" style="cursor:default"><span><b>${String.fromCharCode(65+j)}.</b> ${escapeHtml(o)}</span><span>${j===a.correctIndex?'✓ Correct':j===a.chosenIndex&&!a.isCorrect?'✕ Your answer':''}</span></div>`).join('')}<div class="explanation-panel ${a.isCorrect?'right':'wrong'}"><strong>${a.isCorrect?'Correct.':'Incorrect. Correct answer: '+String.fromCharCode(65+(a.correctIndex||0))+'.'}</strong><p class="mt-1">${escapeHtml(a.explanation||'')}</p></div></div>`).join('')}
+        ${(result.answers||[]).map((a,i)=>`<div class="question-review mt-2"><h3>${i+1}. ${fmtQ(a.question||'')}</h3><p class="muted">${escapeHtml(a.topicTitle||'')} ${a.subtopicTitle?'· '+escapeHtml(a.subtopicTitle):''}</p>${(a.options||[]).map((o,j)=>`<div class="option-btn ${j===a.correctIndex?'correct':j===a.chosenIndex&&!a.isCorrect?'wrong':''}" style="cursor:default"><span><b>${String.fromCharCode(65+j)}.</b> ${escapeHtml(o)}</span><span>${j===a.correctIndex?'✓ Correct':j===a.chosenIndex&&!a.isCorrect?'✕ Your answer':''}</span></div>`).join('')}<div class="explanation-panel ${a.isCorrect?'right':'wrong'}"><strong>${a.isCorrect?'Your answer is correct.':'Your answer is incorrect.'}</strong><p class="mt-1"><b>Correct answer: ${String.fromCharCode(65+a.correctIndex)}. ${escapeHtml((a.options||[])[a.correctIndex]||'')}</b></p>${a.chosenIndex===null?'<p>You did not answer this question.</p>':`<p>Your answer: ${String.fromCharCode(65+a.chosenIndex)}. ${escapeHtml((a.options||[])[a.chosenIndex]||'')}</p>`}<div class="mt-1">${buildDetailedQuestionExplanation({...((findQuestion(a.questionId)||{})),id:a.questionId,prompt:a.question,options:a.options||[],correctIndex:a.correctIndex,explanation:a.explanation||''})}</div></div></div>`).join('')}
       </section>`;
     }
     function downloadCbtCorrection(id){
       const result=(state.studentCbtResults?.[state.currentStudent?.name]||[]).find(x=>x.id===id);
       if(!result)return showToast('Correction not found.');
       const w=window.open('','_blank'); if(!w)return showToast('Allow pop-ups to create your PDF correction.');
-      const body=(result.answers||[]).map((a,i)=>`<article><h3>${i+1}. ${escapeHtml(a.question||'')}</h3>${(a.options||[]).map((o,j)=>`<p style="color:${j===a.correctIndex?'#15803d':j===a.chosenIndex&&!a.isCorrect?'#b91c1c':'#222'}">${String.fromCharCode(65+j)}. ${escapeHtml(o)} ${j===a.correctIndex?'✓ Correct':j===a.chosenIndex&&!a.isCorrect?'— Your answer':''}</p>`).join('')}<p><b>Explanation:</b> ${escapeHtml(a.explanation||'')}</p></article>`).join('');
+      const body=(result.answers||[]).map((a,i)=>`<article><h3>${i+1}. ${escapeHtml(a.question||'')}</h3>${(a.options||[]).map((o,j)=>`<p style="color:${j===a.correctIndex?'#15803d':j===a.chosenIndex&&!a.isCorrect?'#b91c1c':'#222'}">${String.fromCharCode(65+j)}. ${escapeHtml(o)} ${j===a.correctIndex?'✓ Correct':j===a.chosenIndex&&!a.isCorrect?'— Your answer':''}</p>`).join('')}<p><b>Explanation:</b> ${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : escapeHtml(a.explanation||''))}</p></article>`).join('');
       w.document.write(`<html><head><title>${escapeHtml(result.subjectName)} CBT Correction</title><style>body{font:14px Arial;padding:24px;color:#111}h1{color:#1d4ed8}article{page-break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}p{margin:5px 0}</style></head><body><h1>Destiny Helper — CBT Correction</h1><h2>${escapeHtml(result.subjectName)}</h2><p>Score: ${result.correct}/${result.total} (${result.score}%) · ${escapeHtml(result.dateLabel||'')}</p>${body}</body></html>`);
       w.document.close();
     }
@@ -2915,7 +2941,9 @@
       const positionPools={}; questions.forEach(q=>{const n=q.options.length;(positionPools[n]||(positionPools[n]=[])).push(...Array.from({length:n},(_,i)=>i));}); Object.values(positionPools).forEach(pool=>{for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}}); const positionUse={}; const testQuestions = questions.map(q=>{ const copy=JSON.parse(JSON.stringify(q)); const n=copy.options.length; const target=(positionPools[n]||[])[positionUse[n]||0]??Math.floor(Math.random()*n); positionUse[n]=(positionUse[n]||0)+1; const correct=copy.options[copy.correctIndex]; const wrong=copy.options.filter((v,i)=>i!==copy.correctIndex); for(let i=wrong.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[wrong[i],wrong[j]]=[wrong[j],wrong[i]];} const opts=wrong.slice(); opts.splice(target,0,correct); copy.options=opts; copy.correctIndex=target; return copy; });
       const duration = Number(document.getElementById('cbtDuration').value)*60;
       state.activeCbt={id:'cbt-'+Date.now(),studentName:state.currentStudent?.name,subjectId:subject.id,subjectName:subject.name,questions:testQuestions,answers:{},index:0,startedAt:Date.now(),endsAt:Date.now()+duration*1000,submitted:false};
-      saveState(); render(); startCbtTicker();
+      saveState();
+      history.pushState({ dhApp:true, view:'student-cbt', cbtLocked:true }, '', '#student-cbt');
+      render(); startCbtTicker();
     }
     function startCbtTicker() {
       clearInterval(cbtTicker);
@@ -2930,9 +2958,15 @@
       const durationSeconds=Math.max(0,Math.round((Date.now()-a.startedAt)/1000));
       const attempted=Object.keys(a.answers||{}).length; const result={id:a.id,subjectId:a.subjectId,subjectName:a.subjectName,total:a.questions.length,attempted,correct,accuracy:attempted?Math.round(correct/attempted*100):0,score:Math.round(correct/a.questions.length*100),durationSeconds,ts:Date.now(),dateLabel:new Date().toLocaleString(),autoSubmitted:auto,answers:a.questions.map(q=>({questionId:q.id,question:q.prompt,options:q.options.slice(),topicTitle:q.topicTitle||'',subtopicTitle:q.subtopicTitle||'',chosenIndex:a.answers[q.id]??null,correctIndex:q.correctIndex,isCorrect:a.answers[q.id]===q.correctIndex,explanation:q.explanation||'Review the lesson notes for this topic.'}))};
       const name=a.studentName;
+      state.activeCbt=null;
+      if (correct === 0) {
+        saveState(); render();
+        showToast('You scored 0%. This attempt has not been recorded or reported. Please retry another time.');
+        return;
+      }
       if(name){state.studentCbtResults[name]=state.studentCbtResults[name]||[];state.studentCbtResults[name].push(result);pushNotif(name,{kind:'info',title:'CBT submission received',text:`Your ${a.subjectName} CBT is submitted. Score: ${correct}/${a.questions.length} (${Math.round(correct/a.questions.length*100)}%). Tap to review your solutions.`,target:{view:'student-cbt',resultId:result.id}});}
       if(name) pushNotif('Admin',{kind:'info',title:'New CBT submission',text:`${name} submitted ${a.subjectName}: ${correct}/${a.questions.length} (${Math.round(correct/a.questions.length*100)}% score, ${attempted?Math.round(correct/attempted*100):0}% accuracy).`,target:{view:'admin-panel'}});
-      state.activeCbt=null;saveState();render();showToast(auto?'Time is up. Your examination was submitted automatically.':'Your examination has been submitted. Your score and solutions are now available below.');
+      saveState();render();showToast(auto?'Time is up. Your examination was submitted automatically.':'Your examination has been submitted. Your score and solutions are now available below.');
     }
 
     function renderStudentQuestionsView() {
@@ -2984,7 +3018,7 @@
             explanationBlock = `
               <div class="explanation-panel ${attempt.isCorrect ? "right" : "wrong"}">
                 <strong>${attempt.isCorrect ? "Right Answer — Explanation:" : "Wrong Answer — Explanation:"}</strong>
-                <p class="mt-1">${escapeHtml(q.explanation)}</p>
+                <div class="mt-1">${buildDetailedQuestionExplanation(q)}</div>
               </div>
             `;
           } else if (seenBefore) {
@@ -2992,7 +3026,7 @@
               <div class="explanation-panel">
                 <strong>Answer &amp; Explanation:</strong>
                 <p class="mt-1"><strong>Correct Option:</strong> ${String.fromCharCode(65 + q.correctIndex)}. ${escapeHtml(q.options[q.correctIndex])}</p>
-                <p class="mt-1">${escapeHtml(q.explanation)}</p>
+                <div class="mt-1">${buildDetailedQuestionExplanation(q)}</div>
               </div>
             `;
           }
@@ -3197,7 +3231,7 @@
     }
 
 
-    function submitNewQuestion(mode) {
+    async function submitNewQuestion(mode) {
       const box = document.getElementById("qaNewText");
       const text = (box?.value || "").trim();
       if (!text && !(window.__dhPendingQaAttachments||[]).length) {
@@ -3205,13 +3239,14 @@
         return;
       }
       const author = mode === "admin" ? "Admin" : state.currentStudent?.name || "Student";
+      let uploaded; try { uploaded = await resolvePendingAttachments(window.__dhPendingQaAttachments || []); } catch(e) { showToast(e.message || 'Attachment upload failed.'); return; }
       const postId = "qa-" + Date.now();
       state.qaPosts.unshift({
         id: postId,
         author,
         role: mode === "admin" ? "Admin" : "Student",
         text,
-        attachments: window.__dhPendingQaAttachments || [],
+        attachments: uploaded,
         createdAt: "Just now",
         ts: Date.now(),
         comments: []
@@ -3475,11 +3510,12 @@
     }
 
 
-    function sendStudentPrivateMessage() {
+    async function sendStudentPrivateMessage() {
       const inp = document.getElementById("studentPrivateInput");
       const text = (inp?.value || "").trim();
       if (!text && !(window.__dhPendingAttachments||[]).length) return;
       const studentName = state.currentStudent?.name || "Student";
+      let uploaded; try { uploaded = await resolvePendingAttachments(window.__dhPendingAttachments || []); } catch(e) { showToast(e.message || 'Attachment upload failed.'); return; }
       if (!state.privateChats[studentName]) {
         state.privateChats[studentName] = [];
       }
@@ -3488,7 +3524,7 @@
         sender: studentName,
         senderRole: "Student",
         text,
-        attachments: window.__dhPendingAttachments || [],
+        attachments: uploaded,
         time: "Just now",
         ts: Date.now(),
         read: false
@@ -3591,11 +3627,12 @@
     }
 
 
-    function sendAdminPrivateMessage() {
+    async function sendAdminPrivateMessage() {
       const inp = document.getElementById("adminPrivateInput");
       const text = (inp?.value || "").trim();
       const studentName = state.activePrivateChatStudent;
       if ((!text && !(window.__dhPendingAttachments||[]).length) || !studentName) return;
+      let uploaded; try { uploaded = await resolvePendingAttachments(window.__dhPendingAttachments || []); } catch(e) { showToast(e.message || 'Attachment upload failed.'); return; }
       if (!state.privateChats[studentName]) {
         state.privateChats[studentName] = [];
       }
@@ -3604,7 +3641,7 @@
         sender: "Admin",
         senderRole: "Admin",
         text,
-        attachments: window.__dhPendingAttachments || [],
+        attachments: uploaded,
         time: "Just now",
         ts: Date.now(),
         read: false
@@ -3655,19 +3692,22 @@
       }
       return rows.sort((a,b)=>b.score-a.score||b.avg-a.avg||b.total-a.total||a.name.localeCompare(b.name)).map((r,i)=>({...r,rank:i+1}));
     }
-    function renderWeeklyAdminPanel(){ const w=weekBounds(); const rows=weeklyRows(); const pub=state.weeklyLeaderboardPublished; return `<div class="card"><div class="qa-top"><div><h2>🏆 Weekly Leaderboard</h2><p class="muted">Week: ${escapeHtml(w.label)} · Scores remain private until published.</p></div><span class="badge">${rows.length} participants</span></div><p class="muted">Ranking uses average accuracy (65%), completion of up to four subjects (20%), question volume (10%) and topic coverage (5%).</p><div class="btn-row mt-1"><button class="btn btn-admin" onclick="publishWeeklyLeaderboard()">Publish this week's results &amp; explanations</button>${pub?`<span class="badge">Last published: ${escapeHtml(pub.publishedLabel||'')}</span><button class="btn btn-danger btn-sm" onclick="deleteWeeklyLeaderboard()">Delete published leaderboard</button>`:''}</div></div>`; }
+    function renderWeeklyAdminPanel(){
+      const w=weekBounds(), rows=weeklyRows(), pubs=(state.publishedLeaderboards||[]).slice().sort((a,b)=>(b.publishedAt||0)-(a.publishedAt||0));
+      return `<div class="card"><div class="qa-top"><div><h2>🏆 Weekly Leaderboard</h2><p class="muted">Week: ${escapeHtml(w.label)} · Scores remain private until published.</p></div><span class="badge">${rows.length} participants</span></div><p class="muted">Ranking uses average accuracy (65%), completion of up to four subjects (20%), question volume (10%) and topic coverage (5%).</p><div class="btn-row mt-1"><button class="btn btn-admin" onclick="publishWeeklyLeaderboard()">Publish this week's results &amp; explanations</button></div></div>
+      <div class="card"><div class="qa-top"><h3>📚 All Published Leaderboards</h3><span class="badge">${pubs.length} published</span></div>${pubs.length?pubs.map(p=>`<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Published ${escapeHtml(p.publishedLabel||'')} · ${(p.rows||[]).length} students</p></div><span class="badge">${p.id===state.weeklyLeaderboardPublished?.id?'Current':'Archived'}</span></div><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewPublishedLeaderboard('${p.id}')">View details</button><button class="btn btn-danger btn-sm" onclick="deletePublishedLeaderboard('${p.id}')">Delete this leaderboard</button></div></div>`).join(''):'<p class="muted">No leaderboard has been published yet.</p>'}</div>`;
+    }
     function publishWeeklyLeaderboard(){ if(state.portal!=='admin')return; const w=weekBounds(),rows=weeklyRows(); if(!rows.length)return showToast('There are no CBT submissions for this week yet.'); if(!confirm(`Publish the weekly leaderboard for ${rows.length} student(s)? Their scores and personalised reports will become visible.`))return;
       const reports={}; rows.forEach(r=>{const tests=(state.studentCbtResults?.[r.name]||[]).filter(x=>(x.ts||0)>=w.start&&(x.ts||0)<w.end); reports[r.name]={...r,tests:tests.map(t=>({id:t.id,subjectName:t.subjectName,score:t.score,correct:t.correct,total:t.total,answers:t.answers||[]}))};});
-      state.weeklyLeaderboardPublished={weekStart:w.start,weekEnd:w.end,weekLabel:w.label,publishedAt:Date.now(),publishedLabel:new Date().toLocaleString(),rows,reports};
+      const pub={id:'lb-'+w.start+'-'+Date.now(),weekStart:w.start,weekEnd:w.end,weekLabel:w.label,publishedAt:Date.now(),publishedLabel:new Date().toLocaleString(),rows,reports};
+      state.publishedLeaderboards=state.publishedLeaderboards||[]; state.publishedLeaderboards=state.publishedLeaderboards.filter(x=>x.weekStart!==w.start); state.publishedLeaderboards.unshift(pub); state.weeklyLeaderboardPublished=pub;
       for(const r of state.registeredStudents) pushNotif(r.name,{kind:'commend',title:'🏆 Weekly CBT leaderboard published',text:`The weekly results for ${w.label} are now available. Tap to view your personalised report and class ranking.`,target:{view:'student-leaderboard'}});
-      saveState();render();showToast('Weekly leaderboard published and students notified.');
+      saveState(); if(window.cloud?.savePublishedLeaderboards) window.cloud.savePublishedLeaderboards(state.publishedLeaderboards); window.cloud?.schedulePush?.(); render(); showToast('Weekly leaderboard published and students notified.');
     }
-    function deleteWeeklyLeaderboard(){
-      if(state.portal!=='admin'||!state.weeklyLeaderboardPublished)return;
-      if(!confirm('Delete the currently published weekly leaderboard? Students will no longer see it. You can correct records and publish again.'))return;
-      state.weeklyLeaderboardPublished=null;saveState();render();showToast('Published leaderboard deleted. You can publish it again when ready.');
-    }
-    function renderWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(!p)return `<div class="card"><h2>Weekly leaderboard</h2><p class="muted">The admin has not published this week's results yet.</p></div>`;const me=state.currentStudent?.name;const mine=p.reports?.[me];return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-cbt')">CBT Centre</span><span>/</span><span>Weekly leaderboard</span></div><div class="card" id="weeklyLeaderboardCard"><div class="qa-top"><div><span class="badge">DESTINY HELPER · WEEKLY REPORT</span><h1>🏆 Weekly Leaderboard</h1><p class="muted">${escapeHtml(p.weekLabel)} · Published ${escapeHtml(p.publishedLabel)}</p></div><button class="btn btn-primary" onclick="saveLeaderboardImage()">⬇ Save as image</button></div><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Rank</th><th align="left">Student</th><th>Score</th><th>Subject scores</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${p.rows.map(r=>`<tr style="border-top:1px solid var(--border);background:${r.name===me?'#eff6ff':'transparent'}"><td style="padding:10px">${r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':r.rank}</td><td>${escapeHtml(r.name)} ${r.name===me?'(You)':''}</td><td align="center"><b>${r.score}</b></td><td align="left">${(r.subjectBreakdown||[]).map(x=>`${escapeHtml(x.subjectName)}: ${x.score}%`).join('<br>')}</td><td align="center">${r.avg}%</td><td align="center">${r.total}</td></tr>`).join('')}</tbody></table></div></div>${mine?`<div class="card"><h2>📘 Your Personal Weekly Report</h2><div class="stat-grid"><div class="stat-box"><div class="stat-val">#${mine.rank}</div><div class="stat-lbl">Class rank</div></div><div class="stat-box"><div class="stat-val">${mine.avg}%</div><div class="stat-lbl">Average accuracy</div></div><div class="stat-box"><div class="stat-val">${mine.subjectCount}</div><div class="stat-lbl">Subjects completed</div></div><div class="stat-box"><div class="stat-val">${mine.total}</div><div class="stat-lbl">Questions attempted</div></div></div><h3 class="mt-2">Subjects and scores</h3>${mine.tests.map(t=>`<div class="note-item"><b>${escapeHtml(t.subjectName)} — ${t.score}%</b><p>${t.correct}/${(t.answers||[]).filter(a=>a.chosenIndex!==null).length} attempted answers correct · ${t.total} questions in test</p><details><summary>Review questions and explanations</summary>${t.answers.map((a,i)=>`<p class="mt-1"><b>${i+1}. ${escapeHtml(a.question||'')}</b><br>${a.chosenIndex===null?'Not answered':`Your answer: ${String.fromCharCode(65+a.chosenIndex)}`} · Correct: ${String.fromCharCode(65+a.correctIndex)} · ${a.isCorrect?'Correct':'Incorrect'}<br><span class="muted">${escapeHtml(a.explanation||'Explanation not provided.')}</span></p>`).join('')}</details></div>`).join('')}<h3 class="mt-2">Topics covered</h3><p>${mine.subtopics.map(escapeHtml).join(' · ')||'No topic metadata available.'}</p></div>`:'<div class="card"><p class="muted">Your personal report is not available in this published snapshot.</p></div>'}`;}
+    function viewPublishedLeaderboard(id){const p=(state.publishedLeaderboards||[]).find(x=>x.id===id);if(!p)return;state.weeklyLeaderboardPublished=p;saveState();render();}
+    function deletePublishedLeaderboard(id){if(state.portal!=='admin')return;const p=(state.publishedLeaderboards||[]).find(x=>x.id===id);if(!p)return;if(!confirm(`Delete the published leaderboard for ${p.weekLabel||'this week'}?`))return;state.publishedLeaderboards=state.publishedLeaderboards.filter(x=>x.id!==id);if(state.weeklyLeaderboardPublished?.id===id)state.weeklyLeaderboardPublished=state.publishedLeaderboards[0]||null;saveState();if(window.cloud?.savePublishedLeaderboards)window.cloud.savePublishedLeaderboards(state.publishedLeaderboards);window.cloud?.schedulePush?.();render();showToast('Selected published leaderboard deleted.');}
+    function deleteWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(p)deletePublishedLeaderboard(p.id);}
+    function renderWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(!p)return `<div class="card"><h2>Weekly leaderboard</h2><p class="muted">The admin has not published this week's results yet.</p></div>`;const me=state.currentStudent?.name;const mine=p.reports?.[me];return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-cbt')">CBT Centre</span><span>/</span><span>Weekly leaderboard</span></div><div class="card" id="weeklyLeaderboardCard"><div class="qa-top"><div><span class="badge">DESTINY HELPER · WEEKLY REPORT</span><h1>🏆 Weekly Leaderboard</h1><p class="muted">${escapeHtml(p.weekLabel)} · Published ${escapeHtml(p.publishedLabel)}</p></div><button class="btn btn-primary" onclick="saveLeaderboardImage()">⬇ Save as image</button></div><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Rank</th><th align="left">Student</th><th>Score</th><th>Subject scores</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${p.rows.map(r=>`<tr style="border-top:1px solid var(--border);background:${r.name===me?'#eff6ff':'transparent'}"><td style="padding:10px">${r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':r.rank}</td><td>${escapeHtml(r.name)} ${r.name===me?'(You)':''}</td><td align="center"><b>${r.score}</b></td><td align="left">${(r.subjectBreakdown||[]).map(x=>`${escapeHtml(x.subjectName)}: ${x.score}%`).join('<br>')}</td><td align="center">${r.avg}%</td><td align="center">${r.total}</td></tr>`).join('')}</tbody></table></div></div>${mine?`<div class="card"><h2>📘 Your Personal Weekly Report</h2><div class="stat-grid"><div class="stat-box"><div class="stat-val">#${mine.rank}</div><div class="stat-lbl">Class rank</div></div><div class="stat-box"><div class="stat-val">${mine.avg}%</div><div class="stat-lbl">Average accuracy</div></div><div class="stat-box"><div class="stat-val">${mine.subjectCount}</div><div class="stat-lbl">Subjects completed</div></div><div class="stat-box"><div class="stat-val">${mine.total}</div><div class="stat-lbl">Questions attempted</div></div></div><h3 class="mt-2">Subjects and scores</h3>${mine.tests.map(t=>`<div class="note-item"><b>${escapeHtml(t.subjectName)} — ${t.score}%</b><p>${t.correct}/${(t.answers||[]).filter(a=>a.chosenIndex!==null).length} attempted answers correct · ${t.total} questions in test</p><details><summary>Review questions and explanations</summary>${t.answers.map((a,i)=>`<p class="mt-1"><b>${i+1}. ${escapeHtml(a.question||'')}</b><br>${a.chosenIndex===null?'Not answered':`Your answer: ${String.fromCharCode(65+a.chosenIndex)}`} · Correct: ${String.fromCharCode(65+a.correctIndex)} · ${a.isCorrect?'Correct':'Incorrect'}<br><span class="muted">${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : escapeHtml(a.explanation||'Explanation not provided.'))}</span></p>`).join('')}</details></div>`).join('')}<h3 class="mt-2">Topics covered</h3><p>${mine.subtopics.map(escapeHtml).join(' · ')||'No topic metadata available.'}</p></div>`:'<div class="card"><p class="muted">Your personal report is not available in this published snapshot.</p></div>'}`;}
     function saveLeaderboardImage(){
       const p=state.weeklyLeaderboardPublished;if(!p)return;const rows=p.rows;
       const rowH=96, c=document.createElement('canvas');c.width=1500;c.height=Math.max(560,300+rows.length*rowH);
@@ -3685,9 +3725,12 @@
     function toggleAttachMenu(id, event){if(event)event.stopPropagation();document.querySelectorAll('.attach-pop.open').forEach(el=>{if(el.id!==id)el.classList.remove('open');});document.getElementById(id)?.classList.toggle('open');}
     function pickAttachment(id,accept){const el=document.getElementById(id);if(el){if(accept)el.accept=accept;el.click();}}
     function readFileAsDataUrl(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}
-    async function handleChatFiles(input,composerId){const files=[...(input.files||[])];let size=0;const out=[];for(const f of files){if(f.size>350*1024){showToast(f.name+' is too large. Maximum per file is 350 KB.');continue;}size+=f.size;if(size>400*1024){showToast('Total attachments must be below 400 KB per message.');break;}out.push({name:f.name,type:f.type||'application/octet-stream',size:f.size,data:await readFileAsDataUrl(f)});}window.__dhPendingAttachments=out;const box=document.getElementById(composerId);if(box&&out.length)box.placeholder=out.length+' attachment(s) ready. Add a message or send now.';input.value='';showToast(out.length+' attachment(s) ready to send.');}
-    async function handleQaFiles(input){const out=[];for(const f of [...(input.files||[])]){if(f.size>350*1024){showToast(f.name+' exceeds 350 KB.');continue;}if(out.reduce((n,a)=>n+a.size,0)+f.size>400*1024){showToast('Total attachments must be below 400 KB per post.');break;}out.push({name:f.name,type:f.type||'application/octet-stream',size:f.size,data:await readFileAsDataUrl(f)});}window.__dhPendingQaAttachments=out;showToast(out.length+' attachment(s) ready for your post.');input.value='';}
-    function renderAttachments(items){return (items||[]).map(a=>{const url=a.data||'#';const isImg=(a.type||'').startsWith('image/');return `<span class="attachment-chip">${isImg?`<a href="${url}" target="_blank"><img src="${url}" alt="${escapeHtml(a.name)}" style="max-width:220px;max-height:180px;display:block;border-radius:8px;margin:6px 0"></a>`:''}<a href="${url}" download="${escapeHtml(a.name)}">📎 ${escapeHtml(a.name)} (${Math.ceil((a.size||0)/1024)} KB)</a></span>`;}).join('');}
+    const DH_ATTACHMENT_MAX = 5 * 1024 * 1024;
+    function collectFiles(input){const out=[];let total=0;for(const f of [...(input.files||[])]){if(total+f.size>DH_ATTACHMENT_MAX){showToast('Maximum total attachment size is 5 MB per message/post.');break;}out.push(f);total+=f.size;}return out;}
+    async function handleChatFiles(input,composerId){const out=collectFiles(input);window.__dhPendingAttachments=out;const box=document.getElementById(composerId);if(box&&out.length)box.placeholder=out.length+' attachment(s), '+(out.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(2)+' MB ready. Add a message or send now.';input.value='';showToast(out.length+' attachment(s) ready (maximum 5 MB total).');}
+    async function handleQaFiles(input){window.__dhPendingQaAttachments=collectFiles(input);showToast(window.__dhPendingQaAttachments.length+' attachment(s) ready (maximum 5 MB total).');input.value='';}
+    async function resolvePendingAttachments(list){if(!list?.length)return [];if(list.every(x=>!(x instanceof File)))return list;if(!window.cloud?.uploadAttachments)throw new Error('Firebase Storage upload is not available. Enable Cloud Storage and billing for this project first.');return await window.cloud.uploadAttachments(list);}
+    function renderAttachments(items){return (items||[]).map(a=>{const url=a.url||a.data||'#';const isImg=(a.type||'').startsWith('image/');return `<span class="attachment-chip">${isImg?`<a href="${url}" target="_blank"><img src="${url}" alt="${escapeHtml(a.name)}" style="max-width:220px;max-height:180px;display:block;border-radius:8px;margin:6px 0"></a>`:''}<a href="${url}" download="${escapeHtml(a.name)}">📎 ${escapeHtml(a.name)} (${Math.ceil((a.size||0)/1024)} KB)</a></span>`;}).join('');}
 
     // =========================================================================
     // 5. ADMIN DASHBOARD (STUDENT SELECTOR, PERFORMANCE, COMMENTS, COMMENDATIONS, DISCUSSIONS)
@@ -3740,7 +3783,7 @@
           ${(r.feedback||[]).map(f=>`<div class="lb lb-tip mt-1"><b>Feedback sent · ${escapeHtml(f.time||'')}</b><p>${escapeHtml(f.text||'')}</p></div>`).join('')}
           <div class="form-group mt-1"><label for="cbt-feedback-${escapeHtml(r.id)}">Comment on this examination</label><textarea id="cbt-feedback-${escapeHtml(r.id)}" placeholder="Give specific feedback on this student's performance..."></textarea></div>
           <button type="button" class="btn btn-admin btn-sm" data-name="${escapeHtml(sName)}" data-result="${escapeHtml(r.id)}" onclick="commentOnCbtResult(this.dataset.name,this.dataset.result)">Send feedback to student</button>
-          <details class="mt-1"><summary>Review answers</summary>${(r.answers||[]).map((a,i)=>`<div class="note-item"><b>${i+1}. ${escapeHtml(a.question||'')}</b><p>${a.chosenIndex===null?'Not answered':`Selected: ${String.fromCharCode(65+a.chosenIndex)}`} · Correct: ${String.fromCharCode(65+a.correctIndex)} · ${a.isCorrect?'Correct':'Incorrect'}</p><p class="muted">${escapeHtml(a.explanation||'')}</p></div>`).join('')}</details>
+          <details class="mt-1"><summary>Review answers</summary>${(r.answers||[]).map((a,i)=>`<div class="note-item"><b>${i+1}. ${escapeHtml(a.question||'')}</b><p>${a.chosenIndex===null?'Not answered':`Selected: ${String.fromCharCode(65+a.chosenIndex)}`} · Correct: ${String.fromCharCode(65+a.correctIndex)} · ${a.isCorrect?'Correct':'Incorrect'}</p><p class="muted">${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : escapeHtml(a.explanation||''))}</p></div>`).join('')}</details>
         </div>`).join('')}</div>` : `<p class="muted">No completed CBT examinations yet.</p>`;
 
       const notes = state.studentNotes?.[sName] || [];
@@ -3795,6 +3838,7 @@
 
         ${rosterHtml}
         ${renderDeletedStudentsPanel()}
+        <div class="card"><h3>☁️ Firebase Storage</h3><p class="muted">Attachments can now be up to 5 MB total per message or question post. View actual storage usage and billing in Firebase Console.</p><a class="btn btn-outline btn-sm" href="https://console.firebase.google.com/project/destiny-helper-l/storage" target="_blank" rel="noopener">Open Firebase Storage usage</a></div>
         <div class="card"><h2>📲 App update control</h2><p class="muted">GitHub Pages updates normally appear automatically when students next open the app online. Use this control when you want to force an update notice for everyone.</p><div class="btn-row"><button class="btn btn-admin" onclick="triggerAppUpdate(true)">Require app update for all students</button><button class="btn btn-outline" onclick="triggerAppUpdate(false)">Clear update requirement</button></div></div>
         ${renderWeeklyAdminPanel()}
 
@@ -4000,7 +4044,7 @@
               <div class="mt-1">${opts}</div>
               <div class="explanation-panel ${att.isCorrect ? "right" : "wrong"} mt-1">
                 <strong>Explanation:</strong>
-                <p class="mt-1">${escapeHtml(q.explanation || "")}</p>
+                <div class="mt-1">${buildDetailedQuestionExplanation(q)}</div>
               </div>
             </div>
             <div class="btn-row modal-actions">
@@ -4389,6 +4433,38 @@
       if (q.img && P.images && P.images[q.img]) h += `<img class="q-img" alt="Diagram for this question" src="${P.images[q.img]}" />`;
       return h;
     }
+    function buildDetailedQuestionExplanation(q) {
+      const opts = Array.isArray(q?.options) ? q.options : [];
+      const ci = Number(q?.correctIndex);
+      const letter = i => String.fromCharCode(65 + i);
+      const correct = opts[ci] ?? 'Correct option';
+      const promptText = String(q?.prompt || '');
+      const prompt = promptText.toLowerCase();
+      let core = String(q?.explanation || '').replace(/^\s*correct answer:\s*[a-d]\.?\s*/i, '').trim();
+      let rationale = core || 'This option best completes the sentence or answers the question according to the relevant subject rule.';
+      if (prompt.includes('it ___ so hard that all the cars have stopped moving')) {
+        rationale = 'The correct sentence is “It is raining so hard that all the cars have stopped moving.” The present continuous tense is formed with the present form of “be” (is) plus the -ing form of the main verb (raining). It describes rain happening now. The present perfect phrase “have stopped” describes the result that is true now. The two clauses therefore fit together naturally.';
+      }
+      const optionNotes = opts.map((o,i) => {
+        let why;
+        if (i === ci) {
+          why = prompt.includes('it ___ so hard that all the cars have stopped moving')
+            ? 'Correct. “Is raining” is present continuous (is + raining), describing the heavy rain happening at the moment.'
+            : `Correct. “${String(o)}” is the keyed answer for this question. ${rationale}`;
+        } else if (prompt.includes('it ___ so hard that all the cars have stopped moving')) {
+          const low=String(o).toLowerCase().trim();
+          if (low==='rains') why='Incorrect. “Rains” is simple present and normally describes habits, repeated events or general truths. It does not express the particular rain happening right now.';
+          else if (low==='was raining') why='Incorrect. “Was raining” is past continuous and places the ongoing rain in the past. The sentence uses “have stopped”, a present perfect form referring to a present result, so “is raining” is the intended tense.';
+          else if (low==='rained') why='Incorrect. “Rained” is simple past. It presents the rain as a past event rather than an action currently in progress.';
+          else why='Incorrect. This option does not express the present, ongoing action required by the sentence.';
+        } else {
+          why = `Incorrect. “${String(o)}” does not satisfy the grammatical rule, meaning or relationship required by the question. Compare it with the correct option “${String(correct)}”: ${rationale}`;
+        }
+        return `<li><strong>Option ${letter(i)} — ${escapeHtml(o)}: ${i===ci?'Correct':'Incorrect'}.</strong> ${escapeHtml(why)}</li>`;
+      }).join('');
+      return `<p><strong>Correct answer: ${letter(ci)}. ${escapeHtml(correct)}</strong></p><p class="mt-1">${escapeHtml(rationale)}</p><p class="mt-1"><strong>Explanation of every option:</strong></p><ol class="mt-1" style="padding-left:1.35rem">${optionNotes}</ol>`;
+    }
+
     function escapeHtml(val) {
       return String(val || "")
         .replace(/&/g, "&amp;")
@@ -4410,6 +4486,8 @@
     }
 
 
+    window.viewPublishedLeaderboard = viewPublishedLeaderboard;
+    window.deletePublishedLeaderboard = deletePublishedLeaderboard;
     window.App = {
       st: () => state,
       render,
@@ -4429,6 +4507,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, setDoc, updateDoc, deleteDoc, collection, collectionGroup, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
   import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
   const firebaseConfig = {
@@ -4447,16 +4526,16 @@
   const sj = (v) => JSON.stringify(v, (k, x) => (x && typeof x === "object" && !Array.isArray(x)) ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x);
   const profVal = (o) => ({ name: o.name, department: o.department, course: o.course, subjects: o.subjects || [], pinHash: o.pinHash || null });
 
-  let db = null, role = null, me = null, unsubs = [], pushTimer = null, renderTimer = null, lastSecs = {};
+  let db = null, role = null, me = null, unsubs = [], pushTimer = null, renderTimer = null, lastSecs = {}, adminStudentsLoaded = false, adminStudentsSnapshotReady = false;
   const synced = { groups: {}, chat: {}, notifs: {}, qa: {}, questions: {} };
   let deletedSnapshotReady = false, updateNoticeShown = false;
 
-  let auth = null, authPromise = null, startToken = 0;
+  let auth = null, authPromise = null, startToken = 0, storage = null;
   try {
     const app = initializeApp(firebaseConfig);
     try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
     catch (e) { console.warn("persistent cache unavailable", e); db = getFirestore(app); }
-    try { auth = getAuth(app); } catch (e) { console.warn("auth unavailable", e); }
+    try { auth = getAuth(app); storage = getStorage(app); } catch (e) { console.warn("auth/storage unavailable", e); }
     pill("Connecting…", false);
   } catch (e) { console.warn("firebase init", e); pill("Offline mode", false); }
 
@@ -4539,6 +4618,8 @@
 
   async function push(force) {
     if (!db || !role) return;
+    // Do not write an incomplete local student list while the initial server snapshot is loading.
+    if (role === "admin" && !adminStudentsLoaded) return;
     const d = desired();
     const jobs = [];
     // student groups: profile first so the document exists
@@ -4551,13 +4632,8 @@
       synced.groups[k] = j;
       jobs.push(writeGroup(g).catch((e) => { delete synced.groups[k]; fail("student")(e); }));
     }
-    for (const k of Object.keys(synced.groups)) {
-      if (!(k in d.groups) && k.endsWith("|profile")) {
-        const id = k.split("|")[0];
-        ["profile", "attempts", "cbtResults", "notes", "secs", "weeklyLeaderboard"].forEach((f) => delete synced.groups[id + "|" + f]);
-        jobs.push(deleteDoc(doc(db, "students", id)).catch(fail("delete student")));
-      }
-    }
+    // Never infer remote account deletion from a temporarily incomplete local cache.
+    // Student deletion is performed only by the explicit admin soft-delete workflow.
     const sets = [["chat", (k) => doc(db, "students", ...k.split("/").slice(0, 1), "chat", k.split("/")[1])], ["notifs", (k) => doc(db, "notifs", k)], ["qa", (k) => doc(db, "qa", k)], ["questions", (k) => doc(db, "questions", k)]];
     for (const [name, refOf] of sets) {
       for (const [k, v] of Object.entries(d[name])) {
@@ -4686,7 +4762,7 @@
   const changes = (snap, fn) => snap.docChanges().forEach((c) => { if (c.doc.metadata && c.doc.metadata.hasPendingWrites) return; fn(c, c.type === "removed"); });
   const flat = (kind) => (snap) => changes(snap, (c, rm) => applyFlat(kind, c.doc.id, c.doc.data(), rm));
 
-  function stop() { startToken++; unsubs.forEach((u) => { try { u(); } catch {} }); unsubs = []; role = null; me = null; }
+  function stop() { startToken++; unsubs.forEach((u) => { try { u(); } catch {} }); unsubs = []; role = null; me = null; adminStudentsLoaded = false; adminStudentsSnapshotReady = false; deletedSnapshotReady = false; }
 
   function start(r, name) {
     if (!db) return;
@@ -4702,10 +4778,35 @@
 
   function attach(r, name) {
     if (r === "admin") {
-      listen(collection(db, "students"), (snap) => changes(snap, (c, rm) => rm ? removeStudentLocal(c.doc.id) : applyStudentDoc(c.doc.id, c.doc.data())));
+      adminStudentsLoaded = false; adminStudentsSnapshotReady = false; deletedSnapshotReady = false;
+      listen(collection(db, "students"), (snap) => {
+        window.__applyingRemote = true;
+        try {
+          if (!adminStudentsSnapshotReady) {
+            // Keep local-only records: a previous buggy sync may have deleted their cloud documents.
+            // Merge server records into the local roster; tombstones are filtered by the next listener.
+            snap.docs.forEach(d => applyStudentDoc(d.id, d.data()));
+            if (!snap.metadata.fromCache) adminStudentsSnapshotReady = true;
+            if (adminStudentsSnapshotReady && deletedSnapshotReady) {
+              adminStudentsLoaded = true; App.saveLocal(); schedulePush();
+            }
+          } else changes(snap, (c, rm) => rm ? removeStudentLocal(c.doc.id) : applyStudentDoc(c.doc.id, c.doc.data()));
+        } finally { window.__applyingRemote = false; }
+        renderSoon();
+      });
       listen(collectionGroup(db, "chat"), (snap) => changes(snap, (c, rm) => applyChat(c.doc.id, c.doc.ref.parent.parent.id, c.doc.data(), rm)));
       listen(query(collection(db, "notifs"), where("to", "==", "Admin")), flat("notifs"));
-      listen(collection(db, 'deletedStudents'), snap => { const a=[]; snap.forEach(d => { const v=d.data(); a.push(v.localArchive || { name:v.name, profile:v.profile, deletedAt:v.deletedAt }); }); App.st().deletedStudents=a; });
+      listen(collection(db, 'deletedStudents'), snap => {
+        const a=[]; snap.forEach(d => { const v=d.data(); a.push(v.localArchive || { name:v.name, profile:v.profile, deletedAt:v.deletedAt }); });
+        App.st().deletedStudents=a;
+        if (!snap.metadata.fromCache) {
+          deletedSnapshotReady = true;
+          const gone = new Set(a.map(x => String(x.name || x.profile?.name || '').toLowerCase()));
+          App.st().registeredStudents = App.st().registeredStudents.filter(st => !gone.has(String(st.name || '').toLowerCase()));
+          if (adminStudentsSnapshotReady) { adminStudentsLoaded = true; App.saveLocal(); schedulePush(); }
+        }
+        renderSoon();
+      });
     } else {
       const id = slug(name);
       unsubs.push(onSnapshot(doc(db, "students", id), (snap) => {
@@ -4722,6 +4823,7 @@
     }
     listen(collection(db, "qa"), flat("qa"));
     listen(collection(db, "questions"), flat("questions"));
+    if (r === "admin") listen(doc(db, "adminData", "publishedLeaderboards"), snap => { if (snap.exists()) { App.st().publishedLeaderboards = snap.data().items || []; if (App.st().publishedLeaderboards.length) App.st().weeklyLeaderboardPublished = App.st().publishedLeaderboards[0]; App.saveLocal(); renderSoon(); } });
     schedulePush();
   }
 
@@ -4751,6 +4853,21 @@
       await deleteDoc(ref);
     },
     async setUpdateRequired(required) { await authSoft(); await setDoc(doc(db, 'appControl', 'updates'), { required: !!required, updatedAt: Date.now(), message: 'A new version of Destiny Helper is available. Please update before continuing.' }, { merge: true }); },
+    async savePublishedLeaderboards(items) { await authSoft(); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), updatedAt: Date.now() }, { merge:true }); },
+    async uploadAttachments(files) {
+      await authSoft(); if (!storage || !auth?.currentUser) throw new Error('Sign in to Firebase before uploading attachments.');
+      const total = files.reduce((n,f)=>n+f.size,0); if (total > 5*1024*1024) throw new Error('Maximum total attachment size is 5 MB.');
+      const uid = auth.currentUser.uid, out=[];
+      for (const file of files) {
+        const safe = String(file.name||'file').replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,100);
+        const path = `uploads/${uid}/${Date.now()}-${Math.random().toString(36).slice(2)}-${safe}`;
+        const target = storageRef(storage,path);
+        await uploadBytes(target,file,{contentType:file.type||'application/octet-stream'});
+        const url = await getDownloadURL(target);
+        out.push({name:file.name,type:file.type||'application/octet-stream',size:file.size,url,storagePath:path});
+      }
+      return out;
+    },
     adopt(data) { applyStudentDoc(slug(data.name), data); App.saveLocal(); },
     async savePushSubscription(subscription) {
       await authSoft();
