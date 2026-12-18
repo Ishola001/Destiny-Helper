@@ -1406,6 +1406,30 @@
         if (!st.questions.some((q) => q.id === c.question.id)) st.questions.push(c.question);
       });
       const all = addPastQuestions(subjects);
+      // Remove repeated questions across each subject, even when they appear in
+      // different topics or arrive with different IDs. Keep the first copy and
+      // retain a written explanation if a later copy has one.
+      const normaliseQuestionText = value => stripMarks(String(value || ''))
+        .toLowerCase().replace(/&nbsp;/g, ' ').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+      for (const subject of all) {
+        const seen = new Map();
+        for (const topic of subject.topics || []) {
+          for (const subtopic of topic.subtopics || []) {
+            subtopic.questions = (subtopic.questions || []).filter(q => {
+              if (!q || !q.prompt) return false;
+              const key = normaliseQuestionText(q.prompt);
+              if (!key) return false;
+              const previous = seen.get(key);
+              if (previous) {
+                if (!String(previous.explanation || '').trim() && String(q.explanation || '').trim()) previous.explanation = q.explanation;
+                return false;
+              }
+              seen.set(key, q);
+              return true;
+            });
+          }
+        }
+      }
       // Stable per-question option shuffle: answer positions are distributed instead of repeatedly appearing as B.
       const shuffleOptions = (q) => {
         if (!q || !Array.isArray(q.options) || q.options.length < 2 || q._dhOptionsShuffled) return;
@@ -3731,7 +3755,7 @@
     function restoreDeletedLeaderboard(id){if(state.portal!=='admin')return;const p=(state.deletedLeaderboards||[]).find(x=>x.id===id);if(!p)return;state.deletedLeaderboards=state.deletedLeaderboards.filter(x=>x.id!==id);const {deletedAt,deletedLabel,...rest}=p;state.publishedLeaderboards=state.publishedLeaderboards||[];state.publishedLeaderboards.unshift(rest);state.weeklyLeaderboardPublished=rest;saveState();if(window.cloud?.savePublishedLeaderboards)window.cloud.savePublishedLeaderboards(state.publishedLeaderboards,state.deletedLeaderboards).catch(console.error);render();showToast('Leaderboard restored.');}
     function permanentlyDeleteLeaderboard(id){if(state.portal!=='admin')return;const p=(state.deletedLeaderboards||[]).find(x=>x.id===id);if(!p)return;if(!confirm(`PERMANENTLY DELETE the ${p.weekLabel||'selected'} leaderboard?\n\nIts saved rankings and personal reports will be erased and cannot be restored.`))return;if(!confirm('Final warning: permanently remove this leaderboard?'))return;state.deletedLeaderboards=state.deletedLeaderboards.filter(x=>x.id!==id);if(state.weeklyLeaderboardPublished?.id===id)state.weeklyLeaderboardPublished=state.publishedLeaderboards?.[0]||null;saveState();if(window.cloud?.savePublishedLeaderboards)window.cloud.savePublishedLeaderboards(state.publishedLeaderboards||[],state.deletedLeaderboards).catch(e=>{console.error(e);showToast('Could not sync permanent deletion to cloud.');});window.cloud?.schedulePush?.();render();showToast('Leaderboard permanently deleted.');}
     function deleteWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(p)deletePublishedLeaderboard(p.id);}
-    function renderWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(!p)return `<div class="card"><h2>Weekly leaderboard</h2><p class="muted">The admin has not published this week's results yet.</p></div>`;const me=state.currentStudent?.name;const mine=p.reports?.[me];return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-cbt')">CBT Centre</span><span>/</span><span>Weekly leaderboard</span></div><div class="card" id="weeklyLeaderboardCard"><div class="qa-top"><div><span class="badge">DESTINY HELPER · WEEKLY REPORT</span><h1>🏆 Weekly Leaderboard</h1><p class="muted">${escapeHtml(p.weekLabel)} · Published ${escapeHtml(p.publishedLabel)}</p></div><button class="btn btn-primary" onclick="saveLeaderboardImage()">⬇ Save as image</button></div><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Rank</th><th align="left">Student</th><th>Score</th><th>Subject scores</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${p.rows.map(r=>`<tr style="border-top:1px solid var(--border);background:${r.name===me?'#eff6ff':'transparent'}"><td style="padding:10px">${r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':r.rank}</td><td>${escapeHtml(r.name)} ${r.name===me?'(You)':''}</td><td align="center"><b>${r.score}</b></td><td align="left">${(r.subjectBreakdown||[]).map(x=>`${escapeHtml(x.subjectName)}: ${x.score}%`).join('<br>')}</td><td align="center">${r.avg}%</td><td align="center">${r.total}</td></tr>`).join('')}</tbody></table></div></div>${mine?`<div class="card"><h2>📘 Your Personal Weekly Report</h2><div class="stat-grid"><div class="stat-box"><div class="stat-val">#${mine.rank}</div><div class="stat-lbl">Class rank</div></div><div class="stat-box"><div class="stat-val">${mine.avg}%</div><div class="stat-lbl">Average accuracy</div></div><div class="stat-box"><div class="stat-val">${mine.subjectCount}</div><div class="stat-lbl">Subjects completed</div></div><div class="stat-box"><div class="stat-val">${mine.total}</div><div class="stat-lbl">Questions attempted</div></div></div><h3 class="mt-2">Subjects and scores</h3>${mine.tests.map(t=>`<div class="note-item"><b>${escapeHtml(t.subjectName)} — ${t.score}%</b><p>${t.correct}/${(t.answers||[]).filter(a=>a.chosenIndex!==null).length} attempted answers correct · ${t.total} questions in test</p><details><summary>Review questions and explanations</summary>${t.answers.map((a,i)=>`<p class="mt-1"><b>${i+1}. ${escapeHtml(a.question||'')}</b><br><span class="muted">${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : escapeHtml(a.explanation||'Explanation not provided.'))}</span></p>`).join('')}</details></div>`).join('')}<h3 class="mt-2">Topics covered</h3><p>${mine.subtopics.map(escapeHtml).join(' · ')||'No topic metadata available.'}</p></div>`:'<div class="card"><p class="muted">Your personal report is not available in this published snapshot.</p></div>'}`;}
+    function renderWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(!p)return `<div class="card"><h2>Weekly leaderboard</h2><p class="muted">The admin has not published this week's results yet.</p></div>`;const me=state.currentStudent?.name;const mine=p.reports?.[me];return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-cbt')">CBT Centre</span><span>/</span><span>Weekly leaderboard</span></div><div class="card" id="weeklyLeaderboardCard"><div class="qa-top"><div><span class="badge">DESTINY HELPER · WEEKLY REPORT</span><h1>🏆 Weekly Leaderboard</h1><p class="muted">${escapeHtml(p.weekLabel)} · Published ${escapeHtml(p.publishedLabel)}</p></div><button class="btn btn-primary" onclick="saveLeaderboardImage()">⬇ Save as image</button></div><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Rank</th><th align="left">Student</th><th>Score</th><th>Subject scores</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${p.rows.map(r=>`<tr style="border-top:1px solid var(--border);background:${r.name===me?'#eff6ff':'transparent'}"><td style="padding:10px">${r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':r.rank}</td><td>${escapeHtml(r.name)} ${r.name===me?'(You)':''}</td><td align="center"><b>${r.score}</b></td><td align="left">${(r.subjectBreakdown||[]).map(x=>`${escapeHtml(x.subjectName)}: ${x.score}%`).join('<br>')}</td><td align="center">${r.avg}%</td><td align="center">${r.total}</td></tr>`).join('')}</tbody></table></div></div>${mine?`<div class="card"><h2>📘 Your Personal Weekly Report</h2><div class="stat-grid"><div class="stat-box"><div class="stat-val">#${mine.rank}</div><div class="stat-lbl">Class rank</div></div><div class="stat-box"><div class="stat-val">${mine.avg}%</div><div class="stat-lbl">Average accuracy</div></div><div class="stat-box"><div class="stat-val">${mine.subjectCount}</div><div class="stat-lbl">Subjects completed</div></div><div class="stat-box"><div class="stat-val">${mine.total}</div><div class="stat-lbl">Questions attempted</div></div></div><h3 class="mt-2">Subjects and scores</h3>${mine.tests.map(t=>`<div class="note-item"><b>${escapeHtml(t.subjectName)} — ${t.score}%</b><p>${t.correct}/${(t.answers||[]).filter(a=>a.chosenIndex!==null).length} attempted answers correct · ${t.total} questions in test</p><details><summary>Review questions and explanations</summary>${t.answers.map((a,i)=>`<p class="mt-1"><b>${i+1}. ${escapeHtml(a.question||'')}</b><br><span class="muted">${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : buildDetailedQuestionExplanation({prompt:a.question,options:a.options||[],correctIndex:a.correctIndex,explanation:a.explanation||''}))}</span></p>`).join('')}</details></div>`).join('')}<h3 class="mt-2">Topics covered</h3><p>${mine.subtopics.map(escapeHtml).join(' · ')||'No topic metadata available.'}</p></div>`:'<div class="card"><p class="muted">Your personal report is not available in this published snapshot.</p></div>'}`;}
     function saveLeaderboardImage(){
       const p=state.weeklyLeaderboardPublished;if(!p)return;const rows=p.rows;
       const rowH=96, c=document.createElement('canvas');c.width=1500;c.height=Math.max(560,300+rows.length*rowH);
@@ -4249,18 +4273,35 @@
       wsQuestions['!freeze'] = {xSplit:0,ySplit:1};
       XLSX.utils.book_append_sheet(wb, wsQuestions, 'Questions');
 
-      const taxonomy = [["Subject", "Subject ID", "Subject Summary", "Syllabus", "Topic", "Topic ID", "Subtopic", "Subtopic ID", "Existing Questions"]];
-      (state.subjects || []).forEach(subject => {
+      // Reference-only sheet: exactly three columns, with subjects/topics grouped once.
+      const taxonomy = [["Subject", "Topic", "Subtopic"]];
+      const taxonomyMerges = [];
+      (state.subjects || []).forEach((subject, subjectIndex) => {
+        const subjectStart = taxonomy.length;
         const topics = subject.topics || [];
-        if (!topics.length) taxonomy.push([subject.name,subject.id,subject.summary||'',subject.syllabus||'','','','','',0]);
+        const subjectLabel = `${subjectIndex + 1}. ${subject.name}`;
+        if (!topics.length) taxonomy.push([subjectLabel, "", ""]);
         topics.forEach(topic => {
+          const topicStart = taxonomy.length;
           const subs = topic.subtopics || [];
-          if (!subs.length) taxonomy.push([subject.name,subject.id,subject.summary||'',subject.syllabus||'',topic.title,topic.id,'','',0]);
-          subs.forEach(sub => taxonomy.push([subject.name,subject.id,subject.summary||'',subject.syllabus||'',topic.title,topic.id,sub.title,sub.id,(sub.questions||[]).length]));
+          if (!subs.length) {
+            taxonomy.push([taxonomy.length === subjectStart ? subjectLabel : "", topic.title || "", ""]);
+          } else {
+            subs.forEach((sub, subIndex) => taxonomy.push([
+              taxonomy.length === subjectStart ? subjectLabel : "",
+              subIndex === 0 ? (topic.title || "") : "",
+              sub.title || ""
+            ]));
+          }
+          const topicEnd = taxonomy.length - 1;
+          if (topicEnd > topicStart) taxonomyMerges.push({s:{r:topicStart,c:1},e:{r:topicEnd,c:1}});
         });
+        const subjectEnd = taxonomy.length - 1;
+        if (subjectEnd > subjectStart) taxonomyMerges.push({s:{r:subjectStart,c:0},e:{r:subjectEnd,c:0}});
       });
       const wsTaxonomy = XLSX.utils.aoa_to_sheet(taxonomy);
-      wsTaxonomy['!cols'] = [{wch:28},{wch:20},{wch:55},{wch:75},{wch:42},{wch:24},{wch:48},{wch:28},{wch:20}];
+      wsTaxonomy['!cols'] = [{wch:32},{wch:42},{wch:58}];
+      wsTaxonomy['!merges'] = taxonomyMerges;
       wsTaxonomy['!freeze'] = {xSplit:0,ySplit:1};
       XLSX.utils.book_append_sheet(wb, wsTaxonomy, 'Portal Subjects');
       XLSX.writeFile(wb, 'Destiny-Helper-JAMB-Questions-Template.xlsx');
@@ -4300,7 +4341,7 @@
       const col = {}; Object.entries(aliases).forEach(([name,names]) => col[name] = headers.findIndex(h => names.includes(h)));
       const missing = Object.keys(aliases).filter(name => col[name] < 0);
       if (missing.length) throw new Error('Missing template columns: ' + missing.join(', ') + '. Use the Questions sheet in the downloaded template.');
-      const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g,' ');
+      const norm = v => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
       const errors = []; let added = 0;
       for (let ri=1; ri<rows.length; ri++) {
         const cells = rows[ri] || []; if (!cells.some(v => String(v ?? '').trim())) continue;
@@ -4312,8 +4353,11 @@
         const explanation=get('explanation');
         const subj=(state.subjects||[]).find(x=>norm(x.name)===norm(subjectText)||norm(x.id)===norm(subjectText));
         if(!subj){errors.push(`Row ${ri+1}: subject “${subjectText || '(blank)'}” was not found in the portal.`);continue;}
-        if(!topicTitle||!subtopicTitle||!prompt||options.some(x=>!x)||correctIndex<0||!explanation){errors.push(`Row ${ri+1}: complete the topic, subtopic, question, all four options, correct option (A–D), and explanation.`);continue;}
+        if(!topicTitle||!subtopicTitle||!prompt||options.some(x=>!x)||correctIndex<0){errors.push(`Row ${ri+1}: complete the topic, subtopic, question, all four options, and correct option (A–D). Explanation is optional; the portal will generate a learning note when it is blank.`);continue;}
         let topic=subj.topics.find(x=>norm(x.title)===norm(topicTitle));
+        let duplicate = (state.subjects || []).some(existingSubject => existingSubject.id === subj.id && (existingSubject.topics || []).some(existingTopic => (existingTopic.subtopics || []).some(existingSubtopic => (existingSubtopic.questions || []).some(existingQuestion => norm(existingQuestion.prompt) === norm(prompt)))))
+          || (state.customQuestions || []).some(item => item.subjectId === subj.id && norm(item.question?.prompt) === norm(prompt));
+        if (duplicate) { errors.push(`Row ${ri+1}: this question already exists in the subject and was not imported again.`); continue; }
         if(!topic){topic={id:`${subj.id}-import-${questionImportSlug(topicTitle)}`,title:topicTitle,subtopics:[]};subj.topics.push(topic);}
         let subtopic=topic.subtopics.find(x=>norm(x.title)===norm(subtopicTitle));
         if(!subtopic){subtopic={id:`${topic.id}-${questionImportSlug(subtopicTitle)}`,title:subtopicTitle,questions:[]};topic.subtopics.push(subtopic);}
@@ -4362,10 +4406,12 @@
         const p = line.split("|").map((x) => x.trim());
         const letter = (p[5] || "").toUpperCase();
         const idx = "ABCD".indexOf(letter);
-        if (p.length < 7 || !p[0] || p.slice(1, 5).some((o) => !o) || idx < 0 || !p[6]) {
-          errors.push(`Line ${i + 1}: expected  Question | A | B | C | D | Correct letter | Explanation`);
+        if (p.length < 6 || !p[0] || p.slice(1, 5).some((o) => !o) || idx < 0) {
+          errors.push(`Line ${i + 1}: expected Question | A | B | C | D | Correct letter (explanation is optional)`);
           return;
         }
+        const duplicate = (subj.topics || []).some(t => (t.subtopics || []).some(x => (x.questions || []).some(existing => stripMarks(existing.prompt).toLowerCase().replace(/[^a-z0-9]+/g," ").trim() === stripMarks(p[0]).toLowerCase().replace(/[^a-z0-9]+/g," ").trim())));
+        if (duplicate) { errors.push(`Line ${i + 1}: this question already exists in the subject and was skipped.`); return; }
         const q = { id: "q-" + Date.now() + "-" + i, prompt: p[0], options: p.slice(1, 5), correctIndex: idx, explanation: p.slice(6).join(" | ") };
         st.questions.push(q);
         state.customQuestions.push({ subjectId: subj.id, topicId: topic.id, subtopicId: st.id, topicTitle: topic.title, subtopicTitle: st.title, question: q });
@@ -4473,7 +4519,7 @@
             <label class="btn btn-admin" for="questionCsvFile">Choose Questions File</label>
             <input id="questionCsvFile" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" style="display:none" onchange="importQuestionFile(this)" />
           </div>
-          <p class="muted mt-1" style="font-size:.82rem">Required columns: Subject, Topic, Subtopic, Question, Option A, Option B, Option C, Option D, Correct Option (A–D), Explanation. Upload the completed .xlsx workbook directly, or save the Questions sheet as CSV UTF-8.</p>
+          <p class="muted mt-1" style="font-size:.82rem">Required columns: Subject, Topic, Subtopic, Question, Option A, Option B, Option C, Option D, Correct Option (A–D). Explanation is optional; the portal will create a learning note when it is blank. Upload the .xlsx workbook directly, or save the Questions sheet as CSV UTF-8.</p>
           <div id="fileImportResult" aria-live="polite"></div>
         </div>
 
@@ -4563,8 +4609,8 @@
       const explanation = (document.getElementById("admExp")?.value || "").trim();
 
 
-      if (!promptText || options.some((o) => !o) || !explanation) {
-        showToast("Complete the question, all four options, and the explanation.");
+      if (!promptText || options.some((o) => !o)) {
+        showToast("Complete the question and all four options. The portal will generate an explanation if you leave it blank.");
         return;
       }
 
@@ -4573,7 +4619,9 @@
       const topic = subj?.topics.find((t) => t.id === topicId);
       const st = topic?.subtopics.find((item) => item.id === stId);
       if (!st) return;
-
+      const promptKey = stripMarks(promptText).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const duplicate = (subj.topics || []).some(t => (t.subtopics || []).some(x => (x.questions || []).some(existing => stripMarks(existing.prompt).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() === promptKey)));
+      if (duplicate) { showToast("This question is already in the subject. Duplicate questions are not added."); return; }
 
       const newQ = {
         id: "q-" + Date.now(),
@@ -4617,7 +4665,17 @@
         .replace(/^\s*[A-D][.)]\s+.*(?:meaning not supplied|not supplied in the question bank)[^\r\n]*(?:\r?\n|$)/gim, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
-      if (!explanation) explanation = 'No explanation has been added for this question yet.';
+      if (!explanation) {
+        const options = Array.isArray(q?.options) ? q.options : [];
+        const answer = Number.isInteger(q?.correctIndex) ? options[q.correctIndex] : '';
+        const prompt = stripMarks(q?.prompt || '').replace(/\s+/g, ' ').trim();
+        const subject = q?.subjectName || (q?.subjectId ? subjectNameById(q.subjectId) : 'this subject');
+        if (answer) {
+          explanation = `The question asks: “${prompt}” The correct answer is “${answer}”. This option best matches the requirement in the question. To see why, focus on the key words in the question, identify the concept or rule they point to, and compare each option against that concept. The other options do not satisfy the question as accurately. Remember the idea represented by “${answer}” when answering similar questions.`;
+        } else {
+          explanation = `To solve this question, identify exactly what it is asking, underline the key term or condition, and compare each option with that requirement. Eliminate options that do not match the question, then verify your choice using the relevant principle from ${subject}.`;
+        }
+      }
       return `<p>${escapeHtml(explanation).replace(/\n/g, '<br>')}</p>`;
     }
 
