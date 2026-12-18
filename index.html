@@ -1021,6 +1021,35 @@
       .notif-panel { right: 8px; top: 54px; }
     }
 
+
+    .attachment-preview { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+    .pending-file { display:inline-flex; align-items:center; gap:7px; max-width:100%; padding:6px 9px; border:1px solid var(--border); border-radius:10px; background:var(--surface-alt); font-size:.82rem; overflow-wrap:anywhere; }
+    .pending-file img { width:48px; height:48px; object-fit:cover; border-radius:7px; }
+    .pending-file button { border:0; border-radius:50%; width:25px; height:25px; background:#fee2e2; color:#991b1b; font-size:18px; line-height:1; }
+    .msg-bubble.msg-own { align-self: flex-end; }
+    .msg-bubble.msg-other { align-self: flex-start; }
+    .chat-compose { display:flex; align-items:flex-end; gap:.5rem; }
+    .chat-compose .attachment-menu { flex:0 0 auto; }
+    .chat-compose textarea { flex:1 1 auto; min-width:0; }
+    .chat-compose > .btn { flex:0 0 auto; }
+    @media (max-width:600px) {
+      html, body { min-width:0; width:100%; overflow-x:hidden; }
+      *, *::before, *::after { box-sizing:border-box; }
+      .container, main, #mainContent { width:100%; max-width:100%; min-width:0; }
+      #mainContent { padding-left:12px; padding-right:12px; }
+      .card, .chat-layout, .chat-card, .thread-card { min-width:0; max-width:100%; }
+      .chat-layout { display:flex; flex-direction:column; gap:12px; }
+      .thread-list { display:flex; overflow-x:auto; gap:8px; }
+      .student-thread-item { flex:0 0 155px; }
+      .chat-card { padding:.65rem; }
+      .chat-messages { max-height: min(58vh, 520px); padding:.6rem; }
+      .msg-bubble { max-width:88%; }
+      .chat-compose { gap:.35rem; }
+      .chat-compose textarea { font-size:16px; }
+      .chat-compose .btn { padding:.55rem .7rem; }
+      .attachment-menu > .btn { min-width:42px; }
+    }
+
     /* ===== v9 professional polish ===== */
     :root { --warn: #b45309; --warn-bg: #fffbeb; --ok-bg: #f0fdf4; --info-bg: #eff6ff; }
     body { -webkit-font-smoothing: antialiased; }
@@ -1468,7 +1497,15 @@
 
     let state = loadState();
     const initialHashView = location.hash.replace(/^#/, "");
-    if (/^(form|student-subjects|student-syllabus|student-lesson|student-subtopics|student-questions|student-cbt|student-ask|student-private-chat|student-leaderboard|admin-panel|admin-add-questions|admin-ask|admin-private-chat)$/.test(initialHashView)) state.view = initialHashView;
+    if (/^(form|student-subjects|student-syllabus|student-lesson|student-subtopics|student-questions|student-cbt|student-ask|student-private-chat|student-leaderboard|admin-panel|admin-add-questions|admin-ask|admin-private-chat)$/.test(initialHashView)) {
+      const studentRoute = initialHashView.startsWith("student-");
+      const adminRoute = initialHashView.startsWith("admin-");
+      if ((!studentRoute || (state.portal === "student" && state.currentStudent)) && (!adminRoute || state.portal === "admin")) state.view = initialHashView;
+    }
+    // Recover a valid saved portal after a stale/invalid route hash.
+    if (state.portal === "student" && state.currentStudent && !state.view.startsWith("student-")) state.view = "student-subjects";
+    if (state.portal === "admin" && !state.view.startsWith("admin-")) state.view = "admin-panel";
+    if ((!state.currentStudent && state.portal === "student") || (state.portal === "admin" && !state.view.startsWith("admin-"))) { state.portal = "form"; state.currentStudent = null; state.view = "form"; }
 
 
     function loadState() {
@@ -1610,7 +1647,8 @@
     }
 
 
-    document.addEventListener("click", () => {
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest('.attachment-menu')) document.querySelectorAll('.attach-pop.open').forEach(el => el.classList.remove('open'));
       const drawer = document.getElementById("menuDrawer");
       if (drawer) drawer.classList.remove("open");
       if (notifOpen) {
@@ -1645,7 +1683,10 @@
         return;
       }
       window.__handlingDhPop = true;
-      state.view = event.state.view || 'student-subjects';
+      let requestedView = event.state.view || 'student-subjects';
+      if (requestedView.startsWith('student-') && !(state.portal === 'student' && state.currentStudent)) requestedView = 'form';
+      if (requestedView.startsWith('admin-') && state.portal !== 'admin') requestedView = 'form';
+      state.view = requestedView;
       if (event.state.subjectId) state.selectedSubjectId = event.state.subjectId;
       if (event.state.topicId) state.selectedTopicId = event.state.topicId;
       if (event.state.subtopicId) state.selectedSubtopicId = event.state.subtopicId;
@@ -1700,6 +1741,8 @@
     }
 
     function setView(nextView, subjectId = null, topicId = null, subtopicId = null) {
+      if (nextView.startsWith("student-") && !(state.portal === "student" && state.currentStudent)) { showToast("Please log in to your student account first."); nextView = "form"; }
+      if (nextView.startsWith("admin-") && state.portal !== "admin") { showToast("Please log in to the Admin Portal first."); nextView = "form"; }
       if (!window.__handlingDhPop && history.state?.dhApp) history.pushState({ dhApp:true, view:nextView, subjectId:subjectId ?? state.selectedSubjectId, topicId:topicId ?? state.selectedTopicId, subtopicId:subtopicId ?? state.selectedSubtopicId }, '', '#' + nextView);
       state.view = nextView;
       if (subjectId !== null) state.selectedSubjectId = subjectId;
@@ -3115,7 +3158,8 @@
         <div class="card">
           <h3>Post a Question as ${escapeHtml(authorLabel)}</h3>
           <textarea id="qaNewText" placeholder="Ask a JAMB question for everyone to see and discuss..."></textarea>
-          <div class="btn-row mt-1"><div class="attachment-menu"><button class="btn btn-outline" type="button" onclick="toggleAttachMenu('qaAttachMenu')">＋</button><div id="qaAttachMenu" class="attach-pop"><button onclick="pickAttachment('qaFiles')">📎 Attach file</button><button onclick="pickAttachment('qaFiles','image/*')">🖼 Add image</button></div><input id="qaFiles" type="file" multiple hidden onchange="handleQaFiles(this)"></div>
+          <div class="attachment-preview" id="qaAttachPreview"></div>
+          <div class="btn-row mt-1"><div class="attachment-menu"><button class="btn btn-outline" type="button" onclick="toggleAttachMenu('qaAttachMenu',event)">＋</button><div id="qaAttachMenu" class="attach-pop"><button onclick="pickAttachment('qaFiles')">📎 Attach file</button><button onclick="pickAttachment('qaFiles','image/*')">🖼 Add image</button></div><input id="qaFiles" type="file" multiple hidden onchange="handleQaFiles(this)"></div>
             <button class="btn btn-primary" onclick="submitNewQuestion('${mode}')">Post Question</button>
           </div>
         </div>
@@ -3149,6 +3193,7 @@
         comments: []
       });
       window.__dhPendingQaAttachments = [];
+      const qaPreview = document.getElementById("qaAttachPreview"); if (qaPreview) qaPreview.innerHTML = "";
       if (mode !== "admin") {
         pushNotif("Admin", {
           kind: "question",
@@ -3312,7 +3357,7 @@
           ? `<div class="msg-footer">${renderReadReceipt(m)}<button class="link-btn" onclick="startEditMessage('${m.id}')">✎ Edit</button></div>`
           : "";
       return `
-        <div class="msg-bubble ${m.senderRole === "Admin" ? "from-admin" : "from-student"}">
+        <div class="msg-bubble ${own ? "msg-own" : "msg-other"} ${m.senderRole === "Admin" ? "from-admin" : "from-student"}">
           <div class="msg-meta">${escapeHtml(m.sender)} · ${escapeHtml(stamp)}</div>
           ${body}
           ${footer}
@@ -3372,6 +3417,16 @@
 
     function renderStudentPrivateChat() {
       const studentName = state.currentStudent?.name || "Student";
+      if (!state.privateChats[studentName]) state.privateChats[studentName] = [];
+      if (!state.privateChats[studentName].some((m) => m.systemWelcome === true || (m.senderRole === "Admin" && /^Welcome\b/i.test(m.text || "")))) {
+        state.privateChats[studentName].unshift({
+          id: "welcome-" + studentName.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0,40),
+          sender: "Admin", senderRole: "Admin",
+          text: `Welcome to your private chat, ${studentName}! You can send questions, images or files here. Only you and the Admin can see this conversation.`,
+          attachments: [], time: "Welcome", ts: Date.now(), read: true, systemWelcome: true
+        });
+        saveState();
+      }
       const messages = state.privateChats[studentName] || [];
       const bubbles = messages.length
         ? messages.map(renderChatBubble).join("")
@@ -3387,8 +3442,9 @@
           <div class="chat-messages" id="studentPrivateMessages">
             ${bubbles}
           </div>
+          <div class="attachment-preview" id="studentChatPreview"></div>
           <div class="chat-compose">
-            <div class="attachment-menu"><button class="btn btn-outline" type="button" onclick="toggleAttachMenu('studentChatAttach')">＋</button><div id="studentChatAttach" class="attach-pop"><button onclick="pickAttachment('studentChatFiles')">📎 Attach file</button><button onclick="pickAttachment('studentChatFiles','image/*')">🖼 Add image</button></div><input id="studentChatFiles" type="file" multiple hidden onchange="handleChatFiles(this,'studentPrivateInput')"></div>
+            <div class="attachment-menu"><button class="btn btn-outline" type="button" onclick="toggleAttachMenu('studentChatAttach',event)">＋</button><div id="studentChatAttach" class="attach-pop"><button onclick="pickAttachment('studentChatFiles')">📎 Attach file</button><button onclick="pickAttachment('studentChatFiles','image/*')">🖼 Add image</button></div><input id="studentChatFiles" type="file" multiple hidden onchange="handleChatFiles(this,'studentPrivateInput')"></div>
             <textarea id="studentPrivateInput" rows="1" placeholder="Type a message…" oninput="autoGrow(this)"></textarea>
             <button class="btn btn-primary" onclick="sendStudentPrivateMessage()">Send</button>
           </div>
@@ -3416,6 +3472,7 @@
         read: false
       });
       window.__dhPendingAttachments = [];
+      const preview = document.getElementById("studentChatPreview"); if (preview) preview.innerHTML = "";
       pushNotif("Admin", {
         kind: "message",
         title: `New message from ${studentName}`,
@@ -3492,8 +3549,9 @@
             <div class="chat-messages">
               ${bubbles}
             </div>
+            <div class="attachment-preview" id="adminChatPreview"></div>
             <div class="chat-compose">
-              <div class="attachment-menu"><button class="btn btn-outline" type="button" onclick="toggleAttachMenu('adminChatAttach')">＋</button><div id="adminChatAttach" class="attach-pop"><button onclick="pickAttachment('adminChatFiles')">📎 Attach file</button><button onclick="pickAttachment('adminChatFiles','image/*')">🖼 Add image</button></div><input id="adminChatFiles" type="file" multiple hidden onchange="handleChatFiles(this,'adminPrivateInput')"></div>
+              <div class="attachment-menu"><button class="btn btn-outline" type="button" onclick="toggleAttachMenu('adminChatAttach',event)">＋</button><div id="adminChatAttach" class="attach-pop"><button onclick="pickAttachment('adminChatFiles')">📎 Attach file</button><button onclick="pickAttachment('adminChatFiles','image/*')">🖼 Add image</button></div><input id="adminChatFiles" type="file" multiple hidden onchange="handleChatFiles(this,'adminPrivateInput')"></div>
               <textarea id="adminPrivateInput" rows="1" placeholder="Type a message…" oninput="autoGrow(this)"></textarea>
               <button class="btn btn-admin" onclick="sendAdminPrivateMessage()">Send</button>
             </div>
@@ -3532,6 +3590,7 @@
         read: false
       });
       window.__dhPendingAttachments = [];
+      const preview = document.getElementById("adminChatPreview"); if (preview) preview.innerHTML = "";
       pushNotif(studentName, {
         kind: "message",
         title: "New message from Admin",
@@ -3589,12 +3648,14 @@
     function toggleCbtCalculator(force){const el=document.getElementById('cbtCalculator');if(!el)return;el.style.display=force===false?'none':el.style.display==='none'?'block':'none';}
     function cbtCalcKey(k){const d=document.getElementById('cbtCalcDisplay');if(!d)return;let v=d.value||'0';if(k==='C'){d.value='0';return;}if(k==='⌫'){d.value=v.length>1?v.slice(0,-1):'0';return;}if(k==='='){try{const safe=v.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-');if(!/^[0-9+*/(). -]+$/.test(safe))throw 0;const n=Function('"use strict";return ('+safe+')')();d.value=Number.isFinite(n)?String(Math.round(n*1e8)/1e8):'Error';}catch{d.value='Error';}return;}d.value=(v==='0'&&/[0-9]/.test(k))?k:v+k;}
     // Attachments: bounded data-URL payloads so the existing Firestore chat records remain portable.
-    function toggleAttachMenu(id){document.getElementById(id)?.classList.toggle('open');}
+    function toggleAttachMenu(id, event){if(event)event.stopPropagation();document.querySelectorAll('.attach-pop.open').forEach(el=>{if(el.id!==id)el.classList.remove('open');});document.getElementById(id)?.classList.toggle('open');}
     function pickAttachment(id,accept){const el=document.getElementById(id);if(el){if(accept)el.accept=accept;el.click();}}
     function readFileAsDataUrl(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}
-    async function handleChatFiles(input,composerId){const files=[...(input.files||[])];let size=0;const out=[];for(const f of files){if(f.size>350*1024){showToast(f.name+' is too large. Maximum per file is 350 KB.');continue;}size+=f.size;if(size>400*1024){showToast('Total attachments must be below 400 KB per message.');break;}out.push({name:f.name,type:f.type||'application/octet-stream',size:f.size,data:await readFileAsDataUrl(f)});}window.__dhPendingAttachments=out;const box=document.getElementById(composerId);if(box&&out.length)box.placeholder=out.length+' attachment(s) ready. Add a message or send now.';input.value='';showToast(out.length+' attachment(s) ready to send.');}
-    async function handleQaFiles(input){const out=[];for(const f of [...(input.files||[])]){if(f.size>350*1024){showToast(f.name+' exceeds 350 KB.');continue;}if(out.reduce((n,a)=>n+a.size,0)+f.size>400*1024){showToast('Total attachments must be below 400 KB per post.');break;}out.push({name:f.name,type:f.type||'application/octet-stream',size:f.size,data:await readFileAsDataUrl(f)});}window.__dhPendingQaAttachments=out;showToast(out.length+' attachment(s) ready for your post.');input.value='';}
-    function renderAttachments(items){return (items||[]).map(a=>{const url=a.data||'#';const isImg=(a.type||'').startsWith('image/');return `<span class="attachment-chip">${isImg?`<a href="${url}" target="_blank"><img src="${url}" alt="${escapeHtml(a.name)}" style="max-width:220px;max-height:180px;display:block;border-radius:8px;margin:6px 0"></a>`:''}<a href="${url}" download="${escapeHtml(a.name)}">📎 ${escapeHtml(a.name)} (${Math.ceil((a.size||0)/1024)} KB)</a></span>`;}).join('');}
+    function renderPendingAttachments(items, target, qa=false){const el=document.getElementById(target);if(!el)return;el.innerHTML=(items||[]).map((a,i)=>`<span class="pending-file">${(a.type||'').startsWith('image/')?`<img src="${a.data}" alt="${escapeHtml(a.name)}">`:''}<span>📎 ${escapeHtml(a.name)} (${Math.ceil((a.size||0)/1024)} KB)</span><button type="button" aria-label="Remove ${escapeHtml(a.name)}" onclick="removePendingAttachment(${i},${qa},'${target}')">×</button></span>`).join('');}
+    function removePendingAttachment(index,qa,target){const key=qa?'__dhPendingQaAttachments':'__dhPendingAttachments';const list=window[key]||[];list.splice(index,1);window[key]=list;renderPendingAttachments(list,target,qa);}
+    async function handleChatFiles(input,composerId){const files=[...(input.files||[])];let out=window.__dhPendingAttachments||[];let size=out.reduce((n,a)=>n+a.size,0);for(const f of files){if(f.size>350*1024){showToast(f.name+' is too large. Maximum per file is 350 KB.');continue;}if(size+f.size>400*1024){showToast('Total attachments must be below 400 KB per message.');break;}out.push({name:f.name,type:f.type||'application/octet-stream',size:f.size,data:await readFileAsDataUrl(f)});size+=f.size;}window.__dhPendingAttachments=out;const target=state.portal==='admin'?'adminChatPreview':'studentChatPreview';renderPendingAttachments(out,target);const box=document.getElementById(composerId);if(box&&out.length)box.placeholder=out.length+' attachment(s) ready. Add a message or send now.';input.value='';showToast(out.length+' attachment(s) ready to send.');}
+    async function handleQaFiles(input){let out=window.__dhPendingQaAttachments||[];for(const f of [...(input.files||[])]){if(f.size>350*1024){showToast(f.name+' exceeds 350 KB.');continue;}if(out.reduce((n,a)=>n+a.size,0)+f.size>400*1024){showToast('Total attachments must be below 400 KB per post.');break;}out.push({name:f.name,type:f.type||'application/octet-stream',size:f.size,data:await readFileAsDataUrl(f)});}window.__dhPendingQaAttachments=out;renderPendingAttachments(out,'qaAttachPreview',true);showToast(out.length+' attachment(s) ready for your post.');input.value='';}
+    function renderAttachments(items){return (items||[]).map(a=>{const url=a.data||'#';const isImg=(a.type||'').startsWith('image/');return `<span class="attachment-chip">${isImg?`<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${escapeHtml(a.name)}" style="max-width:220px;max-height:180px;display:block;border-radius:8px;margin:6px 0"></a>`:''}<a href="${url}" download="${escapeHtml(a.name)}">📎 ${escapeHtml(a.name)} (${Math.ceil((a.size||0)/1024)} KB)</a></span>`;}).join('');}
 
     // =========================================================================
     // 5. ADMIN DASHBOARD (STUDENT SELECTOR, PERFORMANCE, COMMENTS, COMMENDATIONS, DISCUSSIONS)
