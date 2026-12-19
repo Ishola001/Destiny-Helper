@@ -1157,7 +1157,23 @@
     .calc-grid .calc-equals { grid-column:4; grid-row:5; min-height:54px; font-size:1.35rem; background:var(--primary); color:white; }
 
   
-     .cbt-topic-picks{display:flex;flex-direction:column;gap:8px;margin-top:8px}.cbt-pick{display:flex;gap:9px;align-items:center;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-alt)}.cbt-subtopic-dropdown{position:relative}.cbt-subtopic-trigger{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;padding:13px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-weight:600}.cbt-subtopic-menu{display:none;position:relative;margin-top:7px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:0 8px 24px rgba(15,23,42,.10);max-height:280px;overflow:auto}.cbt-subtopic-menu.open{display:block}.cbt-subtopic-menu .cbt-pick{margin:4px 0}.cbt-review-page{display:none}.cbt-review-page.active{display:block}.cbt-history-item{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid var(--border);border-radius:10px;margin-top:9px}.cbt-history-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.cbt-history-more{width:100%;margin-top:12px}
+ 
+    .cbt-selection-note{padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-alt);color:var(--text);font-size:.92rem}
+    .cbt-subtopic-dropdown{position:relative;margin-top:7px}
+    .cbt-subtopic-trigger{min-height:52px;border:1.5px solid var(--primary);border-radius:13px;background:var(--surface);box-shadow:0 2px 8px rgba(15,23,42,.06);transition:border-color .15s,box-shadow .15s}
+    .cbt-subtopic-trigger:focus-visible{outline:3px solid rgba(59,130,246,.2);outline-offset:2px}
+    .cbt-chevron{font-size:1.1rem;margin-left:12px}
+    .cbt-subtopic-menu{display:none;position:absolute;z-index:30;left:0;right:0;top:100%;margin-top:6px;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:0 14px 34px rgba(15,23,42,.18);max-height:min(62vh,380px);overflow:auto;overscroll-behavior:contain}
+    .cbt-subtopic-menu.open{display:block}
+    .cbt-topic-picks{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+    .cbt-pick{display:flex;gap:11px;align-items:center;padding:11px 12px;border:1px solid var(--border);border-radius:11px;background:var(--surface-alt);cursor:pointer;min-height:46px}
+    .cbt-pick input{width:19px;height:19px;flex:0 0 19px;accent-color:var(--primary)}
+    .cbt-pick span{display:flex;flex-direction:column;gap:2px}
+    .cbt-pick small{font-size:.76rem;color:var(--muted)}
+    .cbt-pick-all{background:rgba(59,130,246,.08);border-color:var(--primary)}
+    .cbt-subtopic-footer{position:sticky;bottom:-10px;display:flex;justify-content:flex-end;padding:10px 0 0;background:var(--surface)}
+
+    .cbt-topic-picks{display:flex;flex-direction:column;gap:8px;margin-top:8px}.cbt-pick{display:flex;gap:9px;align-items:center;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-alt)}.cbt-subtopic-dropdown{position:relative}.cbt-subtopic-trigger{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;padding:13px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-weight:600}.cbt-subtopic-menu{display:none;position:relative;margin-top:7px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:0 8px 24px rgba(15,23,42,.10);max-height:280px;overflow:auto}.cbt-subtopic-menu.open{display:block}.cbt-subtopic-menu .cbt-pick{margin:4px 0}.cbt-review-page{display:none}.cbt-review-page.active{display:block}.cbt-history-item{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid var(--border);border-radius:10px;margin-top:9px}.cbt-history-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.cbt-history-more{width:100%;margin-top:12px}
 
 </style>
 </head>
@@ -2500,7 +2516,7 @@
         main.innerHTML = renderStudentQuestionsView();
       } else if (state.view === "student-cbt") {
         main.innerHTML = renderCbtView();
-        if (!state.activeCbt) cbtSubjectChanged();
+        if (!state.activeCbt) { const sel=document.getElementById('cbtSubject'); if(sel&&cbtDraft.subjectId&&[...sel.options].some(o=>o.value===cbtDraft.subjectId)) sel.value=cbtDraft.subjectId; cbtSubjectChanged(); }
         if (state.activeCbt && !state.activeCbt.submitted) startCbtTicker();
       } else if (state.view === "student-leaderboard") {
         main.innerHTML = renderWeeklyLeaderboard();
@@ -3415,21 +3431,50 @@
     let cbtReviewPages = {};
     let cbtReviewOpen = {};
     let cbtHistoryShowAll = false;
+    // Keep the CBT setup in memory while the rest of the portal syncs or re-renders.
+    // A Firestore snapshot must never reset the student's current subject/topic choice.
+    const cbtDraft = { subjectId: null, topicId: '__all__', subtopicIds: [] };
+    function cbtCurrentSubject(){
+      const select=document.getElementById('cbtSubject');
+      const id=select?.value || cbtDraft.subjectId;
+      return state.subjects.find(x=>x.id===id) || state.subjects.find(x=>x.id===cbtDraft.subjectId) || state.subjects[0];
+    }
     function cbtSubjectChanged(){
-      const subject=state.subjects.find(x=>x.id===document.getElementById('cbtSubject')?.value);
-      const box=document.getElementById('cbtTopicArea'); if(!box||!subject)return;
+      const select=document.getElementById('cbtSubject');
+      const subject=state.subjects.find(x=>x.id===select?.value) || state.subjects[0];
+      if(!subject)return;
+      const subjectChanged=cbtDraft.subjectId!==subject.id;
+      cbtDraft.subjectId=subject.id;
+      if(subjectChanged){cbtDraft.topicId='__all__';cbtDraft.subtopicIds=[];}
+      const box=document.getElementById('cbtTopicArea'); if(!box)return;
       box.innerHTML=`<div class="form-group"><label for="cbtTopic">Select topic</label><select id="cbtTopic" onchange="cbtTopicChanged()"><option value="__all__">All Topics</option>${subject.topics.map(t=>`<option value="${t.id}">${escapeHtml(t.title)}</option>`).join('')}</select></div><div id="cbtSubtopicArea"></div>`;
+      const topicSelect=document.getElementById('cbtTopic');
+      if(!subjectChanged && subject.topics.some(t=>t.id===cbtDraft.topicId)) topicSelect.value=cbtDraft.topicId;
+      else cbtDraft.topicId='__all__';
       cbtTopicChanged();
     }
     function cbtTopicChanged(){
-      const subject=state.subjects.find(x=>x.id===document.getElementById('cbtSubject')?.value);
-      const topicId=document.getElementById('cbtTopic')?.value; const box=document.getElementById('cbtSubtopicArea'); if(!subject||!box)return;
-      if(topicId==='__all__'){box.innerHTML='<p class="muted">All topics selected. Subtopic selection is not required.</p>';return;}
+      const subject=cbtCurrentSubject();
+      const topicId=document.getElementById('cbtTopic')?.value || '__all__';
+      cbtDraft.topicId=topicId;
+      const box=document.getElementById('cbtSubtopicArea'); if(!subject||!box)return;
+      if(topicId==='__all__'){cbtDraft.subtopicIds=[];box.innerHTML='<div class="cbt-selection-note">✓ All topics are included. Subtopic selection is not needed.</div>';return;}
       const topic=subject.topics.find(t=>t.id===topicId); if(!topic)return;
-      box.innerHTML=`<div class="form-group"><label for="cbtSubtopicTrigger">Select subtopics</label><div class="cbt-subtopic-dropdown"><button type="button" id="cbtSubtopicTrigger" class="cbt-subtopic-trigger" onclick="document.getElementById('cbtSubtopicMenu').classList.toggle('open')"><span id="cbtSubtopicSummary">All Subtopics selected</span><span aria-hidden="true">▾</span></button><div id="cbtSubtopicMenu" class="cbt-subtopic-menu"><label class="cbt-pick"><input type="checkbox" id="cbtAllSubtopics" checked onchange="cbtToggleAllSubtopics(this.checked)"><b>All Subtopics</b></label><div class="cbt-topic-picks">${topic.subtopics.map(st=>`<label class="cbt-pick"><input class="cbt-subtopic" type="checkbox" value="${st.id}" checked onchange="cbtSyncAllSubtopics()"><span>${escapeHtml(st.title)}</span></label>`).join('')}</div></div></div><small class="muted">Open the list to choose one or more subtopics.</small></div>`;
+      // Default to all subtopics only when entering a new topic; preserve choices on re-render.
+      const valid=new Set(topic.subtopics.map(x=>x.id));
+      cbtDraft.subtopicIds=cbtDraft.subtopicIds.filter(id=>valid.has(id));
+      if(!cbtDraft.subtopicIds.length)cbtDraft.subtopicIds=topic.subtopics.map(x=>x.id);
+      box.innerHTML=`<div class="form-group"><label for="cbtSubtopicTrigger">Choose subtopics</label><div class="cbt-subtopic-dropdown"><button type="button" id="cbtSubtopicTrigger" class="cbt-subtopic-trigger" aria-expanded="false" aria-controls="cbtSubtopicMenu" onclick="cbtToggleSubtopicMenu()"><span id="cbtSubtopicSummary">${cbtDraft.subtopicIds.length===topic.subtopics.length?'All Subtopics selected':cbtDraft.subtopicIds.length+' subtopics selected'}</span><span class="cbt-chevron" aria-hidden="true">▾</span></button><div id="cbtSubtopicMenu" class="cbt-subtopic-menu"><label class="cbt-pick cbt-pick-all"><input type="checkbox" id="cbtAllSubtopics" ${cbtDraft.subtopicIds.length===topic.subtopics.length?'checked':''} onchange="cbtToggleAllSubtopics(this.checked)"><span><b>All Subtopics</b><small>Select or clear every subtopic</small></span></label><div class="cbt-topic-picks">${topic.subtopics.map(st=>`<label class="cbt-pick"><input class="cbt-subtopic" type="checkbox" value="${st.id}" ${cbtDraft.subtopicIds.includes(st.id)?'checked':''} onchange="cbtSyncAllSubtopics()"><span>${escapeHtml(st.title)}</span></label>`).join('')}</div><div class="cbt-subtopic-footer"><button type="button" class="btn btn-outline btn-sm" onclick="cbtCloseSubtopicMenu()">Done</button></div></div></div><small class="muted">Tap to open the list, tick the subtopics you want, then tap Done.</small></div>`;
     }
-    function cbtToggleAllSubtopics(checked){document.querySelectorAll('.cbt-subtopic').forEach(x=>x.checked=checked);cbtSyncAllSubtopics();}
-    function cbtSyncAllSubtopics(){const all=document.getElementById('cbtAllSubtopics');const boxes=[...document.querySelectorAll('.cbt-subtopic')];if(all)all.checked=boxes.length>0&&boxes.every(x=>x.checked);const selected=boxes.filter(x=>x.checked);const summary=document.getElementById('cbtSubtopicSummary');if(summary)summary.textContent=selected.length===boxes.length?'All Subtopics selected':selected.length?`${selected.length} subtopic${selected.length===1?'':'s'} selected`:'Select at least one subtopic';}
+    function cbtToggleSubtopicMenu(){const menu=document.getElementById('cbtSubtopicMenu'),trigger=document.getElementById('cbtSubtopicTrigger');if(!menu)return;const open=!menu.classList.contains('open');menu.classList.toggle('open',open);trigger?.setAttribute('aria-expanded',String(open));}
+    function cbtCloseSubtopicMenu(){document.getElementById('cbtSubtopicMenu')?.classList.remove('open');document.getElementById('cbtSubtopicTrigger')?.setAttribute('aria-expanded','false');}
+    function cbtToggleAllSubtopics(checked){document.querySelectorAll('#cbtSubtopicMenu .cbt-subtopic').forEach(x=>x.checked=checked);cbtSyncAllSubtopics();}
+    function cbtSyncAllSubtopics(){
+      const boxes=[...document.querySelectorAll('#cbtSubtopicMenu .cbt-subtopic')];
+      cbtDraft.subtopicIds=boxes.filter(x=>x.checked).map(x=>x.value);
+      const all=document.getElementById('cbtAllSubtopics');if(all)all.checked=boxes.length>0&&boxes.every(x=>x.checked);
+      const summary=document.getElementById('cbtSubtopicSummary');if(summary)summary.textContent=boxes.length&&boxes.every(x=>x.checked)?'All Subtopics selected':cbtDraft.subtopicIds.length?`${cbtDraft.subtopicIds.length} subtopic${cbtDraft.subtopicIds.length===1?'':'s'} selected`:'Select at least one subtopic';
+    }
     function cbtShuffle(list){const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
     function cbtSelectDistributed(pool,count){
       const groups=new Map(); pool.forEach(q=>{const key=q.subtopicId||q.subtopicTitle||'Other';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(q);});
@@ -3453,7 +3498,7 @@
       }
       const results=student?(state.studentCbtResults?.[student.name]||[]):[];
       return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-subjects')">Dashboard</span><span>/</span><span>CBT Centre</span></div><div class="card"><span class="badge">Before you begin</span><h1>Computer-Based Test Centre</h1><p class="muted">Select a subject, topic coverage, question count and duration.</p><ol class="mt-1" style="padding-left:1.3rem;line-height:1.9"><li>Select a subject.</li><li>Choose All Topics or one topic. For a single topic, select one or more subtopics.</li><li>Select 5, 10, 20, 30, 40, 50 or 60 questions.</li><li>You may move between questions and change answers before submitting. The test submits when time expires.</li></ol>
-      <div class="form-group mt-2"><label for="cbtSubject">Select Subject</label><select id="cbtSubject" onchange="cbtSubjectChanged()">${allowed.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></div><div id="cbtTopicArea"></div>
+      <div class="form-group mt-2"><label for="cbtSubject">Select Subject</label><select id="cbtSubject" onchange="cbtSubjectChanged()">${allowed.map(x=>`<option value="${x.id}" ${x.id===(allowed.some(a=>a.id===cbtDraft.subjectId)?cbtDraft.subjectId:allowed[0]?.id)?'selected':''}>${escapeHtml(x.name)}</option>`).join('')}</select></div><div id="cbtTopicArea"></div>
       <div class="grid-2"><div class="form-group"><label for="cbtCount">Number of Questions</label><select id="cbtCount">${[5,10,20,30,40,50,60].map(n=>`<option value="${n}" ${n===30?'selected':''}>${n} Questions</option>`).join('')}</select></div><div class="form-group"><label for="cbtDuration">Time Allowed</label><select id="cbtDuration"><option value="10" selected>10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1 hour 30 minutes</option></select></div></div><button class="btn btn-primary" onclick="cbtStart()">Start Examination →</button></div>
       <div class="card"><h2>📊 Weekly performance</h2><p class="muted">Individual CBT scores remain confidential until the admin publishes the weekly report.</p>${state.weeklyLeaderboardPublished?`<button class="btn btn-primary" onclick="setView('student-leaderboard')">View published leaderboard &amp; my report →</button>`:`<div class="lb lb-tip"><p>🔒 Your weekly scores and ranking will be revealed when the admin publishes the results.</p></div>`}</div>
       ${results.length?`<div class="card"><h2>Previous CBT Examinations</h2><p class="muted">Your three most recent examinations are shown here. Older examinations remain available under View All.</p>${(cbtHistoryShowAll?results.slice().reverse():results.slice().slice(-3).reverse()).map(r=>`<div class="cbt-history-item"><div><b>${escapeHtml(r.subjectName)}</b><div class="muted">${escapeHtml(r.dateLabel||'')} · ${r.total} questions · ${r.correct}/${r.total} (${r.score}%)</div></div><div class="cbt-history-actions"><button class="btn btn-primary btn-sm" onclick="cbtToggleReview('${escapeHtml(r.id)}')">${cbtReviewOpen[r.id]?'Hide corrections':'View corrections'}</button></div></div><div id="cbt-review-${escapeHtml(r.id)}" ${cbtReviewOpen[r.id]?'':'hidden'}>${renderCbtResultCard(r)}</div>`).join('')}${results.length>3?`<button class="btn btn-outline cbt-history-more" onclick="cbtHistoryShowAll=!cbtHistoryShowAll;render()">${cbtHistoryShowAll?'Show latest 3':'View All Previous Examinations ('+results.length+')'}</button>`:''}</div>`:''}`;
@@ -3480,9 +3525,9 @@
       }catch(e){console.error('Correction PDF generation failed:',e);showToast('The PDF could not be generated. Please check your internet connection and try again.');}
     }
     function cbtStart(){
-      const subject=state.subjects.find(x=>x.id===document.getElementById('cbtSubject')?.value);if(!subject)return showToast('Please select a subject.');
-      const topicId=document.getElementById('cbtTopic')?.value||'__all__';let selectedSubtopicIds=null;
-      if(topicId!=='__all__'){selectedSubtopicIds=[...document.querySelectorAll('.cbt-subtopic:checked')].map(x=>x.value);if(!selectedSubtopicIds.length)return showToast('Select at least one subtopic or choose All Subtopics.');}
+      const subject=state.subjects.find(x=>x.id===document.getElementById('cbtSubject')?.value)||cbtCurrentSubject();if(!subject)return showToast('Please select a subject.');
+      const topicId=document.getElementById('cbtTopic')?.value||cbtDraft.topicId||'__all__';let selectedSubtopicIds=null;
+      if(topicId!=='__all__'){selectedSubtopicIds=[...document.querySelectorAll('#cbtSubtopicMenu .cbt-subtopic:checked')].map(x=>x.value);if(!selectedSubtopicIds.length)return showToast('Select at least one subtopic or choose All Subtopics.');}
       let pool=allSubjectQuestions(subject).filter(q=>Array.isArray(q.options)&&q.options.length>=2&&Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<q.options.length);
       if(topicId!=='__all__'){const topic=subject.topics.find(t=>t.id===topicId);if(!topic)return showToast('Please select a valid topic.');pool=pool.filter(q=>q.topicId===topicId&&selectedSubtopicIds.includes(q.subtopicId));}
       if(!pool.length)return showToast('No valid questions are available for this selection yet.');
@@ -5545,6 +5590,9 @@
       const st = App.st();
       if (st.view === "form") return;
       const a = document.activeElement;
+      // Realtime snapshots can arrive while a student is choosing CBT filters.
+      // Do not replace the whole form (which causes blinking and resets native selects).
+      if (st.view === "student-cbt" && !st.activeCbt && a && (a.id === "cbtSubject" || a.id === "cbtTopic" || a.id === "cbtSubtopicTrigger" || a.closest?.("#cbtSubtopicMenu"))) return;
       const keep = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id
         ? { id:a.id, value:a.value, start:a.selectionStart, end:a.selectionEnd, type:a.type }
         : null;

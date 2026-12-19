@@ -1,5 +1,5 @@
 // Destiny Helper offline support. Change VERSION whenever you upload a new index.html.
-const VERSION = "dh-v44-classroom-exam-leaderboard";
+const VERSION = "dh-v45-cbt-selection-offline-stability";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./questions-2015.js", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -18,7 +18,7 @@ function timeout(ms) { return new Promise((_, rej) => setTimeout(() => rej(new E
 async function networkFirst(req) {
   const cache = await caches.open(VERSION);
   try {
-    const res = await Promise.race([fetch(req), timeout(4000)]);
+    const res = await Promise.race([fetch(req), timeout(2500)]);
     if (res && res.ok) cache.put(req, res.clone());
     return res;
   } catch {
