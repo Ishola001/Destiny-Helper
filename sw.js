@@ -1,5 +1,5 @@
 // Destiny Helper offline support. Change VERSION whenever you upload a new index.html.
-const VERSION = "dh-v48-classroom-cbt-calculator-explanations";
+const VERSION = "dh-v51-2015-explanations-release";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./questions-2015.js", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
