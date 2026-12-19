@@ -4246,17 +4246,22 @@
         ts: Date.now(),
         read: false
       };
+      // Show the message immediately; do not wait for Firestore's server round-trip.
       state.privateChats[studentName].push(chatMessage);
+      if (inp) inp.value = '';
+      window.__dhPendingAttachments = [];
+      drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
+      drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
+      saveState();
+      render();
+      showToast('Message displayed. Sending…');
       try {
         if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
       } catch (e) {
         console.error('Direct private-chat cloud write failed:', e);
-        showToast('Message is saved on this device, but cloud sync failed. Check your connection and try again.');
-        saveState(); render(); return;
+        showToast('Message is visible on this device, but could not sync. Check your connection and resend if needed.');
+        return;
       }
-      window.__dhPendingAttachments = [];
-      drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
-      drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
       pushNotif("Admin", {
         kind: "message",
         title: `New message from ${studentName}`,
@@ -4264,7 +4269,6 @@
         target: { view: "admin-private-chat", student: studentName, focusId: "adminPrivateInput" }
       });
       saveState();
-      render();
       showToast("Private message sent to Admin.");
     }
 
@@ -4373,17 +4377,22 @@
         ts: Date.now(),
         read: false
       };
+      // Optimistic UI: render the outgoing message before awaiting Firestore.
       state.privateChats[studentName].push(chatMessage);
+      if (inp) inp.value = '';
+      window.__dhPendingAttachments = [];
+      drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
+      drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
+      saveState();
+      render();
+      showToast('Message displayed. Sending…');
       try {
         if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
       } catch (e) {
         console.error('Direct private-chat cloud write failed:', e);
-        showToast('Message is saved on this device, but cloud sync failed. Check your connection and try again.');
-        saveState(); render(); return;
+        showToast('Message is visible on this device, but could not sync. Check your connection and resend if needed.');
+        return;
       }
-      window.__dhPendingAttachments = [];
-      drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
-      drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
       pushNotif(studentName, {
         kind: "message",
         title: "New message from Admin",
@@ -4391,7 +4400,6 @@
         target: { view: "student-private-chat", focusId: "studentPrivateInput" }
       });
       saveState();
-      render();
       showToast(`Private message sent to ${studentName}.`);
     }
 
