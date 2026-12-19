@@ -1890,12 +1890,16 @@
       let permission = Notification.permission;
       if (permission === 'default') { try { permission = await Notification.requestPermission(); } catch {} }
       if (permission !== 'granted') { showToast('Notifications were not enabled. Allow notifications in your phone settings, then try again.'); return; }
-      // Foreground/system alerts use the installed service worker where available.
-      // This does not create background push delivery when the app is fully closed.
+      // Save a Web Push subscription so a deployed server-side sender can reach this device.
+      // A subscription alone cannot send notifications; the matching push sender must be deployed.
       try {
-        if ('serviceWorker' in navigator) await navigator.serviceWorker.ready;
-      } catch (e) { console.warn('Service worker not ready for notifications:', e); }
-      showToast('Phone notifications are enabled. New alerts can appear while Destiny Helper is open or active.');
+        if ('serviceWorker' in navigator && 'PushManager' in window) {
+          await registerBackgroundPushSubscription();
+          showToast('Notifications are permitted and this device is registered. Background delivery also requires the push-sender service to be deployed.');
+          return;
+        }
+      } catch (e) { console.warn('Background push registration unavailable:', e); }
+      showToast('Phone notifications are permitted while Destiny Helper is active. Background push registration was unavailable.');
     }
     function showSystemNotification(n) {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -2310,7 +2314,7 @@
       e.preventDefault();
       const nm = (document.getElementById("regName")?.value || "").trim();
       const pin = (document.getElementById("regPin")?.value || "").trim();
-      if (!/^\\d{4}$/.test(pin)) { showToast("Choose a 4-digit PIN (numbers only)."); return; }
+      if (!/^\d{4}$/.test(pin)) { showToast("Choose a 4-digit PIN (numbers only)."); return; }
       if (!window.cloud || !window.cloud.ready) {
         showToast("Registration could not be verified with the server. Check your internet connection and try again.");
         return;
@@ -4120,7 +4124,7 @@
         : `<div class="msg-text">${escapeHtml(m.text)}${m.edited ? '<span class="msg-edited">(edited)</span>' : ""}${renderAttachments(m.attachments)}</div>`;
       const footer =
         own && !editing
-          ? `<div class="msg-footer">${renderReadReceipt(m)}<button class="link-btn" onclick="startEditMessage('${m.id}')">✎ Edit</button></div>`
+          ? `<div class="msg-footer">${m.deliveryStatus === 'failed' ? `<span class="muted">Not synced</span><button class="link-btn" onclick="retryPrivateChatMessage('${m.id}')">↻ Retry</button>` : m.deliveryStatus === 'sending' ? `<span class="muted">Sending…</span>` : renderReadReceipt(m)}<button class="link-btn" onclick="startEditMessage('${m.id}')">✎ Edit</button></div>`
           : "";
       return `
         <div class="msg-bubble ${own ? "msg-own" : "msg-other"} ${m.senderRole === "Admin" ? "from-admin" : "from-student"}">
@@ -4227,48 +4231,85 @@
     async function sendStudentPrivateMessage() {
       const inp = document.getElementById("studentPrivateInput");
       const text = (inp?.value || "").trim();
-      if (!text && !(window.__dhPendingAttachments||[]).length) return;
+      const files = (window.__dhPendingAttachments || []).slice();
+      if (!text && !files.length) return;
       const studentName = state.currentStudent?.name || "Student";
-      let uploaded; try { uploaded = await resolvePendingAttachments(window.__dhPendingAttachments || []); } catch(e) { showToast(e.message || 'Attachment upload failed.'); return; }
-      if (!state.privateChats[studentName]) {
-        state.privateChats[studentName] = [];
-      }
-      const chatMessage = {
-        id: "m-" + Date.now() + "-" + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)),
-        sender: studentName,
-        senderRole: "Student",
-        text,
-        attachments: uploaded,
-        time: "Just now",
-        ts: Date.now(),
-        read: false
-      };
-      // Show the message immediately; do not wait for Firestore's server round-trip.
+      await sendPrivateChatOptimistically(studentName, "Student", text, files, inp, "Admin");
+    }
+
+    async function sendPrivateChatOptimistically(studentName, senderRole, text, files, input, recipient) {
+      if (!state.privateChats[studentName]) state.privateChats[studentName] = [];
+      const id = "m-" + Date.now() + "-" + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+      const pendingFiles = files.filter(f => f instanceof File).map(f => ({ name:f.name, type:f.type || 'application/octet-stream', size:f.size, pending:true }));
+      const chatMessage = { id, sender:senderRole === 'Admin' ? 'Admin' : studentName, senderRole, text,
+        attachments:pendingFiles, time:'Just now', ts:Date.now(), read:false, deliveryStatus:'sending' };
       state.privateChats[studentName].push(chatMessage);
-      if (inp) inp.value = '';
+      window.__dhChatFilesByMessage = window.__dhChatFilesByMessage || {};
+      if (files.length) window.__dhChatFilesByMessage[id] = files.slice();
+      if (input) input.value = '';
       window.__dhPendingAttachments = [];
       drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
       drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
-      saveState();
-      render();
-      showToast('Message displayed. Sending…');
-      try {
-        if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
-      } catch (e) {
-        console.error('Direct private-chat cloud write failed:', e);
-        showToast('Message is visible on this device, but could not sync. Check your connection and resend if needed.');
-        return;
+      saveState(); render();
+
+      // Persist text immediately. File transfer runs separately so a large upload
+      // never blocks the text message from appearing or reaching the recipient.
+      const syncMessage = async () => {
+        try {
+          if (!window.cloud?.sendPrivateChatMessage) throw new Error('Cloud chat is unavailable.');
+          await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
+          chatMessage.deliveryStatus = 'sent'; saveState();
+          await pushNotif(recipient, { id:'chat-notif-' + id, kind:'message',
+            title:senderRole === 'Admin' ? 'New message from Admin' : `New message from ${studentName}`,
+            text:text || (files.length ? 'You received an attachment.' : 'New private message.'),
+            target:{ view:senderRole === 'Admin' ? 'student-private-chat' : 'admin-private-chat', student:studentName } });
+          showToast('Private message sent.');
+        } catch (e) {
+          console.error('Private chat message sync failed:', e);
+          chatMessage.deliveryStatus = 'failed'; saveState();
+          showToast('Message is visible here, but could not sync. Check your connection and try again.');
+        }
+      };
+      void syncMessage();
+
+      if (files.length) {
+        void (async () => {
+          try {
+            const uploaded = await resolvePendingAttachments(files);
+            chatMessage.attachments = uploaded;
+            chatMessage.deliveryStatus = 'sent';
+            if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
+            delete window.__dhChatFilesByMessage[id];
+            saveState(); renderSoon();
+          } catch (e) {
+            console.error('Chat attachment upload failed:', e);
+            chatMessage.attachments = pendingFiles.map(f => ({ ...f, failed:true }));
+            saveState(); renderSoon();
+            showToast(e.message || 'Attachment upload failed. Please try again.');
+          }
+        })();
       }
-      await pushNotif("Admin", {
-        id: "chat-notif-" + chatMessage.id,
-        kind: "message", title: `New message from ${studentName}`,
-        text: text || 'You received an attachment.',
-        target: { view: "admin-private-chat", student: studentName, focusId: "adminPrivateInput" }
-      });
-      saveState();
-      showToast("Private message sent to Admin.");
     }
 
+    async function retryPrivateChatMessage(messageId) {
+      const studentName = viewerThreadName();
+      const msg = studentName && (state.privateChats[studentName] || []).find(x => x.id === messageId);
+      if (!msg || msg.senderRole !== viewerRole() || msg.deliveryStatus === 'sending') return;
+      msg.deliveryStatus = 'sending'; saveState(); renderSoon();
+      try {
+        if (!window.cloud?.sendPrivateChatMessage) throw new Error('Cloud chat is unavailable.');
+        const retryFiles = window.__dhChatFilesByMessage?.[messageId] || [];
+        if (retryFiles.length) {
+          msg.attachments = await resolvePendingAttachments(retryFiles);
+          delete window.__dhChatFilesByMessage[messageId];
+        }
+        await window.cloud.sendPrivateChatMessage(studentName, msg);
+        msg.deliveryStatus = 'sent'; saveState(); renderSoon();
+        const to = msg.senderRole === 'Admin' ? studentName : 'Admin';
+        await pushNotif(to, { id:'chat-notif-' + msg.id, kind:'message', title:msg.senderRole === 'Admin' ? 'New message from Admin' : `New message from ${studentName}`, text:msg.text || 'You received an attachment.', target:{ view:msg.senderRole === 'Admin' ? 'student-private-chat' : 'admin-private-chat', student:studentName } });
+        showToast('Message synchronised.');
+      } catch (e) { console.error('Private message retry failed:', e); msg.deliveryStatus = 'failed'; saveState(); renderSoon(); showToast('Message could not sync. Check your connection and retry.'); }
+    }
 
     function renderAdminPrivateChat() {
       const studentNames = Array.from(
@@ -4359,47 +4400,10 @@
       const inp = document.getElementById("adminPrivateInput");
       const text = (inp?.value || "").trim();
       const studentName = state.activePrivateChatStudent;
-      if ((!text && !(window.__dhPendingAttachments||[]).length) || !studentName) return;
-      let uploaded; try { uploaded = await resolvePendingAttachments(window.__dhPendingAttachments || []); } catch(e) { showToast(e.message || 'Attachment upload failed.'); return; }
-      if (!state.privateChats[studentName]) {
-        state.privateChats[studentName] = [];
-      }
-      const chatMessage = {
-        id: "m-" + Date.now() + "-" + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)),
-        sender: "Admin",
-        senderRole: "Admin",
-        text,
-        attachments: uploaded,
-        time: "Just now",
-        ts: Date.now(),
-        read: false
-      };
-      // Optimistic UI: render the outgoing message before awaiting Firestore.
-      state.privateChats[studentName].push(chatMessage);
-      if (inp) inp.value = '';
-      window.__dhPendingAttachments = [];
-      drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
-      drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
-      saveState();
-      render();
-      showToast('Message displayed. Sending…');
-      try {
-        if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
-      } catch (e) {
-        console.error('Direct private-chat cloud write failed:', e);
-        showToast('Message is visible on this device, but could not sync. Check your connection and resend if needed.');
-        return;
-      }
-      await pushNotif(studentName, {
-        id: "chat-notif-" + chatMessage.id,
-        kind: "message", title: "New message from Admin",
-        text: text || 'You received an attachment.',
-        target: { view: "student-private-chat", focusId: "studentPrivateInput" }
-      });
-      saveState();
-      showToast(`Private message sent to ${studentName}.`);
+      const files = (window.__dhPendingAttachments || []).slice();
+      if ((!text && !files.length) || !studentName) return;
+      await sendPrivateChatOptimistically(studentName, "Admin", text, files, inp, studentName);
     }
-
 
     function toggleSimulateStudentRead(studentName) {
       const thread = state.privateChats[studentName] || [];
@@ -4452,7 +4456,34 @@
     function classroomReviewPageChange(examId,delta){const ex=classroomExamById(examId);if(!ex)return;const max=Math.max(1,Math.ceil((ex.questions||[]).length/5));classroomReviewPages[examId]=Math.max(0,Math.min(max-1,(classroomReviewPages[examId]||0)+delta));render();}
     function renderClassroomStudentResult(exam,sub){if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return '';const result=classroomStudentResult(exam,sub),page=classroomReviewPages[exam.id]||0,totalPages=Math.max(1,Math.ceil(result.rows.length/5)),items=result.rows.slice(page*5,page*5+5),isOpen=classroomReviewOpen[exam.id]!==false;return `<section class="card mt-2"><div class="qa-top"><div><span class="badge">PUBLISHED RESULT</span><h3 class="mt-1">${escapeHtml(exam.title)} — Your correction</h3></div><div class="btn-row"><button class="btn btn-primary btn-sm" onclick="downloadClassroomCorrection('${exam.id}')">⬇ Download PDF</button><button class="btn btn-outline btn-sm" onclick="classroomReviewOpen['${exam.id}']=!classroomReviewOpen['${exam.id}'];render()">${isOpen?'Close corrections':'View corrections'}</button></div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${result.correct}/${result.total}</div><div class="stat-lbl">Correct</div></div><div class="stat-box"><div class="stat-val">${result.percentage}%</div><div class="stat-lbl">Score</div></div></div>${isOpen?`${items.map((r,i)=>`<div class="classroom-review-item"><b>${page*5+i+1}. ${fmtQ(r.q.prompt)}</b><p class="muted mt-1">Your answer: ${r.chosen===null?'Not answered':escapeHtml(r.q.options[r.chosen]||'Invalid saved option')} · Correct answer: ${r.correct===null?'Not published':escapeHtml(r.q.options[r.correct]||'')}</p><div class="explanation-panel ${r.isCorrect?'right':'wrong'}"><strong>${r.isCorrect?'Correct':'Incorrect'}</strong><div class="mt-1">${buildDetailedQuestionExplanation(r.q)}</div></div></div>`).join('')}<div class="btn-row mt-2"><button class="btn btn-outline" onclick="classroomReviewPageChange('${exam.id}',-1)" ${page===0?'disabled':''}>← Previous</button><span class="muted">Page ${page+1} of ${totalPages} · 5 questions per page</span><button class="btn btn-primary" onclick="classroomReviewPageChange('${exam.id}',1)" ${page>=totalPages-1?'disabled':''}>Next →</button></div>`:''}</section>`;}
     async function downloadClassroomCorrection(examId){const exam=classroomExamById(examId),name=state.currentStudent?.name,sub=classroomSubmission(examId,name);if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return showToast('The published correction is not available yet.');showToast('Preparing classroom correction PDF…');try{if(!window.jspdf?.jsPDF){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc);});}const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight(),left=15,max=w-30;let y=18;const plain=v=>String(v??'').replace(/<br\s*\/?\s*>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim();const write=(t,size=10,bold=false)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);const lines=doc.splitTextToSize(plain(t),max),height=lines.length*size*.43+3;if(y+height>h-15){doc.addPage();y=18;}doc.text(lines,left,y);y+=height;};const r=classroomStudentResult(exam,sub);doc.setTextColor(30,64,175);write('DESTINY HELPER — CLASSROOM CBT CORRECTION',16,true);doc.setTextColor(25,25,25);write(exam.title,13,true);write(`${name} | Score: ${r.correct}/${r.total} (${r.percentage}%)`,10);r.rows.forEach((x,i)=>{y+=2;doc.setDrawColor(220,225,232);if(y>h-25){doc.addPage();y=18;}doc.line(left,y,w-15,y);y+=5;write(`${i+1}. ${x.q.prompt}`,11,true);(x.q.options||[]).forEach((o,j)=>write(`${String.fromCharCode(65+j)}. ${o}${j===x.correct?' [CORRECT ANSWER]':j===x.chosen&& !x.isCorrect?' [YOUR ANSWER]':''}`,9));write('Explanation: '+plain(buildDetailedQuestionExplanation(x.q)),9);});doc.save(`Destiny-Helper-Classroom-${String(exam.subjectName).replace(/[^a-z0-9]+/gi,'-')}-Correction.pdf`);showToast('Classroom correction PDF downloaded.');}catch(e){console.error(e);showToast('Could not generate the PDF. Check your internet connection and retry.');}}
-    async function assignClassroomExam(){if(state.portal!=='admin')return;const subject=state.subjects.find(x=>x.id===document.getElementById('classroomSubject')?.value);if(!subject)return showToast('Select a subject.');const topicId=document.getElementById('classroomTopic')?.value||'__all__';const count=Number(document.getElementById('classroomCount')?.value);const duration=Number(document.getElementById('classroomDuration')?.value);const names=(state.classroomSelectedStudents||[]).slice();if(!names.length)return showToast('Select at least one student.');if(![5,10,20,30,40,50,60].includes(count)||![10,20,30,45,60,90,120].includes(duration))return showToast('Choose a valid question count and duration.');const subtopicIds=topicId==='__all__'?[]:(state.classroomDraft.subtopicIds||[]).slice();if(topicId!=='__all__'&&!subtopicIds.length)return showToast('Select at least one subtopic, or choose All Subtopics.');let questions;try{questions=classroomBuildQuestionSet(subject,topicId,subtopicIds,count);}catch(e){return showToast(e.message||'Could not prepare the question set.');}const topic=subject.topics.find(t=>t.id===topicId);const exam={id:'class-exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title:`${subject.name} — ${topic?.title||'All Topics'}`,subjectId:subject.id,subjectName:subject.name,topicId,topicTitle:topic?.title||'All Topics',selectedSubtopicIds:subtopicIds,selectedSubtopicTitles:topicId==='__all__'?[]:topic.subtopics.filter(x=>!subtopicIds.length||subtopicIds.includes(x.id)).map(x=>x.title),questionCount:count,durationMinutes:duration,questions,assignedStudentNames:names,status:'assigned',createdAt:Date.now(),createdLabel:new Date().toLocaleString(),publishedLeaderboard:null,deletedAt:null};if(!window.cloud?.createClassroomExam)return showToast('The cloud classroom service is not available. Refresh and try again.');try{await window.cloud.createClassroomExam(exam,names);state.classroomAnswerKeys[exam.id]=Object.fromEntries(exam.questions.map(q=>[q.id,q.correctIndex]));state.classroomExams.unshift(exam);for(const name of names)pushNotif(name,{kind:'info',title:'New Classroom CBT assigned',text:`${exam.title}: ${count} questions, ${duration} minutes. Open CBT Centre when you are ready.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}});saveState();window.cloud.schedulePush?.();render();showToast(`Classroom CBT assigned to ${names.length} student(s). Their timers will start individually.`);}catch(e){console.error('Classroom assignment failed',e);showToast('Assignment was not saved to Firebase: '+(window.cloud.explain?.(e)||e.message||'Check connection and Firestore permissions.'));}}
+    let __classroomAssignBusy = false;
+    async function assignClassroomExam(){
+      if(state.portal!=='admin' || __classroomAssignBusy) return;
+      const button = Array.from(document.querySelectorAll('button')).find(b => (b.getAttribute('onclick')||'').includes('assignClassroomExam'));
+      __classroomAssignBusy = true;
+      if(button){button.disabled=true;button.dataset.originalText=button.textContent;button.textContent='Assigning…';}
+      try {
+        const subject=state.subjects.find(x=>x.id===document.getElementById('classroomSubject')?.value);
+        if(!subject) throw new Error('Select a subject.');
+        const topicId=document.getElementById('classroomTopic')?.value||'__all__';
+        const count=Number(document.getElementById('classroomCount')?.value), duration=Number(document.getElementById('classroomDuration')?.value);
+        const names=(state.classroomSelectedStudents||[]).slice();
+        if(!names.length) throw new Error('Select at least one student.');
+        if(![5,10,20,30,40,50,60].includes(count)||![10,20,30,45,60,90,120].includes(duration)) throw new Error('Choose a valid question count and duration.');
+        const subtopicIds=topicId==='__all__'?[]:(state.classroomDraft.subtopicIds||[]).slice();
+        if(topicId!=='__all__'&&!subtopicIds.length) throw new Error('Select at least one subtopic, or choose All Subtopics.');
+        const questions=classroomBuildQuestionSet(subject,topicId,subtopicIds,count);
+        const topic=subject.topics.find(t=>t.id===topicId);
+        const exam={id:'class-exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title:`${subject.name} — ${topic?.title||'All Topics'}`,subjectId:subject.id,subjectName:subject.name,topicId,topicTitle:topic?.title||'All Topics',selectedSubtopicIds:subtopicIds,selectedSubtopicTitles:topicId==='__all__'?[]:topic.subtopics.filter(x=>subtopicIds.includes(x.id)).map(x=>x.title),questionCount:count,durationMinutes:duration,questions,assignedStudentNames:names,status:'assigned',createdAt:Date.now(),createdLabel:new Date().toLocaleString(),publishedLeaderboard:null,deletedAt:null};
+        if(!window.cloud?.createClassroomExam) throw new Error('The cloud classroom service is not available. Refresh and try again.');
+        await window.cloud.createClassroomExam(exam,names);
+        state.classroomAnswerKeys[exam.id]=Object.fromEntries(exam.questions.map(q=>[q.id,q.correctIndex]));
+        state.classroomExams.unshift(exam);
+        await Promise.allSettled(names.map(name=>pushNotif(name,{kind:'info',title:'New Classroom CBT assigned',text:`${exam.title}: ${count} questions, ${duration} minutes. Open CBT Centre when you are ready.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}})));
+        saveState(); window.cloud.schedulePush?.(); render(); showToast(`Classroom CBT assigned to ${names.length} student(s). Their timers will start individually.`);
+      } catch(e) { console.error('Classroom assignment failed',e); showToast(window.cloud?.explain?.(e)||e.message||'Classroom assignment failed. Check connection and Firestore permissions.'); }
+      finally { __classroomAssignBusy=false; if(button){button.disabled=false;button.textContent=button.dataset.originalText||'Assign Classroom CBT →';} }
+    }
     function classroomRankRows(exam){
       const byName=new Map((state.classroomSubmissions||[]).filter(s=>s.examId===exam.id).map(s=>[s.studentName,s]));
       const rows=(exam.assignedStudentNames||[]).map(name=>{const raw=byName.get(name);const submitted=raw?.status==='submitted';const sub=submitted?(classroomSubmission(exam.id,name)||raw):raw;const correct=submitted?Math.max(0,Math.min(exam.questions.length,Number(sub.correct??0))):null;return {name,correct,total:exam.questions.length,percentage:submitted?Math.round(correct/Math.max(1,exam.questions.length)*100):null,submittedAt:sub?.submittedAt||0,status:submitted?'submitted':sub?.status||'assigned'};});
@@ -5049,12 +5080,22 @@
       permanentlyDeleteStudent(name);
     }
 
+    const __permanentDeleteBusy = new Set();
     async function permanentlyDeleteStudent(name) {
-      if(window.cloud?.ready){try{await window.cloud.hardDeleteStudent(name);}catch(e){console.error(e);return showToast('Permanent deletion failed on the server. The archived record has been kept.');}}
-      state.deletedStudents=(state.deletedStudents||[]).filter(x=>x.name!==name);
-      delete state.studentAttempts[name]; if(state.studentCbtResults)delete state.studentCbtResults[name];
-      if(state.studentNotes)delete state.studentNotes[name]; if(state.privateChats)delete state.privateChats[name];
-      saveState(); render(); showToast(`${name} and the archived account have been permanently deleted.`);
+      if (__permanentDeleteBusy.has(name)) return;
+      if (!window.cloud?.ready || !window.cloud.hardDeleteStudent) return showToast('Firebase is not connected. The archived student was not deleted. Reconnect and try again.');
+      __permanentDeleteBusy.add(name);
+      showToast(`Permanently deleting ${name}…`);
+      try {
+        await window.cloud.hardDeleteStudent(name);
+        state.deletedStudents=(state.deletedStudents||[]).filter(x=>x.name!==name);
+        delete state.studentAttempts[name]; if(state.studentCbtResults)delete state.studentCbtResults[name];
+        if(state.studentNotes)delete state.studentNotes[name]; if(state.privateChats)delete state.privateChats[name];
+        saveState(); render(); showToast(`${name} and the archived account have been permanently deleted.`);
+      } catch(e) {
+        console.error('Permanent student deletion failed:',e);
+        showToast('Permanent deletion failed: '+(window.cloud?.explain?.(e)||e.message||'server error')+'. The archived record has been kept.');
+      } finally { __permanentDeleteBusy.delete(name); }
     }
 
     async function restoreDeletedStudent(name) {
@@ -6237,12 +6278,19 @@
       await deleteDoc(ref);
     },
     async hardDeleteStudent(name) {
-      await authSoft(); const id=slug(name);
-      // Remove chat subcollection documents before removing the archived account.
+      await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
+      const id=slug(name);
+      // Delete chat documents in bounded batches to avoid slow one-request-per-message deletion.
       const chats=await getDocs(collection(db,'students',id,'chat'));
-      for(const chatDoc of chats.docs) await deleteDoc(chatDoc.ref);
-      await deleteDoc(doc(db,'students',id));
-      await deleteDoc(doc(db,'deletedStudents',id));
+      for(let offset=0; offset<chats.docs.length; offset+=450){
+        const batch=writeBatch(db);
+        chats.docs.slice(offset,offset+450).forEach(chatDoc=>batch.delete(chatDoc.ref));
+        await batch.commit();
+      }
+      const batch=writeBatch(db);
+      batch.delete(doc(db,'students',id));
+      batch.delete(doc(db,'deletedStudents',id));
+      await batch.commit();
     },
     async updateStudentPin(name, pinHash) { await authSoft(); if (lastAuthError) throw lastAuthError; await setDoc(doc(db, 'students', slug(name)), { pinHash }, { merge:true }); },
     async setUpdateRequired(required) { await authSoft(); await setDoc(doc(db, 'appControl', 'updates'), { required: !!required, updatedAt: Date.now(), message: 'A new version of Destiny Helper is available. Please update before continuing.' }, { merge: true }); },
@@ -6303,22 +6351,35 @@
     },
     async updateClassroomExam(examId, patch) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); await setDoc(doc(db,'classroomExams',examId), clean(patch), { merge:true }); },
     async updateClassroomSubmission(examId, studentName, patch) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); const id=examId+'__'+classroomSlug(studentName); await setDoc(doc(db,'classroomSubmissions',id), clean({examId,studentName,...patch}), {merge:true}); },
-    async deleteClassroomExam(examId) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); const snap=await getDocs(query(collection(db,'classroomSubmissions'),where('examId','==',examId))); for(const d of snap.docs) await deleteDoc(d.ref); await deleteDoc(doc(db,'classroomAnswerKeys',examId)); await deleteDoc(doc(db,'classroomExams',examId)); },
+    async deleteClassroomExam(examId) {
+      await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
+      const snap=await getDocs(query(collection(db,'classroomSubmissions'),where('examId','==',examId)));
+      // Firestore permits at most 500 writes per batch; keep a safety margin.
+      for(let offset=0; offset<snap.docs.length; offset+=450){
+        const batch=writeBatch(db);
+        snap.docs.slice(offset,offset+450).forEach(item=>batch.delete(item.ref));
+        await batch.commit();
+      }
+      const finalBatch=writeBatch(db);
+      finalBatch.delete(doc(db,'classroomAnswerKeys',examId));
+      finalBatch.delete(doc(db,'classroomExams',examId));
+      await finalBatch.commit();
+      return snap.size;
+    },
     async saveClassroomLeaderboards(items, deletedItems=[]) { await authSoft(); if(!db||lastAuthError) throw (lastAuthError||new Error('Firebase is not connected.')); await setDoc(doc(db,'adminData','classroomLeaderboards'), { items:clean(items||[]), deletedItems:clean(deletedItems||[]), updatedAt:Date.now() }, {merge:true}); },
     async savePublishedLeaderboards(items, deletedItems=[]) { await authSoft(); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), deletedItems: clean(deletedItems || []), updatedAt: Date.now() }, { merge:true }); },
     async uploadAttachments(files) {
       // Keep Firebase sign-in for the portal's existing identity/session flow.
       await authSoft();
       if (!auth?.currentUser) throw new Error('Your portal session is not ready. Please refresh and sign in again.');
-      const uid = auth.currentUser.uid, out = [];
-      for (const file of files) {
-        if (!(file instanceof File)) continue;
-        if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name} is larger than the 50 MB per-file limit.`);
+      const uid = auth.currentUser.uid;
+      const validFiles = files.filter(file => file instanceof File);
+      validFiles.forEach(file => { if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name} is larger than the 50 MB per-file limit.`); });
+      // Upload a small group concurrently while retaining the user's attachment order.
+      const uploadOne = async (file) => {
         const safe = String(file.name || 'file').normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'file';
         const path = `uploads/${uid}/${Date.now()}-${crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)}-${safe}`;
-        const { error } = await supabase.storage.from(SUPABASE_BUCKET).upload(path, file, {
-          cacheControl: '3600', contentType: file.type || 'application/octet-stream', upsert: false
-        });
+        const { error } = await supabase.storage.from(SUPABASE_BUCKET).upload(path, file, { cacheControl:'3600', contentType:file.type || 'application/octet-stream', upsert:false });
         if (error) {
           console.error('Supabase Storage upload error:', error);
           const msg = error.message || 'Unknown Supabase Storage error';
@@ -6329,9 +6390,11 @@
         }
         const { data } = supabase.storage.from(SUPABASE_BUCKET).getPublicUrl(path);
         if (!data?.publicUrl) throw new Error(`Upload completed for ${file.name}, but Supabase did not return a public file URL.`);
-        out.push({ name: file.name, type: file.type || 'application/octet-stream', size: file.size, url: data.publicUrl, storagePath: path, storageProvider: 'supabase' });
-      }
-      return out;
+        return { name:file.name, type:file.type || 'application/octet-stream', size:file.size, url:data.publicUrl, storagePath:path, storageProvider:'supabase' };
+      };
+      const results = [];
+      for (let i=0; i<validFiles.length; i+=3) results.push(...await Promise.all(validFiles.slice(i,i+3).map(uploadOne)));
+      return results;
     },
     adopt(data) { applyStudentDoc(slug(data.name), data); App.saveLocal(); },
     async savePushSubscription(subscription) {
