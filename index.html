@@ -1217,12 +1217,11 @@
   <div id="syncPill" class="sync-pill bad">Offline mode</div>
 
 
-  <script src="questions-2015.js"></script>
 <script>
     const STORAGE_KEY = "destiny_helper_v7_state";
     const MAX_JAMB_SUBJECTS = 4;
     const ADMIN_PASSWORD = "ademdigitals";
-    const DATA_VERSION = 9;
+    const DATA_VERSION = 10;
 
 
     const INITIAL_SUBJECTS = [{"id":"english","name":"Use of English","summary":"Comprehension, summary, lexis & structure, and oral forms for JAMB.","syllabus":"JAMB Use of English syllabus: Comprehension and Summary; Lexis and Structure; Oral English (Test of Orals).","topics":[{"id":"english-t1","title":"Comprehension and Summary","subtopics":[{"id":"english-t1s1","title":"Main Idea, Inference and Contextual Meaning","questions":[]},{"id":"english-t1s2","title":"Tone, Mood, Purpose and Attitude of Writer","questions":[]},{"id":"english-t1s3","title":"Figurative Expressions and Idiomatic Usage","questions":[]}]},{"id":"english-t2","title":"Lexis and Structure","subtopics":[{"id":"english-t2s1","title":"Synonyms and Antonyms in Context","questions":[]},{"id":"english-t2s2","title":"Concord (Subject-Verb Agreement) and Tenses","questions":[]},{"id":"english-t2s3","title":"Prepositions, Phrasal Verbs and Collocations","questions":[]},{"id":"english-t2s4","title":"Sentence Interpretation, Clauses and Question Tags","questions":[]}]},{"id":"english-t3","title":"Oral English (Test of Orals)","subtopics":[{"id":"english-t3s1","title":"Vowel Sounds (Monophthongs and Diphthongs)","questions":[]},{"id":"english-t3s2","title":"Consonant Sounds and Phonetic Symbols","questions":[]},{"id":"english-t3s3","title":"Word Stress, Emphatic Stress and Intonation","questions":[]}]}]},{"id":"physics","name":"Physics","summary":"Mechanics, thermal physics, waves & optics, electricity & modern physics.","syllabus":"JAMB Physics syllabus: Mechanics and Properties of Matter; Thermal Physics; Waves, Sound and Optics; Electricity, Magnetism and Modern Physics.","topics":[{"id":"physics-t1","title":"Mechanics and Properties of Matter","subtopics":[{"id":"physics-t1s1","title":"Measurements, Units and Dimensional Analysis","questions":[]},{"id":"physics-t1s2","title":"Scalars, Vectors and Equilibrium of Forces","questions":[]},{"id":"physics-t1s3","title":"Kinematics, Projectile Motion and Newton's Laws","questions":[]},{"id":"physics-t1s4","title":"Work, Energy, Power and Simple Machines","questions":[]},{"id":"physics-t1s5","title":"Elasticity (Hooke's Law), Pressure and Upthrust","questions":[]}]},{"id":"physics-t2","title":"Thermal Physics","subtopics":[{"id":"physics-t2s1","title":"Temperature, Thermometry and Thermal Expansion","questions":[]},{"id":"physics-t2s2","title":"Gas Laws and Kinetic Theory of Matter","questions":[]},{"id":"physics-t2s3","title":"Specific Heat Capacity, Latent Heat and Heat Transfer","questions":[]}]},{"id":"physics-t3","title":"Waves, Sound and Optics","subtopics":[{"id":"physics-t3s1","title":"Wave Motion, Properties and Electromagnetic Spectrum","questions":[]},{"id":"physics-t3s2","title":"Sound Waves, Resonance and Harmonics in Pipes/Strings","questions":[]},{"id":"physics-t3s3","title":"Reflection, Refraction, Lenses and Optical Instruments","questions":[]}]},{"id":"physics-t4","title":"Electricity, Magnetism and Modern Physics","subtopics":[{"id":"physics-t4s1","title":"Electrostatics, Capacitors and Current Electricity","questions":[]},{"id":"physics-t4s2","title":"Magnetic Fields, Electromagnetic Induction and AC Circuits","questions":[]},{"id":"physics-t4s3","title":"Atomic Structure, Radioactivity and Photoelectric Effect","questions":[]}]}]},{"id":"chemistry","name":"Chemistry","summary":"Stoichiometry, atomic structure & bonding, states of matter, energetics & organic chemistry.","syllabus":"JAMB Chemistry syllabus: Separation, Stoichiometry and States of Matter; Atomic Structure, Bonding and Periodicity; Acids, Bases, Redox and Energetics; Organic and Industrial Chemistry.","topics":[{"id":"chemistry-t1","title":"Separation, Stoichiometry and States of Matter","subtopics":[{"id":"chemistry-t1s1","title":"Separation of Mixtures and Purification Techniques","questions":[]},{"id":"chemistry-t1s2","title":"Chemical Combination, Mole Concept and Stoichiometry","questions":[]},{"id":"chemistry-t1s3","title":"Kinetic Theory of Gases and Gas Laws","questions":[]},{"id":"chemistry-t1s4","title":"Water, Solutions and Solubility Curves","questions":[]}]},{"id":"chemistry-t2","title":"Atomic Structure, Bonding and Periodicity","subtopics":[{"id":"chemistry-t2s1","title":"Atomic Structure, Orbitals and Electronic Configuration","questions":[]},{"id":"chemistry-t2s2","title":"Periodic Table and Periodic Trends","questions":[]},{"id":"chemistry-t2s3","title":"Chemical Bonding, Hybridization and Shapes of Molecules","questions":[]}]},{"id":"chemistry-t3","title":"Acids, Bases, Redox and Energetics","subtopics":[{"id":"chemistry-t3s1","title":"Acids, Bases, Salts and pH Calculations","questions":[]},{"id":"chemistry-t3s2","title":"Oxidation-Reduction (Redox) Reactions and Electrolysis","questions":[]},{"id":"chemistry-t3s3","title":"Chemical Energetics, Rates of Reaction and Equilibrium","questions":[]}]},{"id":"chemistry-t4","title":"Organic and Industrial Chemistry","subtopics":[{"id":"chemistry-t4s1","title":"Hydrocarbons (Alkanes, Alkenes, Alkynes and Benzene)","questions":[]},{"id":"chemistry-t4s2","title":"Alkanols, Alkanoic Acids, Esters and Polymers","questions":[]},{"id":"chemistry-t4s3","title":"Metals, Non-Metals and Their Industrial Compounds","questions":[]}]}]},{"id":"biology","name":"Biology","summary":"Variety of organisms, form and functions, ecology, heredity and evolution.","syllabus":"Official JAMB UTME Biology syllabus (IBASS): A. Variety of Organisms; B. Form and Functions; C. Ecology; D. Heredity and Variations; E. Evolution.","topics":[{"id":"biology-t1","title":"A: Variety of Organisms","subtopics":[{"id":"biology-t1s1","title":"Living Organisms: Characteristics, Cell Structure and Levels of Organisation","questions":[]},{"id":"biology-t1s2","title":"Evolution Among Kingdoms: Monera, Protista, Fungi, Plantae, Animalia","questions":[]},{"id":"biology-t1s3","title":"Structural, Functional and Behavioural Adaptations","questions":[]}]},{"id":"biology-t2","title":"B: Form and Functions","subtopics":[{"id":"biology-t2s1","title":"Internal Structure of a Flowering Plant and a Mammal","questions":[]},{"id":"biology-t2s2","title":"Nutrition","questions":[]},{"id":"biology-t2s3","title":"Transport","questions":[]},{"id":"biology-t2s4","title":"Respiration","questions":[]},{"id":"biology-t2s5","title":"Excretion","questions":[]},{"id":"biology-t2s6","title":"Support and Movement","questions":[]},{"id":"biology-t2s7","title":"Reproduction","questions":[]},{"id":"biology-t2s8","title":"Growth","questions":[]},{"id":"biology-t2s9","title":"Co-ordination and Control","questions":[]}]},{"id":"biology-t3","title":"C: Ecology","subtopics":[{"id":"biology-t3s1","title":"Factors Affecting the Distribution of Organisms","questions":[]},{"id":"biology-t3s2","title":"Symbiotic Interactions, Energy Flow and Nutrient Cycling","questions":[]},{"id":"biology-t3s3","title":"Natural Habitats and Local (Nigerian) Biomes","questions":[]},{"id":"biology-t3s4","title":"The Ecology of Populations and Succession","questions":[]},{"id":"biology-t3s5","title":"Soil","questions":[]},{"id":"biology-t3s6","title":"Humans and Environment","questions":[]}]},{"id":"biology-t4","title":"D: Heredity and Variations","subtopics":[{"id":"biology-t4s1","title":"Variation in Population","questions":[]},{"id":"biology-t4s2","title":"Heredity","questions":[]},{"id":"biology-t4s3","title":"Biotechnology","questions":[]}]},{"id":"biology-t5","title":"E: Evolution","subtopics":[{"id":"biology-t5s1","title":"Theories and Evidence of Evolution","questions":[]}]}]},{"id":"mathematics","name":"Mathematics","summary":"Number & numeration, algebra, trigonometry, geometry, calculus & statistics.","syllabus":"JAMB Mathematics syllabus: Number and Numeration; Algebraic Processes; Geometry and Trigonometry; Calculus and Statistics.","topics":[{"id":"mathematics-t1","title":"Number and Numeration","subtopics":[{"id":"mathematics-t1s1","title":"Number Bases (Bases 2 to 10 & Conversions)","questions":[]},{"id":"mathematics-t1s2","title":"Fractions, Decimals, Approximations and Percentages","questions":[]},{"id":"mathematics-t1s3","title":"Indices, Logarithms and Surds","questions":[]},{"id":"mathematics-t1s4","title":"Sets, Venn Diagrams and Applications","questions":[]}]},{"id":"mathematics-t2","title":"Algebraic Processes","subtopics":[{"id":"mathematics-t2s1","title":"Polynomials, Remainder and Factor Theorems","questions":[]},{"id":"mathematics-t2s2","title":"Variation (Direct, Inverse, Joint and Partial)","questions":[]},{"id":"mathematics-t2s3","title":"Linear and Quadratic Inequalities","questions":[]},{"id":"mathematics-t2s4","title":"Arithmetic and Geometric Progressions (AP & GP)","questions":[]},{"id":"mathematics-t2s5","title":"Binary Operations, Matrices and Determinants","questions":[]}]},{"id":"mathematics-t3","title":"Geometry and Trigonometry","subtopics":[{"id":"mathematics-t3s1","title":"Euclidean Geometry, Angles and Polygons","questions":[]},{"id":"mathematics-t3s2","title":"Mensuration of Plane and Solid Shapes","questions":[]},{"id":"mathematics-t3s3","title":"Coordinate Geometry of Straight Lines","questions":[]},{"id":"mathematics-t3s4","title":"Trigonometric Ratios, Bearings and Elevation","questions":[]}]},{"id":"mathematics-t4","title":"Calculus and Statistics","subtopics":[{"id":"mathematics-t4s1","title":"Differentiation and Applications (Gradient, Maxima/Minima)","questions":[]},{"id":"mathematics-t4s2","title":"Integration and Area Under Curves","questions":[]},{"id":"mathematics-t4s3","title":"Measures of Central Tendency and Dispersion","questions":[]},{"id":"mathematics-t4s4","title":"Permutation, Combination and Probability","questions":[]}]}]},{"id":"economics","name":"Economics","summary":"Price theory, national income, money & banking, public finance & international trade.","syllabus":"JAMB Economics syllabus: Basic Economic Principles and Price Theory; Production, Costs and Market Structures; Macroeconomics and International Economics.","topics":[{"id":"economics-t1","title":"Basic Economic Principles and Price Theory","subtopics":[{"id":"economics-t1s1","title":"Scarcity, Choice, Scale of Preference and Opportunity Cost","questions":[]},{"id":"economics-t1s2","title":"Economic Systems and Basic Economic Problems","questions":[]},{"id":"economics-t1s3","title":"Theory of Demand, Supply and Price Determination","questions":[]},{"id":"economics-t1s4","title":"Elasticity of Demand and Supply","questions":[]}]},{"id":"economics-t2","title":"Production, Costs and Market Structures","subtopics":[{"id":"economics-t2s1","title":"Factors of Production and Division of Labour","questions":[]},{"id":"economics-t2s2","title":"Theory of Cost, Revenue and Profit Maximization","questions":[]},{"id":"economics-t2s3","title":"Market Structures (Perfect Competition, Monopoly, Oligopoly)","questions":[]},{"id":"economics-t2s4","title":"Population, Labour Market and Wages","questions":[]}]},{"id":"economics-t3","title":"Macroeconomics and International Economics","subtopics":[{"id":"economics-t3s1","title":"National Income Accounting (GDP, GNP, NNP)","questions":[]},{"id":"economics-t3s2","title":"Money, Inflation, Deflation and Banking Policy","questions":[]},{"id":"economics-t3s3","title":"Public Finance, Taxation and Government Budget","questions":[]},{"id":"economics-t3s4","title":"International Trade, Exchange Rates and Economic Growth","questions":[]}]}]},{"id":"government","name":"Government","summary":"Political concepts, organs of government, constitutional development & international relations.","syllabus":"JAMB Government syllabus: Elements of Government and Political Ideologies; Systems of Government and Electoral Processes; Nigerian Government, Politics and International Relations.","topics":[{"id":"government-t1","title":"Elements of Government and Political Ideologies","subtopics":[{"id":"government-t1s1","title":"Basic Concepts: State, Nation, Power, Authority and Sovereignty","questions":[]},{"id":"government-t1s2","title":"Political Ideologies (Democracy, Socialism, Capitalism, Fascism)","questions":[]},{"id":"government-t1s3","title":"Constitutions, Constitutionalism and Rule of Law","questions":[]},{"id":"government-t1s4","title":"Organs of Government and Separation of Powers","questions":[]}]},{"id":"government-t2","title":"Systems of Government and Electoral Processes","subtopics":[{"id":"government-t2s1","title":"Unitary, Federal, Confederal, Presidential and Parliamentary Systems","questions":[]},{"id":"government-t2s2","title":"Political Parties, Pressure Groups and Public Opinion","questions":[]},{"id":"government-t2s3","title":"Electoral Systems, Franchise and Electoral Commissions","questions":[]},{"id":"government-t2s4","title":"Civil Service and Public Corporations","questions":[]}]},{"id":"government-t3","title":"Nigerian Government, Politics and International Relations","subtopics":[{"id":"government-t3s1","title":"Pre-Colonial Political Systems in Nigeria","questions":[]},{"id":"government-t3s2","title":"Colonial Administration and Nigerian Constitutional Development","questions":[]},{"id":"government-t3s3","title":"Nigerian Federalism, Military Rule and Local Government","questions":[]},{"id":"government-t3s4","title":"Nigeria's Foreign Policy and International Organizations (UN, AU, ECOWAS)","questions":[]}]}]},{"id":"literature","name":"Literature in English","summary":"Drama, prose, poetry, literary appreciation & figures of speech.","syllabus":"JAMB Literature in English syllabus: General Literary Principles and Appreciation; Drama and Prose Analysis; Poetry and Prosody.","topics":[{"id":"literature-t1","title":"General Literary Principles and Appreciation","subtopics":[{"id":"literature-t1s1","title":"Genres of Literature (Drama, Prose and Poetry)","questions":[]},{"id":"literature-t1s2","title":"Figures of Speech and Literary Devices","questions":[]},{"id":"literature-t1s3","title":"Narrative Techniques, Point of View and Characterization","questions":[]},{"id":"literature-t1s4","title":"Unseen Prose and Poetry Appreciation","questions":[]}]},{"id":"literature-t2","title":"Drama and Prose Analysis","subtopics":[{"id":"literature-t2s1","title":"Elements of Drama (Plot, Conflict, Tragic Flaw, Catharsis)","questions":[]},{"id":"literature-t2s2","title":"Types of Drama (Tragedy, Comedy, Tragicomedy, Farce)","questions":[]},{"id":"literature-t2s3","title":"Prose Fiction Elements (Setting, Theme, Style, Satire)","questions":[]},{"id":"literature-t2s4","title":"African and Non-African Literary Traditions","questions":[]}]},{"id":"literature-t3","title":"Poetry and Prosody","subtopics":[{"id":"literature-t3s1","title":"Forms of Poetry (Sonnet, Ode, Elegy, Ballad, Epic)","questions":[]},{"id":"literature-t3s2","title":"Poetic Imagery, Symbolism, Tone and Mood","questions":[]},{"id":"literature-t3s3","title":"Rhyme Scheme, Rhythm, Meter and Stanza Forms","questions":[]}]}]},{"id":"crs","name":"Christian Religious Studies","summary":"Old Testament narratives, prophets, synoptic gospels & early church epistles.","syllabus":"JAMB CRS syllabus: creation & leadership in Israel, judges & prophets, life and teachings of Jesus, and Acts/Epistles.","topics":[{"id":"crs-t1","title":"Covenant, Leadership & Ministry","subtopics":[{"id":"crs-st1a","title":"Key Biblical Themes","questions":[]}]}]},{"id":"accounting","name":"Principles of Accounts","summary":"Bookkeeping principles, trial balance, final accounts, control accounts & non-profit accounts.","syllabus":"JAMB Principles of Accounts syllabus: double-entry bookkeeping, journals & ledgers, trial balance, trading/profit & loss accounts, and balance sheet.","topics":[{"id":"acc-t1","title":"Double Entry & Final Accounts","subtopics":[{"id":"acc-st1a","title":"Accounting Equation & Trial Balance","questions":[]}]}]},{"id":"commerce","name":"Commerce","summary":"Trade (home & foreign), aids to trade, business units, banking, insurance & transport.","syllabus":"JAMB Commerce syllabus: Foundations of Commerce and Trade; Aids to Trade; Business Units, Finance and Consumer Protection.","topics":[{"id":"commerce-t1","title":"Foundations of Commerce and Trade","subtopics":[{"id":"commerce-t1s1","title":"Meaning, Scope and Functions of Commerce","questions":[]},{"id":"commerce-t1s2","title":"Occupation, Production and Division of Labour","questions":[]},{"id":"commerce-t1s3","title":"Home Trade (Retail and Wholesale Channels)","questions":[]},{"id":"commerce-t1s4","title":"Foreign Trade, Balance of Payments and Customs","questions":[]}]},{"id":"commerce-t2","title":"Aids to Trade","subtopics":[{"id":"commerce-t2s1","title":"Banking, Central Bank and Financial Institutions","questions":[]},{"id":"commerce-t2s2","title":"Insurance Principles and Types of Policies","questions":[]},{"id":"commerce-t2s3","title":"Transport, Warehousing and Communication","questions":[]},{"id":"commerce-t2s4","title":"Advertising, Sales Promotion and Personal Selling","questions":[]}]},{"id":"commerce-t3","title":"Business Units, Finance and Consumer Protection","subtopics":[{"id":"commerce-t3s1","title":"Sole Proprietorship, Partnership and Limited Companies","questions":[]},{"id":"commerce-t3s2","title":"Public Enterprises and Cooperative Societies","questions":[]},{"id":"commerce-t3s3","title":"Capital, Stock Exchange and Business Documents","questions":[]},{"id":"commerce-t3s4","title":"Consumer Protection Agencies and Commercial Law","questions":[]}]}]},{"id":"geography","name":"Geography","summary":"Map reading, physical geography, climate & vegetation, environmental & human geography.","syllabus":"JAMB Geography syllabus: map scale & contour interpretation, landforms, weather & climate, population, settlement, and economic geography.","topics":[{"id":"geo-t1","title":"Map Work, Weather & Landforms","subtopics":[{"id":"geo-st1a","title":"Climate & Earth Movements","questions":[]}]}]},{"id":"irs","name":"Islamic Religious Studies (IRS)","summary":"The Qur’an and Hadith, Tawhid and Fiqh, Islamic history and civilization.","syllabus":"JAMB UTME Islamic Religious Studies syllabus: three parts covering the Qur’an and Hadith; Tawhid and Fiqh; and Islamic History and Civilization.","topics":[{"id":"irs-p1","title":"PART I: THE QUR’ĀN AND HADĪTH","subtopics":[{"id":"irs-t1","title":"Revelation, Preservation and Authenticity of the Glorious Qur’an","questions":[]},{"id":"irs-t2","title":"Tafsīr: Meaning, Development, Types and Importance","questions":[]},{"id":"irs-t3","title":"Introduction to Tajwīd: Theory and Practice","questions":[]},{"id":"irs-t4","title":"Selected Qur’anic Passages I: al-Fātiḥah and Short Sūrahs","questions":[]},{"id":"irs-t5","title":"Selected Qur’anic Passages II: al-A‘lā to al-Zilzāl and Prescribed Āyāt","questions":[]},{"id":"irs-t6","title":"Hadīth: Collection, Authentication and Classification","questions":[]},{"id":"irs-t7","title":"Moral Lessons in the Qur’an and Hadīth","questions":[]}]},{"id":"irs-p2","title":"PART II: TAWHĪD AND FIQH","subtopics":[{"id":"irs-t8","title":"Tawḥīd, Kalimatush-Shahādah and Shirk","questions":[]},{"id":"irs-t9","title":"Articles of Faith (Īmān)","questions":[]},{"id":"irs-t10","title":"‘Ibādāt: Purification, Ṣalāh, Zakāh, Ṣawm, Ḥajj and Jihād","questions":[]},{"id":"irs-t11","title":"Family Matters: Marriage, Divorce and Inheritance","questions":[]},{"id":"irs-t12","title":"Sources and Schools of Islamic Law","questions":[]},{"id":"irs-t13","title":"The Islamic Economic System","questions":[]},{"id":"irs-t14","title":"The Islamic Political System","questions":[]}]},{"id":"irs-p3","title":"PART III: ISLAMIC HISTORY AND CIVILIZATION","subtopics":[{"id":"irs-t15","title":"Pre-Islamic Arabia (Jāhiliyyah)","questions":[]},{"id":"irs-t16","title":"The Life of Prophet Muhammad (SAW)","questions":[]},{"id":"irs-t17","title":"The Rightly Guided Caliphs (al-Khulafā’u ar-Rāshidūn)","questions":[]},{"id":"irs-t18","title":"Early Contact of Islam with Africa","questions":[]},{"id":"irs-t19","title":"The Impact of Islam in West Africa","questions":[]},{"id":"irs-t20","title":"Contributions of Islam to Education","questions":[]}]}]}];
@@ -1438,7 +1437,7 @@
       const normLabel = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
       (customQuestions || []).forEach((c) => {
         const s = subjects.find((x) => x.id === c.subjectId);
-        if (!s || !c.question) return;
+        if (!s || !c.question || !String(c.question.explanation || '').trim()) return;
         let t = s.topics.find((x) => x.id === c.topicId) || s.topics.find((x) => normLabel(x.title) === normLabel(c.topicTitle));
         if (!t) {
           t = { id: c.topicId || (s.id + "-custom-topic"), title: c.topicTitle || "Imported Questions", subtopics: [] };
@@ -1451,7 +1450,8 @@
         }
         if (!st.questions.some((q) => q.id === c.question.id)) st.questions.push(c.question);
       });
-      const all = addPastQuestions(subjects);
+      // Only questions with a written explanation are admitted to the student bank.
+      const all = subjects;
       // Remove repeated questions across each subject, even when they appear in
       // different topics or arrive with different IDs. Keep the first copy and
       // retain a written explanation if a later copy has one.
@@ -1490,21 +1490,7 @@
       return all;
     }
 
-    // JAMB 2015 past questions come from questions-2015.js (one file: questions + diagrams)
-    function addPastQuestions(subjects) {
-      const P = window.PQ2015;
-      if (!P || !P.subjects) return subjects;
-      Object.entries(P.subjects).forEach(([sid, groups]) => {
-        const subj = subjects.find((x) => x.id === sid);
-        if (!subj || subj.topics.some((t) => t.id === sid + "-pq2015")) return;
-        subj.topics.push({
-          id: sid + "-pq2015",
-          title: "JAMB " + P.year + " Past Questions",
-          subtopics: groups.map((g, i) => ({ id: sid + "-pq2015-s" + (i + 1), title: g.title, questions: g.questions })),
-        });
-      });
-      return subjects;
-    }
+    // The built-in 2015 bank has been removed. Questions are supplied by admin bulk upload.
 
     function migrateOldCustomQuestions(oldSubjects) {
       const out = [];
@@ -1607,9 +1593,16 @@
         const saved = JSON.parse(raw);
         const merged = { ...defaultState(), ...saved };
         const custom = Array.isArray(saved.customQuestions) ? saved.customQuestions : migrateOldCustomQuestions(saved.subjects);
-        merged.customQuestions = custom;
-        merged.questionImports = Array.isArray(saved.questionImports) ? saved.questionImports : [];
-        merged.deletedQuestionImports = Array.isArray(saved.deletedQuestionImports) ? saved.deletedQuestionImports : [];
+        // Drop legacy questions without explanations and any remaining 2015-bank records.
+        const eligible = custom.filter(item => item?.question && String(item.question.explanation || '').trim() && !String(item.question.id || '').includes('pq2015'));
+        merged.customQuestions = eligible;
+        const eligibleIds = new Set(eligible.map(item => item.question.id));
+        const cleanBatches = list => (Array.isArray(list) ? list : []).map(batch => {
+          const ids = (batch.questionIds || []).filter(id => eligibleIds.has(id));
+          return { ...batch, questionIds: ids, questionCount: ids.length };
+        }).filter(batch => batch.questionCount > 0);
+        merged.questionImports = cleanBatches(saved.questionImports);
+        merged.deletedQuestionImports = cleanBatches(saved.deletedQuestionImports);
         merged.selectedQuestionImportId = saved.selectedQuestionImportId || null;
         merged.subjects = buildSubjects(custom);
         merged.notifications = Array.isArray(saved.notifications) ? saved.notifications : [];
@@ -5142,7 +5135,7 @@
         const explanation=get('explanation');
         const subj=(state.subjects||[]).find(x=>norm(x.name)===norm(subjectText)||norm(x.id)===norm(subjectText));
         if(!subj){errors.push(`Row ${ri+1}: subject “${subjectText || '(blank)'}” was not found in the portal.`);continue;}
-        if(!topicTitle||!subtopicTitle||!prompt||options.some(x=>!x)||correctIndex<0){errors.push(`Row ${ri+1}: complete the topic, subtopic, question, all four options, and correct option (A–D). Explanation is optional; the portal will generate a learning note when it is blank.`);continue;}
+        if(!topicTitle||!subtopicTitle||!prompt||options.some(x=>!x)||correctIndex<0||!explanation){errors.push(`Row ${ri+1}: complete the topic, subtopic, question, all four options, correct option (A–D), and a written explanation.`);continue;}
         let topic=subj.topics.find(x=>norm(x.title)===norm(topicTitle));
         let duplicate = (state.subjects || []).some(existingSubject => existingSubject.id === subj.id && (existingSubject.topics || []).some(existingTopic => (existingTopic.subtopics || []).some(existingSubtopic => (existingSubtopic.questions || []).some(existingQuestion => norm(existingQuestion.prompt) === norm(prompt)))))
           || (state.customQuestions || []).some(item => item.subjectId === subj.id && norm(item.question?.prompt) === norm(prompt));
@@ -5196,24 +5189,6 @@
       try { await window.cloud?.saveQuestionImportBatches?.(state.questionImports||[],state.deletedQuestionImports||[]); }
       catch(e) { console.error('Permanent upload archive deletion failed:',e); showToast('Deleted locally, but cloud archive sync failed.'); }
       render(); showToast('Bulk upload permanently deleted.');
-    }
-
-    async function removeAllNon2015Questions() {
-      if(state.portal!=='admin') return;
-      const count=(state.customQuestions||[]).length;
-      if(!confirm(`REMOVE ALL NON-2015 QUESTIONS?\n\nThis will permanently remove ${count} admin-uploaded question(s) and every uploaded-question archive from the portal. The built-in question bank will be limited to JAMB 2015 past questions. Student accounts and results will not be deleted.`)) return;
-      if(!confirm('Final warning: this action cannot be undone. Continue with deleting all non-2015 questions?')) return;
-      const btn=document.getElementById('purgeNon2015Btn'); if(btn){btn.disabled=true;btn.textContent='Deleting questions…';}
-      try {
-        if(window.cloud?.deleteAllUploadedQuestions) await window.cloud.deleteAllUploadedQuestions();
-        state.customQuestions=[]; state.questionImports=[]; state.deletedQuestionImports=[]; state.selectedQuestionImportId=null;
-        QINDEX=null; state.subjects=buildSubjects([]); saveState(); render();
-        showToast('All non-2015 questions and bulk-upload archives have been permanently removed.');
-      } catch(e) {
-        console.error('Question-bank cleanup failed:',e);
-        if(btn){btn.disabled=false;btn.textContent='Delete all non-2015 questions';}
-        showToast('Could not complete the cloud deletion. No local question-bank cleanup was applied. Check Firebase connection and try again.');
-      }
     }
 
     function questionImportManagerHtml() {
@@ -5293,13 +5268,14 @@
         const p = line.split("|").map((x) => x.trim());
         const letter = (p[5] || "").toUpperCase();
         const idx = "ABCD".indexOf(letter);
-        if (p.length < 6 || !p[0] || p.slice(1, 5).some((o) => !o) || idx < 0) {
-          errors.push(`Line ${i + 1}: expected Question | A | B | C | D | Correct letter (explanation is optional)`);
+        const explanation = p.slice(6).join(" | ").trim();
+        if (p.length < 7 || !p[0] || p.slice(1, 5).some((o) => !o) || idx < 0 || !explanation) {
+          errors.push(`Line ${i + 1}: expected Question | A | B | C | D | Correct letter | Explanation`);
           return;
         }
         const duplicate = (subj.topics || []).some(t => (t.subtopics || []).some(x => (x.questions || []).some(existing => stripMarks(existing.prompt).toLowerCase().replace(/[^a-z0-9]+/g," ").trim() === stripMarks(p[0]).toLowerCase().replace(/[^a-z0-9]+/g," ").trim())));
         if (duplicate) { errors.push(`Line ${i + 1}: this question already exists in the subject and was skipped.`); return; }
-        const q = { id: "q-" + Date.now() + "-" + i, prompt: p[0], options: p.slice(1, 5), correctIndex: idx, explanation: p.slice(6).join(" | ") };
+        const q = { id: "q-" + Date.now() + "-" + i, prompt: p[0], options: p.slice(1, 5), correctIndex: idx, explanation };
         st.questions.push(q);
         state.customQuestions.push({ subjectId: subj.id, topicId: topic.id, subtopicId: st.id, topicTitle: topic.title, subtopicTitle: st.title, question: q });
         added++;
@@ -5400,23 +5376,17 @@
 
         <div class="card">
           <h2>📥 Bulk Question Upload</h2>
-          <p class="muted mb-1">Download the Excel template, fill the Questions sheet with as many questions as you need, then upload it here. Sheet 2 lists every portal subject, topic and subtopic for reference. Each row can belong to a different subject, topic, or subtopic. New topic and subtopic names will be created automatically where necessary.</p>
+          <p class="muted mb-1">Upload your own questions using the Excel or CSV bulk-upload template. Every question must include a written explanation. Rows without explanations are skipped. Each row can belong to a different subject, topic, or subtopic; new topic and subtopic names are created automatically where necessary.</p>
           <div class="btn-row">
             <button class="btn btn-outline" type="button" onclick="downloadQuestionTemplate()">⬇ Download Questions Template</button>
             <label class="btn btn-admin" for="questionCsvFile">Choose Questions File</label>
             <input id="questionCsvFile" type="file" multiple accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" style="display:none" onchange="importQuestionFile(this)" />
           </div>
-          <p class="muted mt-1" style="font-size:.82rem">Required columns: Subject, Topic, Subtopic, Question, Option A, Option B, Option C, Option D, Correct Option (A–D). Explanation is optional; the portal will create a learning note when it is blank. Upload the .xlsx workbook directly, or save the Questions sheet as CSV UTF-8.</p>
+          <p class="muted mt-1" style="font-size:.82rem">Required columns: Subject, Topic, Subtopic, Question, Option A, Option B, Option C, Option D, Correct Option (A–D), and Explanation. Rows without explanations will be skipped. Upload the .xlsx workbook directly, or save the Questions sheet as CSV UTF-8.</p>
           <div id="pendingQuestionFiles" aria-live="polite">${pendingQuestionFilesMarkup()}</div>
           <div id="fileImportResult" aria-live="polite"></div>
         </div>
         ${questionImportManagerHtml()}
-        <div class="card" style="border:1px solid #fca5a5;background:#fff7f7">
-          <h2>Question Bank Cleanup</h2>
-          <p class="muted">Keep the JAMB 2015 past-question bank and permanently remove all other built-in sample questions, admin uploads, and upload archives. Student accounts, CBT records and results remain untouched.</p>
-          <button id="purgeNon2015Btn" type="button" class="btn btn-danger" onclick="removeAllNon2015Questions()">Delete all non-2015 questions</button>
-        </div>
-
         <div class="card">
           <h2>Question Details</h2>
           <div class="grid-3">
@@ -5484,7 +5454,7 @@
         <div class="card">
           <h2>Bulk Import</h2>
           <p class="muted mb-1">Pastes go into the subject, topic and subtopic selected above. One question per line:</p>
-          <p class="muted mb-1"><code>Question | Option A | Option B | Option C | Option D | Correct letter | Explanation</code></p>
+          <p class="muted mb-1"><code>Question | Option A | Option B | Option C | Option D | Correct letter | Explanation (required)</code></p>
           <textarea id="bulkText" rows="7" placeholder="The powerhouse of the cell is the | nucleus | mitochondrion | ribosome | Golgi body | B | Mitochondria release energy by respiration."></textarea>
           <div class="btn-row mt-1"><button class="btn btn-admin" onclick="bulkImportQuestions()">Import Questions</button></div>
           <div id="bulkResult"></div>
@@ -5503,8 +5473,8 @@
       const explanation = (document.getElementById("admExp")?.value || "").trim();
 
 
-      if (!promptText || options.some((o) => !o)) {
-        showToast("Complete the question and all four options. The portal will generate an explanation if you leave it blank.");
+      if (!promptText || options.some((o) => !o) || !explanation) {
+        showToast("Complete the question, all four options, and its written explanation.");
         return;
       }
 
@@ -5533,20 +5503,17 @@
     }
 
 
-    // [u]..[/u] underline and [b]..[/b] bold markers used in the past-question data
+    // Formatting markers retained for uploaded question text.
     function fmtQ(val) {
       return escapeHtml(val).replace(/\[u\]/g, "<u>").replace(/\[\/u\]/g, "</u>").replace(/\[b\]/g, "<strong>").replace(/\[\/b\]/g, "</strong>");
     }
     function stripMarks(val) { return String(val || "").replace(/\[\/?[ub]\]/g, ""); }
-    // passage / extract / diagram that belongs to a question
+    // Optional passage, extract or image supplied with an uploaded question.
     function qContext(q) {
-      const P = window.PQ2015 || {};
       let h = "";
-      if (q.passage && P.passages && P.passages[q.passage]) {
-        h += `<div class="q-passage"><div class="q-passage-label">Passage</div>${escapeHtml(P.passages[q.passage])}</div>`;
-      }
+      if (q.passage && typeof q.passage === 'string') h += `<div class="q-passage"><div class="q-passage-label">Passage</div>${escapeHtml(q.passage)}</div>`;
       if (q.extract) h += `<div class="q-extract">${escapeHtml(q.extract)}</div>`;
-      if (q.img && P.images && P.images[q.img]) h += `<img class="q-img" alt="Diagram for this question" src="${P.images[q.img]}" />`;
+      if (q.img && /^https?:\/\//i.test(String(q.img))) h += `<img class="q-img" alt="Diagram for this question" src="${escapeHtml(q.img)}" />`;
       return h;
     }
     function conciseQuestionExplanation(q) {
@@ -5655,7 +5622,6 @@
     window.deleteQuestionImport = deleteQuestionImport;
     window.restoreQuestionImport = restoreQuestionImport;
     window.permanentlyDeleteQuestionImport = permanentlyDeleteQuestionImport;
-    window.removeAllNon2015Questions = removeAllNon2015Questions;
     window.removePendingQuestionFile = removePendingQuestionFile;
     window.clearPendingQuestionFiles = clearPendingQuestionFiles;
     window.uploadPendingQuestionFiles = uploadPendingQuestionFiles;
@@ -5949,8 +5915,13 @@
       if (!removed) s.qaPosts.push(data);
       s.qaPosts.sort((a, b) => (Number(String(b.id).replace(/\D/g, "")) || 0) - (Number(String(a.id).replace(/\D/g, "")) || 0));
     } else if (kind === "questions") {
-      s.customQuestions = (s.customQuestions || []).filter((q) => q.question.id !== id);
-      if (!removed) s.customQuestions.push(data);
+      s.customQuestions = (s.customQuestions || []).filter((q) => q.question?.id !== id);
+      if (!removed && data?.question && String(data.question.explanation || '').trim() && !String(data.question.id || '').includes('pq2015')) {
+        s.customQuestions.push(data);
+      } else if (!removed && role === 'admin' && db) {
+        // Remove legacy cloud records that do not meet the explanation requirement.
+        deleteDoc(doc(db, 'questions', id)).catch(e => console.warn('Could not remove an ineligible legacy question:', e));
+      }
       App.rebuild();
     }
     return true;
