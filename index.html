@@ -1157,7 +1157,7 @@
     .calc-grid .calc-equals { grid-column:4; grid-row:5; min-height:54px; font-size:1.35rem; background:var(--primary); color:white; }
 
   
-    .cbt-topic-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px}.cbt-pick{display:flex;gap:9px;align-items:flex-start;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-alt)}.cbt-review-page{display:none}.cbt-review-page.active{display:block}.cbt-history-item{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid var(--border);border-radius:10px;margin-top:9px}
+     .cbt-topic-picks{display:flex;flex-direction:column;gap:8px;margin-top:8px}.cbt-pick{display:flex;gap:9px;align-items:center;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-alt)}.cbt-subtopic-dropdown{position:relative}.cbt-subtopic-trigger{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;padding:13px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-weight:600}.cbt-subtopic-menu{display:none;position:relative;margin-top:7px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:0 8px 24px rgba(15,23,42,.10);max-height:280px;overflow:auto}.cbt-subtopic-menu.open{display:block}.cbt-subtopic-menu .cbt-pick{margin:4px 0}.cbt-review-page{display:none}.cbt-review-page.active{display:block}.cbt-history-item{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid var(--border);border-radius:10px;margin-top:9px}.cbt-history-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.cbt-history-more{width:100%;margin-top:12px}
 
 </style>
 </head>
@@ -1838,6 +1838,9 @@
       const drawer = document.getElementById("menuDrawer");
       if (drawer) drawer.classList.remove("open");
       render();
+      // Scroll only when the user navigates to another view. Re-renders inside
+      // a lesson/question page must preserve the reader's current position.
+      requestAnimationFrame(() => window.scrollTo(0, 0));
     }
 
 
@@ -2013,13 +2016,17 @@
         state.activePrivateChatStudent = t.student;
         state.selectedStudentForAdmin = t.student;
       }
-      if (t.view) {
-        setView(t.view);
-      } else {
-        saveState();
-        render();
-      }
-      setTimeout(() => focusNotifTarget(t), 80);
+      // Older notifications may not have an explicit destination. Route them
+      // by type so every alert still opens the relevant section.
+      const fallbackView = n.kind === 'message' ? (state.portal === 'admin' ? 'admin-private-chat' : 'student-private-chat') :
+        (n.kind === 'question' || n.kind === 'comment') ? (state.portal === 'admin' ? 'admin-ask' : 'student-ask') :
+        n.kind === 'student' ? 'admin-panel' : n.title?.toLowerCase().includes('leaderboard') ? 'student-leaderboard' :
+        n.title?.toLowerCase().includes('cbt') ? (state.portal === 'admin' ? 'admin-panel' : 'student-cbt') :
+        (state.portal === 'admin' ? 'admin-panel' : 'student-subjects');
+      setView(t.view || fallbackView);
+      if (t.resultId && state.portal === 'student') {
+        setTimeout(() => { cbtReviewOpen[t.resultId] = true; render(); focusNotifTarget({anchor:'cbt-review-'+t.resultId}); }, 100);
+      } else setTimeout(() => focusNotifTarget(t), 100);
     }
 
     function focusNotifTarget(t) {
@@ -2467,6 +2474,8 @@
     }
 
     function renderCore() {
+      const __preserveScroll = window.__dhRenderedView === state.view;
+      const __savedScrollY = window.scrollY || window.pageYOffset || 0;
       renderHeader();
       renderNotifPanel();
       renderMenuDrawer();
@@ -2485,7 +2494,6 @@
         main.innerHTML = renderStudentSyllabusAndTopicsView();
       } else if (state.view === "student-lesson") {
         main.innerHTML = renderStudentLessonView();
-        window.scrollTo(0, 0);
       } else if (state.view === "student-subtopics") {
         main.innerHTML = renderStudentSubtopicsView();
       } else if (state.view === "student-questions") {
@@ -2512,6 +2520,8 @@
         main.innerHTML = renderFormPage();
         syncFormSubjectFade();
       }
+      window.__dhRenderedView = state.view;
+      if (__preserveScroll) requestAnimationFrame(() => window.scrollTo(0, __savedScrollY));
     }
 
 
@@ -3404,6 +3414,7 @@
     }
     let cbtReviewPages = {};
     let cbtReviewOpen = {};
+    let cbtHistoryShowAll = false;
     function cbtSubjectChanged(){
       const subject=state.subjects.find(x=>x.id===document.getElementById('cbtSubject')?.value);
       const box=document.getElementById('cbtTopicArea'); if(!box||!subject)return;
@@ -3415,9 +3426,10 @@
       const topicId=document.getElementById('cbtTopic')?.value; const box=document.getElementById('cbtSubtopicArea'); if(!subject||!box)return;
       if(topicId==='__all__'){box.innerHTML='<p class="muted">All topics selected. Subtopic selection is not required.</p>';return;}
       const topic=subject.topics.find(t=>t.id===topicId); if(!topic)return;
-      box.innerHTML=`<div class="form-group"><label>Choose subtopics (you may select more than one)</label><label class="cbt-pick"><input type="checkbox" id="cbtAllSubtopics" checked onchange="document.querySelectorAll('.cbt-subtopic').forEach(x=>x.checked=this.checked)"><b>All Subtopics</b></label><div class="cbt-topic-picks">${topic.subtopics.map(st=>`<label class="cbt-pick"><input class="cbt-subtopic" type="checkbox" value="${st.id}" checked onchange="cbtSyncAllSubtopics()"><span>${escapeHtml(st.title)}</span></label>`).join('')}</div></div>`;
+      box.innerHTML=`<div class="form-group"><label for="cbtSubtopicTrigger">Select subtopics</label><div class="cbt-subtopic-dropdown"><button type="button" id="cbtSubtopicTrigger" class="cbt-subtopic-trigger" onclick="document.getElementById('cbtSubtopicMenu').classList.toggle('open')"><span id="cbtSubtopicSummary">All Subtopics selected</span><span aria-hidden="true">▾</span></button><div id="cbtSubtopicMenu" class="cbt-subtopic-menu"><label class="cbt-pick"><input type="checkbox" id="cbtAllSubtopics" checked onchange="cbtToggleAllSubtopics(this.checked)"><b>All Subtopics</b></label><div class="cbt-topic-picks">${topic.subtopics.map(st=>`<label class="cbt-pick"><input class="cbt-subtopic" type="checkbox" value="${st.id}" checked onchange="cbtSyncAllSubtopics()"><span>${escapeHtml(st.title)}</span></label>`).join('')}</div></div></div><small class="muted">Open the list to choose one or more subtopics.</small></div>`;
     }
-    function cbtSyncAllSubtopics(){const all=document.getElementById('cbtAllSubtopics');const boxes=[...document.querySelectorAll('.cbt-subtopic')];if(all)all.checked=boxes.length>0&&boxes.every(x=>x.checked);}
+    function cbtToggleAllSubtopics(checked){document.querySelectorAll('.cbt-subtopic').forEach(x=>x.checked=checked);cbtSyncAllSubtopics();}
+    function cbtSyncAllSubtopics(){const all=document.getElementById('cbtAllSubtopics');const boxes=[...document.querySelectorAll('.cbt-subtopic')];if(all)all.checked=boxes.length>0&&boxes.every(x=>x.checked);const selected=boxes.filter(x=>x.checked);const summary=document.getElementById('cbtSubtopicSummary');if(summary)summary.textContent=selected.length===boxes.length?'All Subtopics selected':selected.length?`${selected.length} subtopic${selected.length===1?'':'s'} selected`:'Select at least one subtopic';}
     function cbtShuffle(list){const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
     function cbtSelectDistributed(pool,count){
       const groups=new Map(); pool.forEach(q=>{const key=q.subtopicId||q.subtopicTitle||'Other';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(q);});
@@ -3442,9 +3454,9 @@
       const results=student?(state.studentCbtResults?.[student.name]||[]):[];
       return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-subjects')">Dashboard</span><span>/</span><span>CBT Centre</span></div><div class="card"><span class="badge">Before you begin</span><h1>Computer-Based Test Centre</h1><p class="muted">Select a subject, topic coverage, question count and duration.</p><ol class="mt-1" style="padding-left:1.3rem;line-height:1.9"><li>Select a subject.</li><li>Choose All Topics or one topic. For a single topic, select one or more subtopics.</li><li>Select 5, 10, 20, 30, 40, 50 or 60 questions.</li><li>You may move between questions and change answers before submitting. The test submits when time expires.</li></ol>
       <div class="form-group mt-2"><label for="cbtSubject">Select Subject</label><select id="cbtSubject" onchange="cbtSubjectChanged()">${allowed.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></div><div id="cbtTopicArea"></div>
-      <div class="grid-2"><div class="form-group"><label for="cbtCount">Number of Questions</label><select id="cbtCount">${[5,10,20,30,40,50,60].map(n=>`<option value="${n}" ${n===30?'selected':''}>${n} Questions</option>`).join('')}</select></div><div class="form-group"><label for="cbtDuration">Time Allowed</label><select id="cbtDuration"><option value="20">20 minutes</option><option value="30" selected>30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1 hour 30 minutes</option></select></div></div><button class="btn btn-primary" onclick="cbtStart()">Start Examination →</button></div>
+      <div class="grid-2"><div class="form-group"><label for="cbtCount">Number of Questions</label><select id="cbtCount">${[5,10,20,30,40,50,60].map(n=>`<option value="${n}" ${n===30?'selected':''}>${n} Questions</option>`).join('')}</select></div><div class="form-group"><label for="cbtDuration">Time Allowed</label><select id="cbtDuration"><option value="10" selected>10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1 hour 30 minutes</option></select></div></div><button class="btn btn-primary" onclick="cbtStart()">Start Examination →</button></div>
       <div class="card"><h2>📊 Weekly performance</h2><p class="muted">Individual CBT scores remain confidential until the admin publishes the weekly report.</p>${state.weeklyLeaderboardPublished?`<button class="btn btn-primary" onclick="setView('student-leaderboard')">View published leaderboard &amp; my report →</button>`:`<div class="lb lb-tip"><p>🔒 Your weekly scores and ranking will be revealed when the admin publishes the results.</p></div>`}</div>
-      ${results.length?`<div class="card"><h2>Previous CBT Examinations</h2><p class="muted">Open a saved examination to review its corrections again.</p>${results.slice().reverse().map(r=>`<div class="cbt-history-item"><div><b>${escapeHtml(r.subjectName)}</b><div class="muted">${escapeHtml(r.dateLabel||'')} · ${r.total} questions · ${r.correct}/${r.total} (${r.score}%)</div></div><button class="btn btn-primary btn-sm" onclick="cbtToggleReview('${escapeHtml(r.id)}')">${cbtReviewOpen[r.id]?'Hide corrections':'View corrections'}</button></div><div id="cbt-review-${escapeHtml(r.id)}" ${cbtReviewOpen[r.id]?'':'hidden'}>${renderCbtResultCard(r)}</div>`).join('')}</div>`:''}`;
+      ${results.length?`<div class="card"><h2>Previous CBT Examinations</h2><p class="muted">Your three most recent examinations are shown here. Older examinations remain available under View All.</p>${(cbtHistoryShowAll?results.slice().reverse():results.slice().slice(-3).reverse()).map(r=>`<div class="cbt-history-item"><div><b>${escapeHtml(r.subjectName)}</b><div class="muted">${escapeHtml(r.dateLabel||'')} · ${r.total} questions · ${r.correct}/${r.total} (${r.score}%)</div></div><div class="cbt-history-actions"><button class="btn btn-primary btn-sm" onclick="cbtToggleReview('${escapeHtml(r.id)}')">${cbtReviewOpen[r.id]?'Hide corrections':'View corrections'}</button></div></div><div id="cbt-review-${escapeHtml(r.id)}" ${cbtReviewOpen[r.id]?'':'hidden'}>${renderCbtResultCard(r)}</div>`).join('')}${results.length>3?`<button class="btn btn-outline cbt-history-more" onclick="cbtHistoryShowAll=!cbtHistoryShowAll;render()">${cbtHistoryShowAll?'Show latest 3':'View All Previous Examinations ('+results.length+')'}</button>`:''}</div>`:''}`;
     }
 
     function renderCbtResultCard(result){
@@ -3456,11 +3468,16 @@
     async function downloadCbtCorrection(id){
       const result=(state.studentCbtResults?.[state.currentStudent?.name]||[]).find(x=>x.id===id);if(!result)return showToast('Correction not found.');
       showToast('Preparing your correction PDF…');
-      const root=document.createElement('div');root.style.cssText='position:fixed;left:-10000px;top:0;width:760px;background:#fff;color:#111;padding:28px;font:14px Arial;z-index:-1';
-      root.innerHTML=`<h1 style="color:#1d4ed8">Destiny Helper — CBT Correction</h1><h2>${escapeHtml(result.subjectName)}</h2><p>${escapeHtml(result.dateLabel||'')} · Score: ${result.correct}/${result.total} (${result.score}%)</p>`+(result.answers||[]).map((a,i)=>`<article style="page-break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0"><h3>${i+1}. ${fmtQ(a.question||'')}</h3>${(a.options||[]).map((o,j)=>`<p style="color:${j===a.correctIndex?'#15803d':j===a.chosenIndex&&!a.isCorrect?'#b91c1c':'#222'}">${String.fromCharCode(65+j)}. ${escapeHtml(o)}</p>`).join('')}<p><b>Explanation:</b> ${buildDetailedQuestionExplanation({...((findQuestion(a.questionId)||{})),id:a.questionId,prompt:a.question,options:a.options||[],correctIndex:a.correctIndex,explanation:a.explanation||''})}</p></article>`).join('');document.body.appendChild(root);
-      try{if(!window.html2pdf){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc);});}await window.html2pdf().set({margin:10,filename:`Destiny-Helper-${String(result.subjectName).replace(/[^a-z0-9]+/gi,'-')}-Correction.pdf`,image:{type:'jpeg',quality:0.96},html2canvas:{scale:1.5,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(root).save();showToast('Your correction PDF has been downloaded.');}
-      catch(e){console.error(e);const w=window.open('','_blank');if(w){w.document.write(`<html><head><title>CBT Correction</title></head><body>${root.innerHTML}<script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();}else showToast('PDF service could not load. Please allow pop-ups or check your internet connection.');}
-      finally{root.remove();}
+      try{
+        if(!window.jspdf?.jsPDF){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc);});}
+        const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4',orientation:'portrait'});const pageW=doc.internal.pageSize.getWidth(),pageH=doc.internal.pageSize.getHeight(),left=15,right=15,maxW=pageW-left-right;let y=18;
+        const plain=v=>String(v??'').replace(/<br\s*\/?\s*>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim();
+        const ensure=(h)=>{if(y+h>pageH-15){doc.addPage();y=18;}};
+        const write=(txt,size=10,opts={})=>{doc.setFont('helvetica',opts.bold?'bold':'normal');doc.setFontSize(size);const lines=doc.splitTextToSize(plain(txt),maxW);const h=lines.length*(size*0.42)+2;ensure(h);doc.text(lines,left,y);y+=h;};
+        doc.setTextColor(30,64,175);write('DESTINY HELPER — CBT CORRECTION',17,{bold:true});doc.setTextColor(25,25,25);write(result.subjectName,14,{bold:true});write(`${result.dateLabel||''} | Score: ${result.correct}/${result.total} (${result.score}%) | Attempted: ${result.attempted||0}`,10);y+=3;
+        (result.answers||[]).forEach((a,i)=>{ensure(38);doc.setDrawColor(220,225,232);doc.line(left,y,pageW-right,y);y+=5;write(`${i+1}. ${plain(a.question||'')}`,11,{bold:true});(a.options||[]).forEach((o,j)=>{const isCorrect=j===a.correctIndex,isChosen=j===a.chosenIndex;doc.setTextColor(isCorrect?21:isChosen?185:35,isCorrect?128:isChosen?28:35,isCorrect?61:isChosen?28:35);write(`${String.fromCharCode(65+j)}. ${plain(o)}${isCorrect?'  [CORRECT ANSWER]':isChosen&&!a.isCorrect?'  [YOUR ANSWER]':''}`,9);});doc.setTextColor(25,25,25);write(`Explanation: ${plain(buildDetailedQuestionExplanation({...((findQuestion(a.questionId)||{})),id:a.questionId,prompt:a.question,options:a.options||[],correctIndex:a.correctIndex,explanation:a.explanation||''}))}`,9);y+=3;});
+        const filename=`Destiny-Helper-${String(result.subjectName).replace(/[^a-z0-9]+/gi,'-')}-Correction.pdf`;doc.save(filename);showToast('Your correction PDF has been downloaded.');
+      }catch(e){console.error('Correction PDF generation failed:',e);showToast('The PDF could not be generated. Please check your internet connection and try again.');}
     }
     function cbtStart(){
       const subject=state.subjects.find(x=>x.id===document.getElementById('cbtSubject')?.value);if(!subject)return showToast('Please select a subject.');
@@ -3474,7 +3491,7 @@
       const questions=cbtSelectDistributed(pool,requested);
       const positionPools={};questions.forEach(q=>{const n=q.options.length;(positionPools[n]||(positionPools[n]=[])).push(...Array.from({length:n},(_,i)=>i));});Object.values(positionPools).forEach(a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}});const positionUse={};
       const testQuestions=questions.map(q=>{const copy=JSON.parse(JSON.stringify(q)),n=copy.options.length,target=(positionPools[n]||[])[positionUse[n]||0]??Math.floor(Math.random()*n);positionUse[n]=(positionUse[n]||0)+1;const correct=copy.options[copy.correctIndex],wrong=cbtShuffle(copy.options.filter((v,i)=>i!==copy.correctIndex)),opts=wrong.slice();opts.splice(target,0,correct);copy.options=opts;copy.correctIndex=target;return copy;});
-      const duration=Number(document.getElementById('cbtDuration').value)*60;state.activeCbt={id:'cbt-'+Date.now(),studentName:state.currentStudent?.name,subjectId:subject.id,subjectName:subject.name,topicId,selectedSubtopicIds,questions:testQuestions,answers:{},index:0,startedAt:Date.now(),endsAt:Date.now()+duration*1000,submitted:false};saveState();history.pushState({dhApp:true,view:'student-cbt',cbtLocked:true},'','#student-cbt');render();startCbtTicker();
+      const duration=Number(document.getElementById('cbtDuration').value)*60;state.activeCbt={id:'cbt-'+Date.now(),studentName:state.currentStudent?.name,subjectId:subject.id,subjectName:subject.name,topicId,topicTitle:topicId==='__all__'?'All Topics':(subject.topics.find(t=>t.id===topicId)?.title||''),selectedSubtopicIds,selectedSubtopicTitles:topicId==='__all__'?[]:(subject.topics.find(t=>t.id===topicId)?.subtopics||[]).filter(x=>selectedSubtopicIds.includes(x.id)).map(x=>x.title),durationLimitSeconds:duration,questions:testQuestions,answers:{},index:0,startedAt:Date.now(),endsAt:Date.now()+duration*1000,submitted:false};saveState();history.pushState({dhApp:true,view:'student-cbt',cbtLocked:true},'','#student-cbt');render();startCbtTicker();
     }
     function startCbtTicker() {
       clearInterval(cbtTicker);
@@ -3487,7 +3504,7 @@
       const a=state.activeCbt;if(!a||a.submitted)return;clearInterval(cbtTicker);
       const correct=a.questions.filter(q=>a.answers[q.id]===q.correctIndex).length;
       const durationSeconds=Math.max(0,Math.round((Date.now()-a.startedAt)/1000));
-      const attempted=Object.keys(a.answers||{}).length; const result={id:a.id,subjectId:a.subjectId,subjectName:a.subjectName,total:a.questions.length,attempted,correct,accuracy:attempted?Math.round(correct/attempted*100):0,score:Math.round(correct/a.questions.length*100),durationSeconds,ts:Date.now(),dateLabel:new Date().toLocaleString(),autoSubmitted:auto,answers:a.questions.map(q=>({questionId:q.id,question:q.prompt,options:q.options.slice(),topicTitle:q.topicTitle||'',subtopicTitle:q.subtopicTitle||'',chosenIndex:a.answers[q.id]??null,correctIndex:q.correctIndex,isCorrect:a.answers[q.id]===q.correctIndex,explanation:q.explanation||'Review the lesson notes for this topic.'}))};
+      const attempted=Object.keys(a.answers||{}).length; const result={id:a.id,subjectId:a.subjectId,subjectName:a.subjectName,topicId:a.topicId||'__all__',topicTitle:a.topicTitle||'All Topics',selectedSubtopicIds:a.selectedSubtopicIds||[],selectedSubtopicTitles:a.selectedSubtopicTitles||[],durationLimitSeconds:a.durationLimitSeconds||0,total:a.questions.length,attempted,correct,accuracy:attempted?Math.round(correct/attempted*100):0,score:Math.round(correct/a.questions.length*100),durationSeconds,ts:Date.now(),dateLabel:new Date().toLocaleString(),autoSubmitted:auto,answers:a.questions.map(q=>({questionId:q.id,question:q.prompt,options:q.options.slice(),topicTitle:q.topicTitle||'',subtopicTitle:q.subtopicTitle||'',chosenIndex:a.answers[q.id]??null,correctIndex:q.correctIndex,isCorrect:a.answers[q.id]===q.correctIndex,explanation:q.explanation||'Review the lesson notes for this topic.'}))};
       const name=a.studentName;
       state.activeCbt=null;
       if (correct === 0) {
@@ -4226,6 +4243,38 @@
       }
       return rows.sort((a,b)=>b.score-a.score||b.avg-a.avg||b.total-a.total||a.name.localeCompare(b.name)).map((r,i)=>({...r,rank:i+1}));
     }
+    // Classroom exam groups: same subject/topic/subtopics/question count/time limit, submitted within a two-hour class window.
+    function classroomExamGroups(){
+      const entries=[];
+      for(const st of state.registeredStudents||[]) for(const r of (state.studentCbtResults?.[st.name]||[])){
+        if(!r.total||!r.subjectId)continue;
+        const cfg={subjectId:r.subjectId,subjectName:r.subjectName||r.subjectId,topicId:r.topicId||'__legacy__',topicTitle:r.topicTitle||'Topic details unavailable',subtopics:(r.selectedSubtopicTitles||[]).slice().sort(),total:Number(r.total),durationLimitSeconds:Number(r.durationLimitSeconds||0)};
+        const key=JSON.stringify(cfg);entries.push({name:st.name,result:r,cfg,key,ts:r.ts||0});
+      }
+      const byKey={};entries.forEach(e=>(byKey[e.key]||(byKey[e.key]=[])).push(e));const groups=[];
+      Object.values(byKey).forEach(list=>{list.sort((a,b)=>a.ts-b.ts);let batch=[];for(const e of list){if(batch.length&&e.ts-batch[batch.length-1].ts>2*60*60*1000){groups.push(makeClassroomGroup(batch));batch=[];}batch.push(e);}if(batch.length)groups.push(makeClassroomGroup(batch));});
+      return groups.sort((a,b)=>b.latestAt-a.latestAt);
+    }
+    function makeClassroomGroup(items){const first=items[0],last=items[items.length-1];return {id:'class-'+(first.result.id||first.ts),cfg:first.cfg,items,latestAt:last.ts,earliestAt:first.ts};}
+    function classroomLeaderboardRows(group){
+      const byStudent={};group.items.forEach(e=>{const n=e.name;const r=e.result;if(!byStudent[n]||(r.ts||0)>(byStudent[n].ts||0))byStudent[n]=r;});
+      return Object.entries(byStudent).map(([name,r])=>({name,correct:Number(r.correct||0),total:Number(group.cfg.total),attempted:Number(r.attempted||0),avg:Math.round(Number(r.correct||0)/Math.max(1,Number(group.cfg.total))*100),score:Math.round(Number(r.correct||0)/Math.max(1,Number(group.cfg.total))*100),resultId:r.id,ts:r.ts||0})).sort((a,b)=>b.score-a.score||b.correct-a.correct||a.name.localeCompare(b.name)).map((r,i)=>({...r,rank:i+1}));
+    }
+    function renderClassroomExamPanel(){
+      const groups=classroomExamGroups();const selected=groups.find(g=>g.id===state.selectedClassroomExamId)||groups[0];
+      if(selected)state.selectedClassroomExamId=selected.id;
+      const opts=groups.map(g=>`<option value="${escapeHtml(g.id)}" ${selected?.id===g.id?'selected':''}>${escapeHtml(g.cfg.subjectName)} · ${escapeHtml(g.cfg.topicTitle)} · ${g.cfg.total} questions · ${g.items.length} submission(s) · ${new Date(g.latestAt).toLocaleString()}</option>`).join('');
+      const rows=selected?classroomLeaderboardRows(selected):[];
+      return `<div class="card"><div class="qa-top"><div><h2>🏫 Classroom CBT Leaderboard</h2><p class="muted">Select a recent set of matching classroom CBT submissions and publish a separate leaderboard for that exam.</p></div><span class="badge">${groups.length} exam group(s)</span></div><label class="field-label" for="classroomExamSelect">Recent classroom exam</label><select id="classroomExamSelect" class="input" onchange="selectClassroomExam(this.value)">${opts||'<option value="">No recent submissions</option>'}</select>${selected?`<div class="lb lb-tip mt-1"><b>${escapeHtml(selected.cfg.subjectName)}</b><br>${escapeHtml(selected.cfg.topicTitle)}${selected.cfg.subtopics.length?' · '+selected.cfg.subtopics.map(escapeHtml).join(', '):''}<br>${selected.cfg.total} questions · ${selected.cfg.durationLimitSeconds?Math.round(selected.cfg.durationLimitSeconds/60)+' minutes':'duration not captured'} · ${selected.items.length} submission(s)<br><small>Submission window: ${new Date(selected.earliestAt).toLocaleString()} – ${new Date(selected.latestAt).toLocaleString()}</small></div><p class="muted mt-1">Ranking is based on correct answers divided by the full ${selected.cfg.total} assigned questions. Unanswered questions count as incorrect; students are not ranked by attempted questions alone.</p><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Rank</th><th align="left">Student</th><th>Correct</th><th>Answered</th><th>Percentage</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.correct}/${r.total}</td><td>${r.attempted}/${r.total}</td><td><b>${r.avg}%</b></td></tr>`).join('')}</tbody></table></div><button class="btn btn-admin mt-1" onclick="publishClassroomLeaderboard('${selected.id}')">🏆 Publish this classroom exam leaderboard</button>`:'<p class="muted mt-1">No eligible CBT submissions found yet. Students must submit an exam first.</p>'}</div>`;
+    }
+    function selectClassroomExam(id){state.selectedClassroomExamId=id;render();}
+    function publishClassroomLeaderboard(id){if(state.portal!=='admin')return;const g=classroomExamGroups().find(x=>x.id===id);if(!g)return showToast('That exam group is no longer available.');const rows=classroomLeaderboardRows(g);if(!rows.length)return showToast('There are no student submissions in this group.');const cfg=g.cfg;const label=`${cfg.subjectName} · ${cfg.topicTitle} · ${cfg.total} questions`;if(!confirm(`Publish this classroom leaderboard for ${rows.length} student(s)? Ranking will use correct answers out of all ${cfg.total} assigned questions.`))return;
+      const reports={};rows.forEach(row=>{const r=g.items.find(x=>x.name===row.name&&x.result.id===row.resultId)?.result;reports[row.name]={...row,tests:r?[{id:r.id,subjectName:r.subjectName,topicTitle:r.topicTitle,total:r.total,attempted:r.attempted,correct:r.correct,score:r.score,answers:r.answers||[]}]:[]};});
+      const pub={id:'classlb-'+Date.now(),type:'classroom',examLabel:label,weekLabel:label,subjectName:cfg.subjectName,topicTitle:cfg.topicTitle,subtopics:cfg.subtopics,questionCount:cfg.total,durationLimitSeconds:cfg.durationLimitSeconds,publishedAt:Date.now(),publishedLabel:new Date().toLocaleString(),rows,reports};
+      state.publishedLeaderboards=state.publishedLeaderboards||[];state.publishedLeaderboards.unshift(pub);state.weeklyLeaderboardPublished=pub;
+      rows.forEach(row=>pushNotif(row.name,{kind:'commend',title:'🏆 Classroom CBT leaderboard published',text:`The ${cfg.subjectName} classroom exam leaderboard is now available. Your result: ${row.correct}/${cfg.total} (${row.avg}%).`,target:{view:'student-leaderboard'}}));
+      saveState();if(window.cloud?.savePublishedLeaderboards)window.cloud.savePublishedLeaderboards(state.publishedLeaderboards,state.deletedLeaderboards||[]).catch(e=>{console.error('Classroom leaderboard cloud save failed',e);showToast('Published on this device, but cloud sync failed.');});window.cloud?.schedulePush?.();render();showToast('Classroom exam leaderboard published and participating students notified.');
+    }
     function renderWeeklyAdminPanel(){
       const w=weekBounds(), rows=weeklyRows(), pubs=(state.publishedLeaderboards||[]).slice().sort((a,b)=>(b.publishedAt||0)-(a.publishedAt||0));
       return `<div class="card"><div class="qa-top"><div><h2>🏆 Weekly Leaderboard</h2><p class="muted">Week: ${escapeHtml(w.label)} · Scores remain private until published.</p></div><span class="badge">${rows.length} participants</span></div><p class="muted">Ranking uses average accuracy (65%), completion of up to four subjects (20%), question volume (10%) and topic coverage (5%).</p><div class="btn-row mt-1"><button class="btn btn-admin" onclick="publishWeeklyLeaderboard()">Publish this week's results &amp; explanations</button></div></div>
@@ -4245,7 +4294,7 @@
     function restoreDeletedLeaderboard(id){if(state.portal!=='admin')return;const p=(state.deletedLeaderboards||[]).find(x=>x.id===id);if(!p)return;state.deletedLeaderboards=state.deletedLeaderboards.filter(x=>x.id!==id);const {deletedAt,deletedLabel,...rest}=p;state.publishedLeaderboards=state.publishedLeaderboards||[];state.publishedLeaderboards.unshift(rest);state.weeklyLeaderboardPublished=rest;saveState();if(window.cloud?.savePublishedLeaderboards)window.cloud.savePublishedLeaderboards(state.publishedLeaderboards,state.deletedLeaderboards).catch(console.error);render();showToast('Leaderboard restored.');}
     function permanentlyDeleteLeaderboard(id){if(state.portal!=='admin')return;const p=(state.deletedLeaderboards||[]).find(x=>x.id===id);if(!p)return;if(!confirm(`PERMANENTLY DELETE the ${p.weekLabel||'selected'} leaderboard?\n\nIts saved rankings and personal reports will be erased and cannot be restored.`))return;if(!confirm('Final warning: permanently remove this leaderboard?'))return;state.deletedLeaderboards=state.deletedLeaderboards.filter(x=>x.id!==id);if(state.weeklyLeaderboardPublished?.id===id)state.weeklyLeaderboardPublished=state.publishedLeaderboards?.[0]||null;saveState();if(window.cloud?.savePublishedLeaderboards)window.cloud.savePublishedLeaderboards(state.publishedLeaderboards||[],state.deletedLeaderboards).catch(e=>{console.error(e);showToast('Could not sync permanent deletion to cloud.');});window.cloud?.schedulePush?.();render();showToast('Leaderboard permanently deleted.');}
     function deleteWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(p)deletePublishedLeaderboard(p.id);}
-    function renderWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(!p)return `<div class="card"><h2>Weekly leaderboard</h2><p class="muted">The admin has not published this week's results yet.</p></div>`;const me=state.currentStudent?.name;const mine=p.reports?.[me];return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-cbt')">CBT Centre</span><span>/</span><span>Weekly leaderboard</span></div><div class="card" id="weeklyLeaderboardCard"><div class="qa-top"><div><span class="badge">DESTINY HELPER · WEEKLY REPORT</span><h1>🏆 Weekly Leaderboard</h1><p class="muted">${escapeHtml(p.weekLabel)} · Published ${escapeHtml(p.publishedLabel)}</p></div><button class="btn btn-primary" onclick="saveLeaderboardImage()">⬇ Save as image</button></div><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Rank</th><th align="left">Student</th><th>Score</th><th>Subject scores</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${p.rows.map(r=>`<tr style="border-top:1px solid var(--border);background:${r.name===me?'#eff6ff':'transparent'}"><td style="padding:10px">${r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':r.rank}</td><td>${escapeHtml(r.name)} ${r.name===me?'(You)':''}</td><td align="center"><b>${r.score}</b></td><td align="left">${(r.subjectBreakdown||[]).map(x=>`${escapeHtml(x.subjectName)}: ${x.score}%`).join('<br>')}</td><td align="center">${r.avg}%</td><td align="center">${r.total}</td></tr>`).join('')}</tbody></table></div></div>${mine?`<div class="card"><h2>📘 Your Personal Weekly Report</h2><div class="stat-grid"><div class="stat-box"><div class="stat-val">#${mine.rank}</div><div class="stat-lbl">Class rank</div></div><div class="stat-box"><div class="stat-val">${mine.avg}%</div><div class="stat-lbl">Average accuracy</div></div><div class="stat-box"><div class="stat-val">${mine.subjectCount}</div><div class="stat-lbl">Subjects completed</div></div><div class="stat-box"><div class="stat-val">${mine.total}</div><div class="stat-lbl">Questions attempted</div></div></div><h3 class="mt-2">Subjects and scores</h3>${mine.tests.map(t=>`<div class="note-item"><b>${escapeHtml(t.subjectName)} — ${t.score}%</b><p>${t.correct}/${(t.answers||[]).filter(a=>a.chosenIndex!==null).length} attempted answers correct · ${t.total} questions in test</p><details><summary>Review questions and explanations</summary>${t.answers.map((a,i)=>`<p class="mt-1"><b>${i+1}. ${escapeHtml(a.question||'')}</b><br><span class="muted">${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : buildDetailedQuestionExplanation({prompt:a.question,options:a.options||[],correctIndex:a.correctIndex,explanation:a.explanation||''}))}</span></p>`).join('')}</details></div>`).join('')}<h3 class="mt-2">Topics covered</h3><p>${mine.subtopics.map(escapeHtml).join(' · ')||'No topic metadata available.'}</p></div>`:'<div class="card"><p class="muted">Your personal report is not available in this published snapshot.</p></div>'}`;}
+    function renderWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(!p)return `<div class="card"><h2>Weekly leaderboard</h2><p class="muted">The admin has not published this week's results yet.</p></div>`;const me=state.currentStudent?.name;const mine=p.reports?.[me];return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-cbt')">CBT Centre</span><span>/</span><span>Weekly leaderboard</span></div><div class="card" id="weeklyLeaderboardCard"><div class="qa-top"><div><span class="badge">DESTINY HELPER · ${p.type==='classroom'?'CLASSROOM EXAM':'WEEKLY REPORT'}</span><h1>🏆 ${p.type==='classroom'?'Classroom CBT Leaderboard':'Weekly Leaderboard'}</h1><p class="muted">${escapeHtml(p.weekLabel)} · Published ${escapeHtml(p.publishedLabel)}</p></div><button class="btn btn-primary" onclick="saveLeaderboardImage()">⬇ Save as image</button></div><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Rank</th><th align="left">Student</th><th>Score</th><th>Subject scores</th><th>Percentage</th><th>Questions</th></tr></thead><tbody>${p.rows.map(r=>`<tr style="border-top:1px solid var(--border);background:${r.name===me?'#eff6ff':'transparent'}"><td style="padding:10px">${r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':r.rank}</td><td>${escapeHtml(r.name)} ${r.name===me?'(You)':''}</td><td align="center"><b>${r.score}</b></td><td align="left">${(r.subjectBreakdown||[]).map(x=>`${escapeHtml(x.subjectName)}: ${x.score}%`).join('<br>')}</td><td align="center">${r.avg}%</td><td align="center">${r.total}</td></tr>`).join('')}</tbody></table></div></div>${mine?`<div class="card"><h2>📘 Your Personal Weekly Report</h2><div class="stat-grid"><div class="stat-box"><div class="stat-val">#${mine.rank}</div><div class="stat-lbl">Class rank</div></div><div class="stat-box"><div class="stat-val">${mine.avg}%</div><div class="stat-lbl">Average accuracy</div></div><div class="stat-box"><div class="stat-val">${mine.subjectCount}</div><div class="stat-lbl">Subjects completed</div></div><div class="stat-box"><div class="stat-val">${mine.total}</div><div class="stat-lbl">Questions attempted</div></div></div><h3 class="mt-2">Subjects and scores</h3>${mine.tests.map(t=>`<div class="note-item"><b>${escapeHtml(t.subjectName)} — ${t.score}%</b><p>${t.correct}/${(t.answers||[]).filter(a=>a.chosenIndex!==null).length} attempted answers correct · ${t.total} questions in test</p><details><summary>Review questions and explanations</summary>${t.answers.map((a,i)=>`<p class="mt-1"><b>${i+1}. ${escapeHtml(a.question||'')}</b><br><span class="muted">${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : buildDetailedQuestionExplanation({prompt:a.question,options:a.options||[],correctIndex:a.correctIndex,explanation:a.explanation||''}))}</span></p>`).join('')}</details></div>`).join('')}<h3 class="mt-2">Topics covered</h3><p>${mine.subtopics.map(escapeHtml).join(' · ')||'No topic metadata available.'}</p></div>`:'<div class="card"><p class="muted">Your personal report is not available in this published snapshot.</p></div>'}`;}
     function saveLeaderboardImage(){
       const p=state.weeklyLeaderboardPublished;if(!p)return;const rows=p.rows;
       const rowH=96, c=document.createElement('canvas');c.width=1500;c.height=Math.max(560,300+rows.length*rowH);
@@ -4391,6 +4440,7 @@
         ${renderDeletedStudentsPanel()}
         <div class="card"><h3>☁️ Supabase File Storage</h3><p class="muted">Private chat and Ask Questions attachments are stored in your Supabase bucket. The current app limit is 50 MB per file. Firebase continues to handle portal data and authentication.</p><a class="btn btn-outline btn-sm" href="https://supabase.com/dashboard/project/clonwfhkdtrcblwfilpf/storage/buckets" target="_blank" rel="noopener">Open Supabase Storage</a></div>
         <div class="card"><h2>📲 App update control</h2><p class="muted">GitHub Pages updates normally appear automatically when students next open the app online. Use this control when you want to force an update notice for everyone.</p><div class="btn-row"><button class="btn btn-admin" onclick="triggerAppUpdate(true)">Require app update for all students</button><button class="btn btn-outline" onclick="triggerAppUpdate(false)">Clear update requirement</button></div></div>
+        ${renderClassroomExamPanel()}
         ${renderWeeklyAdminPanel()}
 
         ${
@@ -5394,6 +5444,8 @@
     window.removePendingQuestionFile = removePendingQuestionFile;
     window.clearPendingQuestionFiles = clearPendingQuestionFiles;
     window.uploadPendingQuestionFiles = uploadPendingQuestionFiles;
+    window.selectClassroomExam = selectClassroomExam;
+    window.publishClassroomLeaderboard = publishClassroomLeaderboard;
     window.viewPublishedLeaderboard = viewPublishedLeaderboard;
     window.deletePublishedLeaderboard = deletePublishedLeaderboard;
     window.viewDeletedLeaderboard = viewDeletedLeaderboard;
