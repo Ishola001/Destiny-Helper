@@ -1983,29 +1983,21 @@
       return myNotifs().filter((n) => !n.read).length;
     }
 
-    function pushNotif(to, n) {
-      if (!to) return;
-      state.notifications.unshift({
-        id: "n-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
-        to,
-        kind: n.kind || "info",
-        title: n.title,
-        text: n.text || "",
-        target: n.target || null,
-        ts: Date.now(),
-        read: false
-      });
+    async function pushNotif(to, n) {
+      if (!to) return false;
+      const created = { id:n.id || ("n-" + Date.now() + "-" + Math.random().toString(36).slice(2,9)), to,
+        kind:n.kind || "info", title:n.title, text:n.text || "", target:n.target || null, ts:Date.now(), read:false };
+      state.notifications.unshift(created);
       if (state.notifications.length > 300) state.notifications.length = 300;
-      const created = state.notifications[0];
       if (to === recipientName()) showSystemNotification(created);
-      // Write the notification immediately instead of waiting for the general
-      // 800 ms state-sync queue. The recipient's Firestore listener updates its bell.
-      if (window.cloud?.writeNotification) {
-        window.cloud.writeNotification(created).catch((e) => {
-          console.warn('Immediate notification write failed:', e);
-          showToast('Notification could not reach the other device. Check Firestore Rules and connection.');
-        });
+      saveState();
+      if (!window.cloud?.writeNotification) return false;
+      for (let attempt=0; attempt<3; attempt++) {
+        try { await window.cloud.writeNotification(created); return true; }
+        catch (e) { console.warn('Private-chat notification write attempt failed:', e); if (attempt<2) await new Promise(resolve=>setTimeout(resolve,500*(attempt+1))); }
       }
+      showToast('Message sent, but its notification could not sync. Please check the connection.');
+      return false;
     }
 
     function markNotifsWhere(to, fn) {
@@ -2445,47 +2437,52 @@
     }
 
 
+    let __dhLoginInProgress = false;
     async function studentLoginByName(nameInput) {
+      if (__dhLoginInProgress) return;
       const clean = (nameInput || "").trim();
       if (!clean) { showToast("Enter your registered name to log in."); return; }
       const pin = (document.getElementById("loginPinInput")?.value || "").trim();
-      let remote = null, remoteErr = null;
-      if (window.cloud && window.cloud.ready) { try { remote = await window.cloud.fetchStudent(clean); } catch (err) { remoteErr = err; } }
-      const local = state.registeredStudents.find((s) => s.name.toLowerCase() === clean.toLowerCase());
-      if (window.cloud && window.cloud.ready && remoteErr) {
-        showToast("Could not verify this account with the server. Connect to the internet and try again.");
-        return;
+      const button = document.querySelector('#loginByNameInput')?.parentElement?.querySelector('button');
+      __dhLoginInProgress = true;
+      if (button) { button.disabled = true; button.dataset.oldText = button.textContent; button.textContent = 'Checking account…'; }
+      try {
+        let remote = null, lookupFailed = false;
+        const local = state.registeredStudents.find((s) => s.name.toLowerCase() === clean.toLowerCase());
+        if (window.cloud && window.cloud.ready) {
+          try { remote = await window.cloud.fetchStudent(clean); }
+          catch (lookupError) {
+            lookupFailed = true;
+            console.warn('Remote student lookup failed; checking saved profile:', lookupError);
+            // Retry once after a short pause to absorb brief Firebase/auth races.
+            try { await new Promise(resolve => setTimeout(resolve, 500)); remote = await window.cloud.fetchStudent(clean); lookupFailed = false; }
+            catch (retryError) { lookupFailed = true; }
+          }
+        }
+        if (remote && remote.__deletedStudent) { showToast("This student account has been deleted by the administrator. Login is disabled. Contact the administrator if you believe this is a mistake."); return; }
+        const source = remote || (lookupFailed ? local : (!window.cloud?.ready ? local : null));
+        if (!source) { showToast("Student name not found. Check the registered name or contact the administrator."); return; }
+        if (source.pinHash) {
+          const okPin = /^\d{4}$/.test(pin) && ((await hashPin(source.name, pin)) === source.pinHash || legacyHash(source.name, pin) === source.pinHash);
+          if (!okPin) { showToast("Incorrect PIN."); return; }
+        }
+        if (remote) window.cloud.adopt(remote);
+        const match = state.registeredStudents.find((s) => s.name.toLowerCase() === clean.toLowerCase());
+        if (!match) { showToast("Your account was found, but its profile is still loading. Please try again in a moment."); return; }
+        state.currentStudent = match; state.studySeconds = match.studySeconds || 0; state.activePrivateChatStudent = match.name;
+        state.portal = "student"; state.view = "student-subjects";
+        if (!window.__handlingDhPop) history.replaceState({ dhApp:true, view:"student-subjects" }, "", location.pathname + location.search + "#student-subjects");
+        markMessagesRead(match.name, "Admin"); saveState(); render();
+        if (window.cloud) window.cloud.start("student", match.name);
+        startIdleSession(); showToast(lookupFailed ? `Welcome back, ${match.name}. Server sync will resume when the connection is stable.` : `Welcome back, ${match.name}`);
+      } catch (err) {
+        console.warn('Student login verification failed:', err);
+        showToast("Unable to verify your account right now. Check your connection and try again. Your account has not been marked as missing.");
+      } finally {
+        __dhLoginInProgress = false;
+        if (button) { button.disabled = false; button.textContent = button.dataset.oldText || 'Log in'; }
       }
-      if (remote && remote.__deletedStudent) {
-        showToast("This student account has been deleted by the administrator. Login is disabled. Contact the administrator if you believe this is a mistake.");
-        return;
-      }
-      const source = remote || local;
-      if (!source) {
-        showToast(remoteErr ? "Could not reach the server: " + window.cloud.explain(remoteErr) : "Student name not found. Register first or check your spelling.");
-        return;
-      }
-      if (source.pinHash) {
-        const okPin = /^\d{4}$/.test(pin) && ((await hashPin(source.name, pin)) === source.pinHash || legacyHash(source.name, pin) === source.pinHash);
-        if (!okPin) { showToast("Incorrect PIN."); return; }
-      }
-      if (remote) window.cloud.adopt(remote);
-      const match = state.registeredStudents.find((s) => s.name.toLowerCase() === clean.toLowerCase());
-      if (!match) { showToast("Could not load your account. Check your connection and try again."); return; }
-      state.currentStudent = match;
-      state.studySeconds = match.studySeconds || 0;
-      state.activePrivateChatStudent = match.name;
-      state.portal = "student";
-      state.view = "student-subjects";
-      if (!window.__handlingDhPop) history.replaceState({ dhApp:true, view:"student-subjects" }, "", location.pathname + location.search + "#student-subjects");
-      markMessagesRead(match.name, "Admin");
-      saveState();
-      render();
-      if (window.cloud) window.cloud.start("student", match.name);
-      startIdleSession();
-      showToast(`Welcome back, ${match.name}`);
     }
-
 
     function studentLogout() {
       stopIdleSession();
@@ -4262,10 +4259,10 @@
         showToast('Message is visible on this device, but could not sync. Check your connection and resend if needed.');
         return;
       }
-      pushNotif("Admin", {
-        kind: "message",
-        title: `New message from ${studentName}`,
-        text,
+      await pushNotif("Admin", {
+        id: "chat-notif-" + chatMessage.id,
+        kind: "message", title: `New message from ${studentName}`,
+        text: text || 'You received an attachment.',
         target: { view: "admin-private-chat", student: studentName, focusId: "adminPrivateInput" }
       });
       saveState();
@@ -4393,10 +4390,10 @@
         showToast('Message is visible on this device, but could not sync. Check your connection and resend if needed.');
         return;
       }
-      pushNotif(studentName, {
-        kind: "message",
-        title: "New message from Admin",
-        text,
+      await pushNotif(studentName, {
+        id: "chat-notif-" + chatMessage.id,
+        kind: "message", title: "New message from Admin",
+        text: text || 'You received an attachment.',
         target: { view: "student-private-chat", focusId: "studentPrivateInput" }
       });
       saveState();
@@ -6018,8 +6015,24 @@
     synced.chat[key] = j;
     const arr = s.privateChats[data.sname] || (s.privateChats[data.sname] = []);
     const i = arr.findIndex((m) => m.id === data.msg.id);
+    const incoming = i < 0 && data.msg && ((role === 'admin' && data.msg.senderRole === 'Student') || (role === 'student' && data.msg.senderRole === 'Admin'));
     if (i >= 0) arr[i] = data.msg; else arr.push(data.msg);
     arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    if (incoming && data.msg.ts && Date.now() - data.msg.ts < 10 * 60 * 1000) {
+      const notifId = 'chat-notif-' + data.msg.id;
+      if (!(s.notifications || []).some(n => n.id === notifId)) {
+        const notice = { id:notifId, to:role === 'admin' ? 'Admin' : me, kind:'message',
+          title:role === 'admin' ? `New message from ${data.sname}` : 'New message from Admin',
+          text:data.msg.text || 'You received a private chat attachment.',
+          target:{ view:role === 'admin' ? 'admin-private-chat' : 'student-private-chat', student:data.sname },
+          ts:data.msg.ts || Date.now(), read:false };
+        s.notifications.unshift(notice);
+        if (s.notifications.length > 300) s.notifications.length = 300;
+        showSystemNotification(notice);
+        // Persist the fallback with the same ID used by the sender's normal alert.
+        window.cloud?.writeNotification?.(notice).catch(e => console.warn('Chat fallback notification sync failed:', e));
+      }
+    }
   }
 
   function applyFlat(kind, id, data, removed) {
@@ -6192,8 +6205,23 @@
       return true;
     },
     async fetchStudent(name) {
-      const work = (async () => { await authSoft(); const id = slug(name); const s = await getDocFromServer(doc(db, "students", id)); if (s.exists()) return s.data(); const gone = await getDocFromServer(doc(db, "deletedStudents", id)); return gone.exists() ? { __deletedStudent: true, name: gone.data().name || name } : null; })();
-      return Promise.race([work, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { code: lastAuthError ? (lastAuthError.code || "auth/timeout") : "auth/timeout" })), 6000))]);
+      const id = slug(name); let lastError;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          await Promise.race([ensureAuth(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('Authentication timed out'), { code:'auth/timeout' })), 5000))]);
+          lastAuthError = null;
+          const profile = await Promise.race([getDocFromServer(doc(db, 'students', id)), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('Student lookup timed out'), { code:'unavailable' })), 5500))]);
+          if (profile.exists()) return profile.data();
+          const deleted = await Promise.race([getDocFromServer(doc(db, 'deletedStudents', id)), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('Account lookup timed out'), { code:'unavailable' })), 5500))]);
+          return deleted.exists() ? { __deletedStudent:true, name:deleted.data().name || name } : null;
+        } catch (e) {
+          lastError = e; lastAuthError = e;
+          const code = e?.code || '';
+          if (attempt === 1 || (!/unavailable|deadline-exceeded|network|timeout|auth\//i.test(code) && !/network|timeout|offline/i.test(e?.message || ''))) break;
+          await new Promise(resolve => setTimeout(resolve, 450 * (attempt + 1)));
+        }
+      }
+      throw lastError || new Error('Could not verify student account.');
     },
     async softDeleteStudent(name, localArchive) {
       await authSoft(); const id = slug(name); const ref = doc(db, 'students', id); const snap = await getDocFromServer(ref);
@@ -6231,12 +6259,16 @@
       return true;
     },
     async writeNotification(notification) {
-      await authSoft();
-      if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
+      if (!db) throw new Error('Firebase is not connected.');
+      await ensureAuth();
       const value = clean(notification);
-      await setDoc(doc(db, 'notifs', value.id), value);
-      synced.notifs[value.id] = sj(value);
-      return true;
+      const ref = doc(db, 'notifs', value.id);
+      let lastError;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try { await setDoc(ref, value); synced.notifs[value.id] = sj(value); return true; }
+        catch (e) { lastError = e; if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 500)); }
+      }
+      throw lastError || new Error('Notification could not be saved.');
     },
     async saveQuestionImportBatches(active=[], deleted=[]) {
       await authSoft();
