@@ -10,6 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -4879,24 +4880,9 @@
       });
     }
 
-    // Load the large spreadsheet library only when an admin uses Excel features.
-    let xlsxLoadPromise = null;
-    function ensureXlsxLoaded() {
-      if (window.XLSX) return Promise.resolve(window.XLSX);
-      if (!xlsxLoadPromise) xlsxLoadPromise = new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
-        script.async = true;
-        script.onload = () => window.XLSX ? resolve(window.XLSX) : reject(new Error('Spreadsheet library did not initialise.'));
-        script.onerror = () => { xlsxLoadPromise = null; reject(new Error('Could not load the spreadsheet library. Check your internet connection.')); };
-        document.head.appendChild(script);
-      });
-      return xlsxLoadPromise;
-    }
-
     // Downloadable Excel template (Questions + Portal Subjects) and multi-subject JAMB importer.
-    async function downloadQuestionTemplate() {
-      try { await ensureXlsxLoaded(); } catch (e) { return showToast(e.message); }
+    function downloadQuestionTemplate() {
+      if (!window.XLSX) return showToast('The spreadsheet library could not load. Refresh the page and try again.');
       const headers = ["Subject", "Topic", "Subtopic", "Question", "Option A", "Option B", "Option C", "Option D", "Correct Option", "Explanation"];
       const wb = XLSX.utils.book_new();
       const questions = [headers, ["Physics", "Mechanics", "Motion", "A body at rest...", "Option A", "Option B", "Option C", "Option D", "A", "Write a clear explanation here."]];
@@ -5103,7 +5089,7 @@
     async function readQuestionFileRows(file) {
       const ext=(file.name.split('.').pop()||'').toLowerCase();
       if(ext==='csv') return parseQuestionCsv(await file.text());
-      await ensureXlsxLoaded();
+      if(!window.XLSX) throw new Error('The Excel reader could not load. Refresh the page and try again.');
       const buffer=await file.arrayBuffer();
       const wb=XLSX.read(buffer,{type:'array'});
       const sheet=wb.Sheets['Questions']||wb.Sheets[wb.SheetNames[0]];
@@ -5509,14 +5495,7 @@
       if (!window.__handlingDhPop) history.replaceState({ dhApp:true, view:"form" }, "", location.pathname + location.search + "#form"); if (window.cloud) window.cloud.stop(); render(); showToast(msg); }
     };
 
-    try {
-      render();
-    } catch (initialRenderError) {
-      console.error('Initial Destiny Helper render failed; retrying safely.', initialRenderError);
-      const main = document.getElementById('mainContent');
-      if (main) main.innerHTML = '<section class="hero"><h1>Destiny Helper</h1><p>Loading your portal…</p></section><div class="card"><p>If this message remains, tap the Destiny Helper title above or refresh once your connection is stable.</p></div>';
-      setTimeout(() => { try { render(); } catch (retryError) { console.error('Portal render retry failed.', retryError); } }, 250);
-    }
+    render();
     if (state.portal === "student" || state.portal === "admin") startIdleSession(true);
     if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (event) => {
       if (event.data?.type === "DH_NOTIFICATION_CLICK" && event.data.target?.view) setView(event.data.target.view);
