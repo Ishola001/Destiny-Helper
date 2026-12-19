@@ -42,6 +42,9 @@
     html, body {
       width: 100%;
       overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: auto;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -184,6 +187,9 @@
     /* Layout Container */
     main {
       width: 100%;
+      min-height: calc(100vh - 56px);
+      min-height: calc(100dvh - 56px);
+      touch-action: pan-y;
       max-width: 1080px;
       margin: 0 auto;
       padding: clamp(1rem, 3vw, 1.75rem) clamp(0.85rem, 3vw, 1.5rem) 4rem;
@@ -1744,6 +1750,11 @@
     }
 
 
+    // Keep the visible study clock responsive without writing the entire portal state
+    // to localStorage and Firestore every second. Frequent full-state syncs were
+    // competing with touch scrolling, dropdowns and file-picker interactions.
+    let __dhStudySaveTicks = 0;
+    let __dhStudyCloudTicks = 0;
     setInterval(() => {
       if (isTimerActive()) {
         state.studySeconds += 1;
@@ -1751,14 +1762,28 @@
           const rec = state.registeredStudents.find(
             (s) => s.name.toLowerCase() === state.currentStudent.name.toLowerCase()
           );
-          if (rec) {
-            rec.studySeconds = (rec.studySeconds || 0) + 1;
-          }
+          if (rec) rec.studySeconds = (rec.studySeconds || 0) + 1;
         }
-        saveState();
+        __dhStudySaveTicks += 1;
+        __dhStudyCloudTicks += 1;
+        if (__dhStudySaveTicks >= 10) {
+          __dhStudySaveTicks = 0;
+          try { const { subjects, ...persist } = state; localStorage.setItem(STORAGE_KEY, JSON.stringify(persist)); } catch {}
+        }
+        if (__dhStudyCloudTicks >= 30) {
+          __dhStudyCloudTicks = 0;
+          if (!window.__applyingRemote && window.cloud) window.cloud.schedulePush();
+        }
       }
       updateTimerDisplay();
     }, 1000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden" && (__dhStudySaveTicks || __dhStudyCloudTicks)) {
+        __dhStudySaveTicks = 0; __dhStudyCloudTicks = 0;
+        try { const { subjects, ...persist } = state; localStorage.setItem(STORAGE_KEY, JSON.stringify(persist)); } catch {}
+        if (!window.__applyingRemote && window.cloud) window.cloud.schedulePush();
+      }
+    });
 
 
     document.addEventListener("visibilitychange", updateTimerDisplay);
@@ -2564,9 +2589,8 @@
       const __mainBefore = document.getElementById("mainContent");
       const __oldChatBox = __mainBefore?.querySelector(".chat-messages");
       window.__dhChatWasNearBottom = !__oldChatBox || (__oldChatBox.scrollHeight - __oldChatBox.scrollTop - __oldChatBox.clientHeight < 80);
-      const __innerScroll = __preserveScroll && __mainBefore ? Array.from(__mainBefore.querySelectorAll("*"))
-        .filter(el => { const cs=getComputedStyle(el); return /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 2; })
-        .map((el,index) => ({index, id:el.id, cls:typeof el.className === 'string' ? el.className : '', top:el.scrollTop, left:el.scrollLeft, nearBottom:el.classList.contains('chat-messages') && window.__dhChatWasNearBottom})) : [];
+      const __scrollSelectors = [".roster", ".hist-scroll", ".admin-list-scroll", ".chat-messages", ".thread-list", ".classroom-student-list", ".classroom-monitor-wrap", ".notif-list", ".dh-sheet-wrap"];
+      const __innerScroll = __preserveScroll && __mainBefore ? __scrollSelectors.flatMap(sel => Array.from(__mainBefore.querySelectorAll(sel)).map((el,index) => ({sel,index,top:el.scrollTop,left:el.scrollLeft,nearBottom:el.classList.contains('chat-messages') && window.__dhChatWasNearBottom}))) : [];
       renderHeader();
       renderNotifPanel();
       renderMenuDrawer();
@@ -2614,11 +2638,8 @@
       window.__dhRenderedView = state.view;
       if (__preserveScroll) requestAnimationFrame(() => {
         const __mainAfter = document.getElementById("mainContent");
-        const __scrollables = __mainAfter ? Array.from(__mainAfter.querySelectorAll("*"))
-          .filter(el => { const cs=getComputedStyle(el); return /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 2; }) : [];
         __innerScroll.forEach(item => {
-          let target = item.id ? document.getElementById(item.id) : null;
-          if (!target) target = __scrollables[item.index];
+          const target = __mainAfter?.querySelectorAll(item.sel)?.[item.index];
           if (target) { target.scrollTop=item.nearBottom ? target.scrollHeight : item.top; target.scrollLeft=item.left; }
         });
         window.scrollTo(0, __savedScrollY);
@@ -5797,24 +5818,35 @@
     return (c || (e && e.message) || "unknown error");
   }
 
+  // Realtime snapshots must not replace the DOM while a person is scrolling,
+  // tapping a control, opening a menu, selecting a file or composing a message.
+  // Otherwise native selects/popovers are destroyed before the interaction ends.
+  let __dhLastDirectInteraction = 0;
+  let __dhDeferredRenderTimer = null;
+  ["pointerdown", "touchstart", "wheel", "keydown", "focusin"].forEach(type => {
+    document.addEventListener(type, () => { __dhLastDirectInteraction = Date.now(); }, { capture:true, passive:true });
+  });
   function renderSoon() {
     clearTimeout(renderTimer);
-    renderTimer = setTimeout(() => {
+    const attemptRender = () => {
       const st = App.st();
       if (st.view === "form") return;
-      const a = document.activeElement;
-      // Do not replace the chat composer while the user is typing: this prevents
-      // mobile keyboards reopening and the chat/page jumping on realtime snapshots.
-      if ((st.view === "student-private-chat" && a?.id === "studentPrivateInput") ||
-          (st.view === "admin-private-chat" && a?.id === "adminPrivateInput")) return;
-      // Realtime snapshots can arrive while a student is choosing CBT filters.
-      // Do not replace the whole form (which causes blinking and resets native selects).
-      if (st.view === "student-cbt" && !st.activeCbt && a && (a.id === "cbtSubject" || a.id === "cbtTopic" || a.id === "cbtSubtopicTrigger" || a.closest?.("#cbtSubtopicMenu"))) return;
-      const keep = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id
-        ? { id:a.id, value:a.value, start:a.selectionStart, end:a.selectionEnd, type:a.type }
+      const active = document.activeElement;
+      const chatTyping = (st.view === "student-private-chat" && active?.id === "studentPrivateInput") ||
+        (st.view === "admin-private-chat" && active?.id === "adminPrivateInput");
+      const interactiveOpen = document.querySelector('.attach-pop.open, .menu-drawer.open, .notif-panel.open, .modal-backdrop, .dh-import-modal-backdrop, #studentMenu');
+      const cbtChoosing = st.view === "student-cbt" && !st.activeCbt && active &&
+        (active.id === "cbtSubject" || active.id === "cbtTopic" || active.id === "cbtSubtopicTrigger" || active.closest?.("#cbtSubtopicMenu"));
+      const withinGesture = Date.now() - __dhLastDirectInteraction < 1100;
+      if (chatTyping || interactiveOpen || cbtChoosing || withinGesture) {
+        clearTimeout(__dhDeferredRenderTimer);
+        __dhDeferredRenderTimer = setTimeout(attemptRender, 350);
+        return;
+      }
+      const keep = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) && active.id
+        ? { id:active.id, value:active.value, start:active.selectionStart, end:active.selectionEnd, type:active.type }
         : null;
       App.render();
-      // Preserve a message draft/cursor while refreshing the chat and notification bell.
       if (keep) {
         const next = document.getElementById(keep.id);
         if (next) {
@@ -5822,7 +5854,8 @@
           try { next.focus({preventScroll:true}); if (typeof keep.start === 'number' && next.setSelectionRange) next.setSelectionRange(keep.start, keep.end); } catch {}
         }
       }
-    }, 35);
+    };
+    renderTimer = setTimeout(attemptRender, 120);
   }
 
   function desired() {
