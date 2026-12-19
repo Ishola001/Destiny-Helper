@@ -1,5 +1,5 @@
 // Destiny Helper offline support. Change VERSION whenever you upload a new index.html.
-const VERSION = "dh-v27-realtime-notifications";
+const VERSION = "dh-v41-irs-lessons";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./questions-2015.js", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
