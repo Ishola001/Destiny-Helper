@@ -1,5 +1,5 @@
 // Destiny Helper offline support. Change VERSION whenever you upload a new index.html.
-const VERSION = "dh-v46-classroom-cbt-assignment";
+const VERSION = "dh-v47-classroom-cbt-navigation-fix";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./questions-2015.js", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -78,6 +78,9 @@ self.addEventListener("notificationclick", (event) => {
         return;
       }
     }
-    await self.clients.openWindow("./" + (target.view ? "#" + target.view : ""));
+    const url = new URL("./", self.location.origin);
+    if (target.view) url.hash = target.view;
+    url.searchParams.set("dhNotification", JSON.stringify(target));
+    await self.clients.openWindow(url.toString());
   })());
 });
