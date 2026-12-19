@@ -42,9 +42,6 @@
     html, body {
       width: 100%;
       overflow-x: hidden;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior-y: auto;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -187,9 +184,6 @@
     /* Layout Container */
     main {
       width: 100%;
-      min-height: calc(100vh - 56px);
-      min-height: calc(100dvh - 56px);
-      touch-action: auto;
       max-width: 1080px;
       margin: 0 auto;
       padding: clamp(1rem, 3vw, 1.75rem) clamp(0.85rem, 3vw, 1.5rem) 4rem;
@@ -1013,24 +1007,6 @@
     }
     .explanation-panel p { white-space: pre-line; }
 
-    /* Stable nested lists and chat: isolate touch scrolling from page scrolling. */
-    .roster, .hist-scroll, .classroom-student-list, .classroom-monitor-wrap,
-    .thread-list, .chat-messages, .admin-list-scroll {
-      overscroll-behavior: contain;
-      overflow-anchor: none;
-      scrollbar-gutter: stable;
-    }
-    .roster { max-height: min(68vh, 620px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
-    .hist-scroll { overflow-y: auto; }
-    .admin-list-scroll { display:flex; flex-direction:column; gap:.45rem; max-height:19.5rem; overflow-y:auto; padding:.45rem; border:1px solid var(--border); border-radius:10px; background:var(--surface); -webkit-overflow-scrolling:touch; }
-    .admin-view-all { margin-top:.55rem; }
-    .chat-card { min-width:0; overflow-anchor:none; }
-    .chat-messages { height: min(52vh, 420px); max-height: min(52vh, 420px); min-height: 180px; overflow-y:auto; overscroll-behavior:contain; }
-    .chat-compose { position:relative; align-items:flex-end; padding-bottom: env(safe-area-inset-bottom, 0px); }
-    .chat-compose textarea { font-size:16px; line-height:1.35; min-height:44px; max-height:104px; }
-    .chat-compose .btn { min-height:44px; }
-    #mainContent { overflow-anchor:none; }
-
     @media (max-width: 760px) {
       .chat-layout { grid-template-columns: minmax(0, 1fr); }
       .thread-list {
@@ -1221,18 +1197,6 @@
 
     .calc-grid .calc-key { touch-action: manipulation; pointer-events: auto; position: relative; z-index: 6; }
     #cbtCalculator { pointer-events: auto; }
-
-    .dh-import-modal-backdrop{position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:14px}
-    .dh-import-modal{width:min(1100px,96vw);max-height:min(82vh,760px);overflow:hidden;background:var(--surface,#fff);color:var(--text);border:1px solid var(--border);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.28);display:flex;flex-direction:column}
-    .dh-import-modal-head{padding:14px 16px;border-bottom:1px solid var(--border);flex:0 0 auto}
-    .dh-sheet-wrap{overflow:auto;max-height:calc(82vh - 82px);overscroll-behavior:contain}
-    .dh-sheet{border-collapse:separate;border-spacing:0;width:100%;min-width:900px;font-size:12px}
-    .dh-sheet th,.dh-sheet td{padding:9px 10px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);text-align:left;vertical-align:top;max-width:300px;white-space:pre-wrap;overflow-wrap:anywhere}
-    .dh-sheet th{position:sticky;top:0;z-index:1;background:var(--surface-alt);font-weight:700}
-    .dh-sheet tbody tr:nth-child(even){background:var(--surface-alt)}
-    .cbt-result-card .question-review,.classroom-review-item{scroll-margin-top:16px}
-    @media(max-width:640px){.dh-import-modal-backdrop{padding:7px}.dh-import-modal{width:100%;max-height:86vh;border-radius:12px}.dh-sheet-wrap{max-height:calc(86vh - 80px)}.dh-import-modal-head{align-items:flex-start;gap:8px}}
-
 </style>
 </head>
 <body>
@@ -1253,11 +1217,12 @@
   <div id="syncPill" class="sync-pill bad">Offline mode</div>
 
 
+  <script src="questions-2015.js"></script>
 <script>
     const STORAGE_KEY = "destiny_helper_v7_state";
     const MAX_JAMB_SUBJECTS = 4;
     const ADMIN_PASSWORD = "ademdigitals";
-    const DATA_VERSION = 10;
+    const DATA_VERSION = 9;
 
 
     const INITIAL_SUBJECTS = [{"id":"english","name":"Use of English","summary":"Comprehension, summary, lexis & structure, and oral forms for JAMB.","syllabus":"JAMB Use of English syllabus: Comprehension and Summary; Lexis and Structure; Oral English (Test of Orals).","topics":[{"id":"english-t1","title":"Comprehension and Summary","subtopics":[{"id":"english-t1s1","title":"Main Idea, Inference and Contextual Meaning","questions":[]},{"id":"english-t1s2","title":"Tone, Mood, Purpose and Attitude of Writer","questions":[]},{"id":"english-t1s3","title":"Figurative Expressions and Idiomatic Usage","questions":[]}]},{"id":"english-t2","title":"Lexis and Structure","subtopics":[{"id":"english-t2s1","title":"Synonyms and Antonyms in Context","questions":[]},{"id":"english-t2s2","title":"Concord (Subject-Verb Agreement) and Tenses","questions":[]},{"id":"english-t2s3","title":"Prepositions, Phrasal Verbs and Collocations","questions":[]},{"id":"english-t2s4","title":"Sentence Interpretation, Clauses and Question Tags","questions":[]}]},{"id":"english-t3","title":"Oral English (Test of Orals)","subtopics":[{"id":"english-t3s1","title":"Vowel Sounds (Monophthongs and Diphthongs)","questions":[]},{"id":"english-t3s2","title":"Consonant Sounds and Phonetic Symbols","questions":[]},{"id":"english-t3s3","title":"Word Stress, Emphatic Stress and Intonation","questions":[]}]}]},{"id":"physics","name":"Physics","summary":"Mechanics, thermal physics, waves & optics, electricity & modern physics.","syllabus":"JAMB Physics syllabus: Mechanics and Properties of Matter; Thermal Physics; Waves, Sound and Optics; Electricity, Magnetism and Modern Physics.","topics":[{"id":"physics-t1","title":"Mechanics and Properties of Matter","subtopics":[{"id":"physics-t1s1","title":"Measurements, Units and Dimensional Analysis","questions":[]},{"id":"physics-t1s2","title":"Scalars, Vectors and Equilibrium of Forces","questions":[]},{"id":"physics-t1s3","title":"Kinematics, Projectile Motion and Newton's Laws","questions":[]},{"id":"physics-t1s4","title":"Work, Energy, Power and Simple Machines","questions":[]},{"id":"physics-t1s5","title":"Elasticity (Hooke's Law), Pressure and Upthrust","questions":[]}]},{"id":"physics-t2","title":"Thermal Physics","subtopics":[{"id":"physics-t2s1","title":"Temperature, Thermometry and Thermal Expansion","questions":[]},{"id":"physics-t2s2","title":"Gas Laws and Kinetic Theory of Matter","questions":[]},{"id":"physics-t2s3","title":"Specific Heat Capacity, Latent Heat and Heat Transfer","questions":[]}]},{"id":"physics-t3","title":"Waves, Sound and Optics","subtopics":[{"id":"physics-t3s1","title":"Wave Motion, Properties and Electromagnetic Spectrum","questions":[]},{"id":"physics-t3s2","title":"Sound Waves, Resonance and Harmonics in Pipes/Strings","questions":[]},{"id":"physics-t3s3","title":"Reflection, Refraction, Lenses and Optical Instruments","questions":[]}]},{"id":"physics-t4","title":"Electricity, Magnetism and Modern Physics","subtopics":[{"id":"physics-t4s1","title":"Electrostatics, Capacitors and Current Electricity","questions":[]},{"id":"physics-t4s2","title":"Magnetic Fields, Electromagnetic Induction and AC Circuits","questions":[]},{"id":"physics-t4s3","title":"Atomic Structure, Radioactivity and Photoelectric Effect","questions":[]}]}]},{"id":"chemistry","name":"Chemistry","summary":"Stoichiometry, atomic structure & bonding, states of matter, energetics & organic chemistry.","syllabus":"JAMB Chemistry syllabus: Separation, Stoichiometry and States of Matter; Atomic Structure, Bonding and Periodicity; Acids, Bases, Redox and Energetics; Organic and Industrial Chemistry.","topics":[{"id":"chemistry-t1","title":"Separation, Stoichiometry and States of Matter","subtopics":[{"id":"chemistry-t1s1","title":"Separation of Mixtures and Purification Techniques","questions":[]},{"id":"chemistry-t1s2","title":"Chemical Combination, Mole Concept and Stoichiometry","questions":[]},{"id":"chemistry-t1s3","title":"Kinetic Theory of Gases and Gas Laws","questions":[]},{"id":"chemistry-t1s4","title":"Water, Solutions and Solubility Curves","questions":[]}]},{"id":"chemistry-t2","title":"Atomic Structure, Bonding and Periodicity","subtopics":[{"id":"chemistry-t2s1","title":"Atomic Structure, Orbitals and Electronic Configuration","questions":[]},{"id":"chemistry-t2s2","title":"Periodic Table and Periodic Trends","questions":[]},{"id":"chemistry-t2s3","title":"Chemical Bonding, Hybridization and Shapes of Molecules","questions":[]}]},{"id":"chemistry-t3","title":"Acids, Bases, Redox and Energetics","subtopics":[{"id":"chemistry-t3s1","title":"Acids, Bases, Salts and pH Calculations","questions":[]},{"id":"chemistry-t3s2","title":"Oxidation-Reduction (Redox) Reactions and Electrolysis","questions":[]},{"id":"chemistry-t3s3","title":"Chemical Energetics, Rates of Reaction and Equilibrium","questions":[]}]},{"id":"chemistry-t4","title":"Organic and Industrial Chemistry","subtopics":[{"id":"chemistry-t4s1","title":"Hydrocarbons (Alkanes, Alkenes, Alkynes and Benzene)","questions":[]},{"id":"chemistry-t4s2","title":"Alkanols, Alkanoic Acids, Esters and Polymers","questions":[]},{"id":"chemistry-t4s3","title":"Metals, Non-Metals and Their Industrial Compounds","questions":[]}]}]},{"id":"biology","name":"Biology","summary":"Variety of organisms, form and functions, ecology, heredity and evolution.","syllabus":"Official JAMB UTME Biology syllabus (IBASS): A. Variety of Organisms; B. Form and Functions; C. Ecology; D. Heredity and Variations; E. Evolution.","topics":[{"id":"biology-t1","title":"A: Variety of Organisms","subtopics":[{"id":"biology-t1s1","title":"Living Organisms: Characteristics, Cell Structure and Levels of Organisation","questions":[]},{"id":"biology-t1s2","title":"Evolution Among Kingdoms: Monera, Protista, Fungi, Plantae, Animalia","questions":[]},{"id":"biology-t1s3","title":"Structural, Functional and Behavioural Adaptations","questions":[]}]},{"id":"biology-t2","title":"B: Form and Functions","subtopics":[{"id":"biology-t2s1","title":"Internal Structure of a Flowering Plant and a Mammal","questions":[]},{"id":"biology-t2s2","title":"Nutrition","questions":[]},{"id":"biology-t2s3","title":"Transport","questions":[]},{"id":"biology-t2s4","title":"Respiration","questions":[]},{"id":"biology-t2s5","title":"Excretion","questions":[]},{"id":"biology-t2s6","title":"Support and Movement","questions":[]},{"id":"biology-t2s7","title":"Reproduction","questions":[]},{"id":"biology-t2s8","title":"Growth","questions":[]},{"id":"biology-t2s9","title":"Co-ordination and Control","questions":[]}]},{"id":"biology-t3","title":"C: Ecology","subtopics":[{"id":"biology-t3s1","title":"Factors Affecting the Distribution of Organisms","questions":[]},{"id":"biology-t3s2","title":"Symbiotic Interactions, Energy Flow and Nutrient Cycling","questions":[]},{"id":"biology-t3s3","title":"Natural Habitats and Local (Nigerian) Biomes","questions":[]},{"id":"biology-t3s4","title":"The Ecology of Populations and Succession","questions":[]},{"id":"biology-t3s5","title":"Soil","questions":[]},{"id":"biology-t3s6","title":"Humans and Environment","questions":[]}]},{"id":"biology-t4","title":"D: Heredity and Variations","subtopics":[{"id":"biology-t4s1","title":"Variation in Population","questions":[]},{"id":"biology-t4s2","title":"Heredity","questions":[]},{"id":"biology-t4s3","title":"Biotechnology","questions":[]}]},{"id":"biology-t5","title":"E: Evolution","subtopics":[{"id":"biology-t5s1","title":"Theories and Evidence of Evolution","questions":[]}]}]},{"id":"mathematics","name":"Mathematics","summary":"Number & numeration, algebra, trigonometry, geometry, calculus & statistics.","syllabus":"JAMB Mathematics syllabus: Number and Numeration; Algebraic Processes; Geometry and Trigonometry; Calculus and Statistics.","topics":[{"id":"mathematics-t1","title":"Number and Numeration","subtopics":[{"id":"mathematics-t1s1","title":"Number Bases (Bases 2 to 10 & Conversions)","questions":[]},{"id":"mathematics-t1s2","title":"Fractions, Decimals, Approximations and Percentages","questions":[]},{"id":"mathematics-t1s3","title":"Indices, Logarithms and Surds","questions":[]},{"id":"mathematics-t1s4","title":"Sets, Venn Diagrams and Applications","questions":[]}]},{"id":"mathematics-t2","title":"Algebraic Processes","subtopics":[{"id":"mathematics-t2s1","title":"Polynomials, Remainder and Factor Theorems","questions":[]},{"id":"mathematics-t2s2","title":"Variation (Direct, Inverse, Joint and Partial)","questions":[]},{"id":"mathematics-t2s3","title":"Linear and Quadratic Inequalities","questions":[]},{"id":"mathematics-t2s4","title":"Arithmetic and Geometric Progressions (AP & GP)","questions":[]},{"id":"mathematics-t2s5","title":"Binary Operations, Matrices and Determinants","questions":[]}]},{"id":"mathematics-t3","title":"Geometry and Trigonometry","subtopics":[{"id":"mathematics-t3s1","title":"Euclidean Geometry, Angles and Polygons","questions":[]},{"id":"mathematics-t3s2","title":"Mensuration of Plane and Solid Shapes","questions":[]},{"id":"mathematics-t3s3","title":"Coordinate Geometry of Straight Lines","questions":[]},{"id":"mathematics-t3s4","title":"Trigonometric Ratios, Bearings and Elevation","questions":[]}]},{"id":"mathematics-t4","title":"Calculus and Statistics","subtopics":[{"id":"mathematics-t4s1","title":"Differentiation and Applications (Gradient, Maxima/Minima)","questions":[]},{"id":"mathematics-t4s2","title":"Integration and Area Under Curves","questions":[]},{"id":"mathematics-t4s3","title":"Measures of Central Tendency and Dispersion","questions":[]},{"id":"mathematics-t4s4","title":"Permutation, Combination and Probability","questions":[]}]}]},{"id":"economics","name":"Economics","summary":"Price theory, national income, money & banking, public finance & international trade.","syllabus":"JAMB Economics syllabus: Basic Economic Principles and Price Theory; Production, Costs and Market Structures; Macroeconomics and International Economics.","topics":[{"id":"economics-t1","title":"Basic Economic Principles and Price Theory","subtopics":[{"id":"economics-t1s1","title":"Scarcity, Choice, Scale of Preference and Opportunity Cost","questions":[]},{"id":"economics-t1s2","title":"Economic Systems and Basic Economic Problems","questions":[]},{"id":"economics-t1s3","title":"Theory of Demand, Supply and Price Determination","questions":[]},{"id":"economics-t1s4","title":"Elasticity of Demand and Supply","questions":[]}]},{"id":"economics-t2","title":"Production, Costs and Market Structures","subtopics":[{"id":"economics-t2s1","title":"Factors of Production and Division of Labour","questions":[]},{"id":"economics-t2s2","title":"Theory of Cost, Revenue and Profit Maximization","questions":[]},{"id":"economics-t2s3","title":"Market Structures (Perfect Competition, Monopoly, Oligopoly)","questions":[]},{"id":"economics-t2s4","title":"Population, Labour Market and Wages","questions":[]}]},{"id":"economics-t3","title":"Macroeconomics and International Economics","subtopics":[{"id":"economics-t3s1","title":"National Income Accounting (GDP, GNP, NNP)","questions":[]},{"id":"economics-t3s2","title":"Money, Inflation, Deflation and Banking Policy","questions":[]},{"id":"economics-t3s3","title":"Public Finance, Taxation and Government Budget","questions":[]},{"id":"economics-t3s4","title":"International Trade, Exchange Rates and Economic Growth","questions":[]}]}]},{"id":"government","name":"Government","summary":"Political concepts, organs of government, constitutional development & international relations.","syllabus":"JAMB Government syllabus: Elements of Government and Political Ideologies; Systems of Government and Electoral Processes; Nigerian Government, Politics and International Relations.","topics":[{"id":"government-t1","title":"Elements of Government and Political Ideologies","subtopics":[{"id":"government-t1s1","title":"Basic Concepts: State, Nation, Power, Authority and Sovereignty","questions":[]},{"id":"government-t1s2","title":"Political Ideologies (Democracy, Socialism, Capitalism, Fascism)","questions":[]},{"id":"government-t1s3","title":"Constitutions, Constitutionalism and Rule of Law","questions":[]},{"id":"government-t1s4","title":"Organs of Government and Separation of Powers","questions":[]}]},{"id":"government-t2","title":"Systems of Government and Electoral Processes","subtopics":[{"id":"government-t2s1","title":"Unitary, Federal, Confederal, Presidential and Parliamentary Systems","questions":[]},{"id":"government-t2s2","title":"Political Parties, Pressure Groups and Public Opinion","questions":[]},{"id":"government-t2s3","title":"Electoral Systems, Franchise and Electoral Commissions","questions":[]},{"id":"government-t2s4","title":"Civil Service and Public Corporations","questions":[]}]},{"id":"government-t3","title":"Nigerian Government, Politics and International Relations","subtopics":[{"id":"government-t3s1","title":"Pre-Colonial Political Systems in Nigeria","questions":[]},{"id":"government-t3s2","title":"Colonial Administration and Nigerian Constitutional Development","questions":[]},{"id":"government-t3s3","title":"Nigerian Federalism, Military Rule and Local Government","questions":[]},{"id":"government-t3s4","title":"Nigeria's Foreign Policy and International Organizations (UN, AU, ECOWAS)","questions":[]}]}]},{"id":"literature","name":"Literature in English","summary":"Drama, prose, poetry, literary appreciation & figures of speech.","syllabus":"JAMB Literature in English syllabus: General Literary Principles and Appreciation; Drama and Prose Analysis; Poetry and Prosody.","topics":[{"id":"literature-t1","title":"General Literary Principles and Appreciation","subtopics":[{"id":"literature-t1s1","title":"Genres of Literature (Drama, Prose and Poetry)","questions":[]},{"id":"literature-t1s2","title":"Figures of Speech and Literary Devices","questions":[]},{"id":"literature-t1s3","title":"Narrative Techniques, Point of View and Characterization","questions":[]},{"id":"literature-t1s4","title":"Unseen Prose and Poetry Appreciation","questions":[]}]},{"id":"literature-t2","title":"Drama and Prose Analysis","subtopics":[{"id":"literature-t2s1","title":"Elements of Drama (Plot, Conflict, Tragic Flaw, Catharsis)","questions":[]},{"id":"literature-t2s2","title":"Types of Drama (Tragedy, Comedy, Tragicomedy, Farce)","questions":[]},{"id":"literature-t2s3","title":"Prose Fiction Elements (Setting, Theme, Style, Satire)","questions":[]},{"id":"literature-t2s4","title":"African and Non-African Literary Traditions","questions":[]}]},{"id":"literature-t3","title":"Poetry and Prosody","subtopics":[{"id":"literature-t3s1","title":"Forms of Poetry (Sonnet, Ode, Elegy, Ballad, Epic)","questions":[]},{"id":"literature-t3s2","title":"Poetic Imagery, Symbolism, Tone and Mood","questions":[]},{"id":"literature-t3s3","title":"Rhyme Scheme, Rhythm, Meter and Stanza Forms","questions":[]}]}]},{"id":"crs","name":"Christian Religious Studies","summary":"Old Testament narratives, prophets, synoptic gospels & early church epistles.","syllabus":"JAMB CRS syllabus: creation & leadership in Israel, judges & prophets, life and teachings of Jesus, and Acts/Epistles.","topics":[{"id":"crs-t1","title":"Covenant, Leadership & Ministry","subtopics":[{"id":"crs-st1a","title":"Key Biblical Themes","questions":[]}]}]},{"id":"accounting","name":"Principles of Accounts","summary":"Bookkeeping principles, trial balance, final accounts, control accounts & non-profit accounts.","syllabus":"JAMB Principles of Accounts syllabus: double-entry bookkeeping, journals & ledgers, trial balance, trading/profit & loss accounts, and balance sheet.","topics":[{"id":"acc-t1","title":"Double Entry & Final Accounts","subtopics":[{"id":"acc-st1a","title":"Accounting Equation & Trial Balance","questions":[]}]}]},{"id":"commerce","name":"Commerce","summary":"Trade (home & foreign), aids to trade, business units, banking, insurance & transport.","syllabus":"JAMB Commerce syllabus: Foundations of Commerce and Trade; Aids to Trade; Business Units, Finance and Consumer Protection.","topics":[{"id":"commerce-t1","title":"Foundations of Commerce and Trade","subtopics":[{"id":"commerce-t1s1","title":"Meaning, Scope and Functions of Commerce","questions":[]},{"id":"commerce-t1s2","title":"Occupation, Production and Division of Labour","questions":[]},{"id":"commerce-t1s3","title":"Home Trade (Retail and Wholesale Channels)","questions":[]},{"id":"commerce-t1s4","title":"Foreign Trade, Balance of Payments and Customs","questions":[]}]},{"id":"commerce-t2","title":"Aids to Trade","subtopics":[{"id":"commerce-t2s1","title":"Banking, Central Bank and Financial Institutions","questions":[]},{"id":"commerce-t2s2","title":"Insurance Principles and Types of Policies","questions":[]},{"id":"commerce-t2s3","title":"Transport, Warehousing and Communication","questions":[]},{"id":"commerce-t2s4","title":"Advertising, Sales Promotion and Personal Selling","questions":[]}]},{"id":"commerce-t3","title":"Business Units, Finance and Consumer Protection","subtopics":[{"id":"commerce-t3s1","title":"Sole Proprietorship, Partnership and Limited Companies","questions":[]},{"id":"commerce-t3s2","title":"Public Enterprises and Cooperative Societies","questions":[]},{"id":"commerce-t3s3","title":"Capital, Stock Exchange and Business Documents","questions":[]},{"id":"commerce-t3s4","title":"Consumer Protection Agencies and Commercial Law","questions":[]}]}]},{"id":"geography","name":"Geography","summary":"Map reading, physical geography, climate & vegetation, environmental & human geography.","syllabus":"JAMB Geography syllabus: map scale & contour interpretation, landforms, weather & climate, population, settlement, and economic geography.","topics":[{"id":"geo-t1","title":"Map Work, Weather & Landforms","subtopics":[{"id":"geo-st1a","title":"Climate & Earth Movements","questions":[]}]}]},{"id":"irs","name":"Islamic Religious Studies (IRS)","summary":"The Qur’an and Hadith, Tawhid and Fiqh, Islamic history and civilization.","syllabus":"JAMB UTME Islamic Religious Studies syllabus: three parts covering the Qur’an and Hadith; Tawhid and Fiqh; and Islamic History and Civilization.","topics":[{"id":"irs-p1","title":"PART I: THE QUR’ĀN AND HADĪTH","subtopics":[{"id":"irs-t1","title":"Revelation, Preservation and Authenticity of the Glorious Qur’an","questions":[]},{"id":"irs-t2","title":"Tafsīr: Meaning, Development, Types and Importance","questions":[]},{"id":"irs-t3","title":"Introduction to Tajwīd: Theory and Practice","questions":[]},{"id":"irs-t4","title":"Selected Qur’anic Passages I: al-Fātiḥah and Short Sūrahs","questions":[]},{"id":"irs-t5","title":"Selected Qur’anic Passages II: al-A‘lā to al-Zilzāl and Prescribed Āyāt","questions":[]},{"id":"irs-t6","title":"Hadīth: Collection, Authentication and Classification","questions":[]},{"id":"irs-t7","title":"Moral Lessons in the Qur’an and Hadīth","questions":[]}]},{"id":"irs-p2","title":"PART II: TAWHĪD AND FIQH","subtopics":[{"id":"irs-t8","title":"Tawḥīd, Kalimatush-Shahādah and Shirk","questions":[]},{"id":"irs-t9","title":"Articles of Faith (Īmān)","questions":[]},{"id":"irs-t10","title":"‘Ibādāt: Purification, Ṣalāh, Zakāh, Ṣawm, Ḥajj and Jihād","questions":[]},{"id":"irs-t11","title":"Family Matters: Marriage, Divorce and Inheritance","questions":[]},{"id":"irs-t12","title":"Sources and Schools of Islamic Law","questions":[]},{"id":"irs-t13","title":"The Islamic Economic System","questions":[]},{"id":"irs-t14","title":"The Islamic Political System","questions":[]}]},{"id":"irs-p3","title":"PART III: ISLAMIC HISTORY AND CIVILIZATION","subtopics":[{"id":"irs-t15","title":"Pre-Islamic Arabia (Jāhiliyyah)","questions":[]},{"id":"irs-t16","title":"The Life of Prophet Muhammad (SAW)","questions":[]},{"id":"irs-t17","title":"The Rightly Guided Caliphs (al-Khulafā’u ar-Rāshidūn)","questions":[]},{"id":"irs-t18","title":"Early Contact of Islam with Africa","questions":[]},{"id":"irs-t19","title":"The Impact of Islam in West Africa","questions":[]},{"id":"irs-t20","title":"Contributions of Islam to Education","questions":[]}]}]}];
@@ -1473,7 +1438,7 @@
       const normLabel = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
       (customQuestions || []).forEach((c) => {
         const s = subjects.find((x) => x.id === c.subjectId);
-        if (!s || !c.question || !String(c.question.explanation || '').trim()) return;
+        if (!s || !c.question) return;
         let t = s.topics.find((x) => x.id === c.topicId) || s.topics.find((x) => normLabel(x.title) === normLabel(c.topicTitle));
         if (!t) {
           t = { id: c.topicId || (s.id + "-custom-topic"), title: c.topicTitle || "Imported Questions", subtopics: [] };
@@ -1486,8 +1451,7 @@
         }
         if (!st.questions.some((q) => q.id === c.question.id)) st.questions.push(c.question);
       });
-      // Only questions with a written explanation are admitted to the student bank.
-      const all = subjects;
+      const all = addPastQuestions(subjects);
       // Remove repeated questions across each subject, even when they appear in
       // different topics or arrive with different IDs. Keep the first copy and
       // retain a written explanation if a later copy has one.
@@ -1526,7 +1490,21 @@
       return all;
     }
 
-    // The built-in 2015 bank has been removed. Questions are supplied by admin bulk upload.
+    // JAMB 2015 past questions come from questions-2015.js (one file: questions + diagrams)
+    function addPastQuestions(subjects) {
+      const P = window.PQ2015;
+      if (!P || !P.subjects) return subjects;
+      Object.entries(P.subjects).forEach(([sid, groups]) => {
+        const subj = subjects.find((x) => x.id === sid);
+        if (!subj || subj.topics.some((t) => t.id === sid + "-pq2015")) return;
+        subj.topics.push({
+          id: sid + "-pq2015",
+          title: "JAMB " + P.year + " Past Questions",
+          subtopics: groups.map((g, i) => ({ id: sid + "-pq2015-s" + (i + 1), title: g.title, questions: g.questions })),
+        });
+      });
+      return subjects;
+    }
 
     function migrateOldCustomQuestions(oldSubjects) {
       const out = [];
@@ -1629,16 +1607,9 @@
         const saved = JSON.parse(raw);
         const merged = { ...defaultState(), ...saved };
         const custom = Array.isArray(saved.customQuestions) ? saved.customQuestions : migrateOldCustomQuestions(saved.subjects);
-        // Drop legacy questions without explanations and any remaining 2015-bank records.
-        const eligible = custom.filter(item => item?.question && String(item.question.explanation || '').trim() && !String(item.question.id || '').includes('pq2015'));
-        merged.customQuestions = eligible;
-        const eligibleIds = new Set(eligible.map(item => item.question.id));
-        const cleanBatches = list => (Array.isArray(list) ? list : []).map(batch => {
-          const ids = (batch.questionIds || []).filter(id => eligibleIds.has(id));
-          return { ...batch, questionIds: ids, questionCount: ids.length };
-        }).filter(batch => batch.questionCount > 0);
-        merged.questionImports = cleanBatches(saved.questionImports);
-        merged.deletedQuestionImports = cleanBatches(saved.deletedQuestionImports);
+        merged.customQuestions = custom;
+        merged.questionImports = Array.isArray(saved.questionImports) ? saved.questionImports : [];
+        merged.deletedQuestionImports = Array.isArray(saved.deletedQuestionImports) ? saved.deletedQuestionImports : [];
         merged.selectedQuestionImportId = saved.selectedQuestionImportId || null;
         merged.subjects = buildSubjects(custom);
         merged.notifications = Array.isArray(saved.notifications) ? saved.notifications : [];
@@ -1750,11 +1721,6 @@
     }
 
 
-    // Keep the visible study clock responsive without writing the entire portal state
-    // to localStorage and Firestore every second. Frequent full-state syncs were
-    // competing with touch scrolling, dropdowns and file-picker interactions.
-    let __dhStudySaveTicks = 0;
-    let __dhStudyCloudTicks = 0;
     setInterval(() => {
       if (isTimerActive()) {
         state.studySeconds += 1;
@@ -1762,28 +1728,14 @@
           const rec = state.registeredStudents.find(
             (s) => s.name.toLowerCase() === state.currentStudent.name.toLowerCase()
           );
-          if (rec) rec.studySeconds = (rec.studySeconds || 0) + 1;
+          if (rec) {
+            rec.studySeconds = (rec.studySeconds || 0) + 1;
+          }
         }
-        __dhStudySaveTicks += 1;
-        __dhStudyCloudTicks += 1;
-        if (__dhStudySaveTicks >= 10) {
-          __dhStudySaveTicks = 0;
-          try { const { subjects, ...persist } = state; localStorage.setItem(STORAGE_KEY, JSON.stringify(persist)); } catch {}
-        }
-        if (__dhStudyCloudTicks >= 30) {
-          __dhStudyCloudTicks = 0;
-          if (!window.__applyingRemote && window.cloud) window.cloud.schedulePush();
-        }
+        saveState();
       }
       updateTimerDisplay();
     }, 1000);
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden" && (__dhStudySaveTicks || __dhStudyCloudTicks)) {
-        __dhStudySaveTicks = 0; __dhStudyCloudTicks = 0;
-        try { const { subjects, ...persist } = state; localStorage.setItem(STORAGE_KEY, JSON.stringify(persist)); } catch {}
-        if (!window.__applyingRemote && window.cloud) window.cloud.schedulePush();
-      }
-    });
 
 
     document.addEventListener("visibilitychange", updateTimerDisplay);
@@ -1890,16 +1842,12 @@
       let permission = Notification.permission;
       if (permission === 'default') { try { permission = await Notification.requestPermission(); } catch {} }
       if (permission !== 'granted') { showToast('Notifications were not enabled. Allow notifications in your phone settings, then try again.'); return; }
-      // Save a Web Push subscription so a deployed server-side sender can reach this device.
-      // A subscription alone cannot send notifications; the matching push sender must be deployed.
+      // Foreground/system alerts use the installed service worker where available.
+      // This does not create background push delivery when the app is fully closed.
       try {
-        if ('serviceWorker' in navigator && 'PushManager' in window) {
-          await registerBackgroundPushSubscription();
-          showToast('Notifications are permitted and this device is registered. Background delivery also requires the push-sender service to be deployed.');
-          return;
-        }
-      } catch (e) { console.warn('Background push registration unavailable:', e); }
-      showToast('Phone notifications are permitted while Destiny Helper is active. Background push registration was unavailable.');
+        if ('serviceWorker' in navigator) await navigator.serviceWorker.ready;
+      } catch (e) { console.warn('Service worker not ready for notifications:', e); }
+      showToast('Phone notifications are enabled. New alerts can appear while Destiny Helper is open or active.');
     }
     function showSystemNotification(n) {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -1987,21 +1935,29 @@
       return myNotifs().filter((n) => !n.read).length;
     }
 
-    async function pushNotif(to, n) {
-      if (!to) return false;
-      const created = { id:n.id || ("n-" + Date.now() + "-" + Math.random().toString(36).slice(2,9)), to,
-        kind:n.kind || "info", title:n.title, text:n.text || "", target:n.target || null, ts:Date.now(), read:false };
-      state.notifications.unshift(created);
+    function pushNotif(to, n) {
+      if (!to) return;
+      state.notifications.unshift({
+        id: "n-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+        to,
+        kind: n.kind || "info",
+        title: n.title,
+        text: n.text || "",
+        target: n.target || null,
+        ts: Date.now(),
+        read: false
+      });
       if (state.notifications.length > 300) state.notifications.length = 300;
+      const created = state.notifications[0];
       if (to === recipientName()) showSystemNotification(created);
-      saveState();
-      if (!window.cloud?.writeNotification) return false;
-      for (let attempt=0; attempt<3; attempt++) {
-        try { await window.cloud.writeNotification(created); return true; }
-        catch (e) { console.warn('Private-chat notification write attempt failed:', e); if (attempt<2) await new Promise(resolve=>setTimeout(resolve,500*(attempt+1))); }
+      // Write the notification immediately instead of waiting for the general
+      // 800 ms state-sync queue. The recipient's Firestore listener updates its bell.
+      if (window.cloud?.writeNotification) {
+        window.cloud.writeNotification(created).catch((e) => {
+          console.warn('Immediate notification write failed:', e);
+          showToast('Notification could not reach the other device. Check Firestore Rules and connection.');
+        });
       }
-      showToast('Message sent, but its notification could not sync. Please check the connection.');
-      return false;
     }
 
     function markNotifsWhere(to, fn) {
@@ -2315,24 +2271,20 @@
       const nm = (document.getElementById("regName")?.value || "").trim();
       const pin = (document.getElementById("regPin")?.value || "").trim();
       if (!/^\d{4}$/.test(pin)) { showToast("Choose a 4-digit PIN (numbers only)."); return; }
-      if (!window.cloud || !window.cloud.ready) {
-        showToast("Registration could not be verified with the server. Check your internet connection and try again.");
-        return;
-      }
-      try {
-        if (await window.cloud.studentExists(nm)) {
-          showToast("That name is already registered. Log in with your PIN instead.");
-          return;
-        }
-      } catch (err) {
-        showToast("Registration could not be checked with the server: " + window.cloud.explain(err));
-        return;
+      let cloudWarn = "";
+      if (nm && window.cloud && window.cloud.ready) {
+        try {
+          if (await window.cloud.studentExists(nm)) { showToast("That name is already registered. Log in with your PIN instead."); return; }
+        } catch (err) { cloudWarn = window.cloud.explain(err); }
       }
       window.__pendingPinHash = nm ? await hashPin(nm, pin) : null;
-      await handleRegisterFormCore(e);
+      handleRegisterFormCore(e);
+      if (cloudWarn && state.currentStudent && state.currentStudent.name === nm) {
+        setTimeout(() => showToast("Registered on this phone only. Online sync problem: " + cloudWarn), 2600);
+      }
     }
 
-    async function handleRegisterFormCore(e) {
+    function handleRegisterFormCore(e) {
       e.preventDefault();
       const name = (document.getElementById("regName")?.value || "").trim();
       const department = (document.getElementById("regDepartment")?.value || "").trim();
@@ -2362,18 +2314,6 @@
 
 
       const studentRecord = { name, department, course, subjects: selected, studySeconds: 0, pinHash: window.__pendingPinHash || null };
-      // Confirm the profile is written to Firestore before reporting successful registration.
-      try {
-        if (!window.cloud || !window.cloud.ready) throw new Error("Firebase is not connected.");
-        const created = await window.cloud.registerStudent(studentRecord);
-        if (!created) {
-          showToast("This name is already registered. Please log in instead.");
-          return;
-        }
-      } catch (err) {
-        showToast("Registration was not completed: " + (window.cloud?.explain ? window.cloud.explain(err) : err.message || "Server error") + ". Please try again.");
-        return;
-      }
       const existingIdx = state.registeredStudents.findIndex(
         (s) => s.name.toLowerCase() === name.toLowerCase()
       );
@@ -2441,52 +2381,47 @@
     }
 
 
-    let __dhLoginInProgress = false;
     async function studentLoginByName(nameInput) {
-      if (__dhLoginInProgress) return;
       const clean = (nameInput || "").trim();
       if (!clean) { showToast("Enter your registered name to log in."); return; }
       const pin = (document.getElementById("loginPinInput")?.value || "").trim();
-      const button = document.querySelector('#loginByNameInput')?.parentElement?.querySelector('button');
-      __dhLoginInProgress = true;
-      if (button) { button.disabled = true; button.dataset.oldText = button.textContent; button.textContent = 'Checking account…'; }
-      try {
-        let remote = null, lookupFailed = false;
-        const local = state.registeredStudents.find((s) => s.name.toLowerCase() === clean.toLowerCase());
-        if (window.cloud && window.cloud.ready) {
-          try { remote = await window.cloud.fetchStudent(clean); }
-          catch (lookupError) {
-            lookupFailed = true;
-            console.warn('Remote student lookup failed; checking saved profile:', lookupError);
-            // Retry once after a short pause to absorb brief Firebase/auth races.
-            try { await new Promise(resolve => setTimeout(resolve, 500)); remote = await window.cloud.fetchStudent(clean); lookupFailed = false; }
-            catch (retryError) { lookupFailed = true; }
-          }
-        }
-        if (remote && remote.__deletedStudent) { showToast("This student account has been deleted by the administrator. Login is disabled. Contact the administrator if you believe this is a mistake."); return; }
-        const source = remote || (lookupFailed ? local : (!window.cloud?.ready ? local : null));
-        if (!source) { showToast("Student name not found. Check the registered name or contact the administrator."); return; }
-        if (source.pinHash) {
-          const okPin = /^\d{4}$/.test(pin) && ((await hashPin(source.name, pin)) === source.pinHash || legacyHash(source.name, pin) === source.pinHash);
-          if (!okPin) { showToast("Incorrect PIN."); return; }
-        }
-        if (remote) window.cloud.adopt(remote);
-        const match = state.registeredStudents.find((s) => s.name.toLowerCase() === clean.toLowerCase());
-        if (!match) { showToast("Your account was found, but its profile is still loading. Please try again in a moment."); return; }
-        state.currentStudent = match; state.studySeconds = match.studySeconds || 0; state.activePrivateChatStudent = match.name;
-        state.portal = "student"; state.view = "student-subjects";
-        if (!window.__handlingDhPop) history.replaceState({ dhApp:true, view:"student-subjects" }, "", location.pathname + location.search + "#student-subjects");
-        markMessagesRead(match.name, "Admin"); saveState(); render();
-        if (window.cloud) window.cloud.start("student", match.name);
-        startIdleSession(); showToast(lookupFailed ? `Welcome back, ${match.name}. Server sync will resume when the connection is stable.` : `Welcome back, ${match.name}`);
-      } catch (err) {
-        console.warn('Student login verification failed:', err);
-        showToast("Unable to verify your account right now. Check your connection and try again. Your account has not been marked as missing.");
-      } finally {
-        __dhLoginInProgress = false;
-        if (button) { button.disabled = false; button.textContent = button.dataset.oldText || 'Log in'; }
+      let remote = null, remoteErr = null;
+      if (window.cloud && window.cloud.ready) { try { remote = await window.cloud.fetchStudent(clean); } catch (err) { remoteErr = err; } }
+      const local = state.registeredStudents.find((s) => s.name.toLowerCase() === clean.toLowerCase());
+      if (window.cloud && window.cloud.ready && remoteErr) {
+        showToast("Could not verify this account with the server. Connect to the internet and try again.");
+        return;
       }
+      if (remote && remote.__deletedStudent) {
+        showToast("This student account has been deleted by the administrator. Login is disabled. Contact the administrator if you believe this is a mistake.");
+        return;
+      }
+      const source = remote || local;
+      if (!source) {
+        showToast(remoteErr ? "Could not reach the server: " + window.cloud.explain(remoteErr) : "Student name not found. Register first or check your spelling.");
+        return;
+      }
+      if (source.pinHash) {
+        const okPin = /^\d{4}$/.test(pin) && ((await hashPin(source.name, pin)) === source.pinHash || legacyHash(source.name, pin) === source.pinHash);
+        if (!okPin) { showToast("Incorrect PIN."); return; }
+      }
+      if (remote) window.cloud.adopt(remote);
+      const match = state.registeredStudents.find((s) => s.name.toLowerCase() === clean.toLowerCase());
+      if (!match) { showToast("Could not load your account. Check your connection and try again."); return; }
+      state.currentStudent = match;
+      state.studySeconds = match.studySeconds || 0;
+      state.activePrivateChatStudent = match.name;
+      state.portal = "student";
+      state.view = "student-subjects";
+      if (!window.__handlingDhPop) history.replaceState({ dhApp:true, view:"student-subjects" }, "", location.pathname + location.search + "#student-subjects");
+      markMessagesRead(match.name, "Admin");
+      saveState();
+      render();
+      if (window.cloud) window.cloud.start("student", match.name);
+      startIdleSession();
+      showToast(`Welcome back, ${match.name}`);
     }
+
 
     function studentLogout() {
       stopIdleSession();
@@ -2593,21 +2528,15 @@
           edit.focus();
           edit.setSelectionRange(edit.value.length, edit.value.length);
           edit.scrollIntoView({ block: "nearest" });
-        } else if (window.__dhChatWasNearBottom !== false) {
+        } else {
           box.scrollTop = box.scrollHeight;
         }
-        delete window.__dhChatWasNearBottom;
       }
     }
 
     function renderCore() {
       const __preserveScroll = window.__dhRenderedView === state.view;
       const __savedScrollY = window.scrollY || window.pageYOffset || 0;
-      const __mainBefore = document.getElementById("mainContent");
-      const __oldChatBox = __mainBefore?.querySelector(".chat-messages");
-      window.__dhChatWasNearBottom = !__oldChatBox || (__oldChatBox.scrollHeight - __oldChatBox.scrollTop - __oldChatBox.clientHeight < 80);
-      const __scrollSelectors = [".roster", ".hist-scroll", ".admin-list-scroll", ".chat-messages", ".thread-list", ".classroom-student-list", ".classroom-monitor-wrap", ".notif-list", ".dh-sheet-wrap"];
-      const __innerScroll = __preserveScroll && __mainBefore ? __scrollSelectors.flatMap(sel => Array.from(__mainBefore.querySelectorAll(sel)).map((el,index) => ({sel,index,top:el.scrollTop,left:el.scrollLeft,nearBottom:el.classList.contains('chat-messages') && window.__dhChatWasNearBottom}))) : [];
       renderHeader();
       renderNotifPanel();
       renderMenuDrawer();
@@ -2653,14 +2582,7 @@
         syncFormSubjectFade();
       }
       window.__dhRenderedView = state.view;
-      if (__preserveScroll) requestAnimationFrame(() => {
-        const __mainAfter = document.getElementById("mainContent");
-        __innerScroll.forEach(item => {
-          const target = __mainAfter?.querySelectorAll(item.sel)?.[item.index];
-          if (target) { target.scrollTop=item.nearBottom ? target.scrollHeight : item.top; target.scrollLeft=item.left; }
-        });
-        window.scrollTo(0, __savedScrollY);
-      });
+      if (__preserveScroll) requestAnimationFrame(() => window.scrollTo(0, __savedScrollY));
     }
 
 
@@ -3552,8 +3474,6 @@
       ));
     }
     let cbtReviewPages = {};
-    let classroomReviewPages = {};
-    let classroomReviewOpen = {};
     let cbtReviewOpen = {};
     let cbtHistoryShowAll = false;
     // Keep the CBT setup in memory while the rest of the portal syncs or re-renders.
@@ -3618,7 +3538,7 @@
       while(chosen.length<count){let added=false;for(const k of keys){const g=groups.get(k);if(g.length){chosen.push(g.pop());added=true;if(chosen.length===count)break;}}if(!added)break;}
       return cbtShuffle(chosen);
     }
-    function cbtReviewPage(id,delta){const r=(state.studentCbtResults?.[state.currentStudent?.name]||[]).find(x=>x.id===id);if(!r)return;const max=Math.max(1,Math.ceil((r.answers||[]).length/5));cbtReviewPages[id]=Math.max(0,Math.min(max-1,(cbtReviewPages[id]||0)+delta));render();}
+    function cbtReviewPage(id,delta){const r=(state.studentCbtResults?.[state.currentStudent?.name]||[]).find(x=>x.id===id);if(!r)return;const max=Math.max(1,Math.ceil((r.answers||[]).length/10));cbtReviewPages[id]=Math.max(0,Math.min(max-1,(cbtReviewPages[id]||0)+delta));render();}
     function cbtToggleReview(id){cbtReviewOpen[id]=!cbtReviewOpen[id];render();if(cbtReviewOpen[id])setTimeout(()=>document.getElementById('cbt-review-'+id)?.scrollIntoView({behavior:'smooth',block:'start'}),80);}
     function renderCbtView() {
       const student=state.currentStudent;
@@ -3643,10 +3563,10 @@
     }
 
     function renderCbtResultCard(result){
-      const attempted=(result.answers||[]).filter(a=>a.chosenIndex!==null).length,accuracy=attempted?Math.round(result.correct/attempted*100):0,page=cbtReviewPages[result.id]||0,totalPages=Math.max(1,Math.ceil((result.answers||[]).length/5)),items=(result.answers||[]).slice(page*5,page*5+5);
+      const attempted=(result.answers||[]).filter(a=>a.chosenIndex!==null).length,accuracy=attempted?Math.round(result.correct/attempted*100):0,page=cbtReviewPages[result.id]||0,totalPages=Math.max(1,Math.ceil((result.answers||[]).length/10)),items=(result.answers||[]).slice(page*10,page*10+10);
       return `<section class="card cbt-result-card"><div class="qa-top"><div><span class="badge">SUBMITTED RESULT</span><h2>${escapeHtml(result.subjectName)}</h2><p class="muted">${escapeHtml(result.dateLabel||'')}</p></div><button class="btn btn-outline btn-sm" onclick="downloadCbtCorrection('${escapeHtml(result.id)}')">⬇ Download correction PDF</button></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${result.correct}/${result.total}</div><div class="stat-lbl">Correct answers</div></div><div class="stat-box"><div class="stat-val">${result.score}%</div><div class="stat-lbl">Score</div></div><div class="stat-box"><div class="stat-val">${accuracy}%</div><div class="stat-lbl">Accuracy</div></div><div class="stat-box"><div class="stat-val">${Math.round((result.durationSeconds||0)/60)} min</div><div class="stat-lbl">Time used</div></div></div>
-      ${items.map((a,i)=>`<div class="question-review mt-2"><h3>${page*5+i+1}. ${fmtQ(a.question||'')}</h3><p class="muted">${escapeHtml(a.topicTitle||'')} ${a.subtopicTitle?'· '+escapeHtml(a.subtopicTitle):''}</p>${(a.options||[]).map((o,j)=>`<div class="option-btn ${j===a.correctIndex?'correct':j===a.chosenIndex&&!a.isCorrect?'wrong':''}" style="cursor:default"><span><b>${String.fromCharCode(65+j)}.</b> ${escapeHtml(o)}</span></div>`).join('')}<div class="explanation-panel ${a.isCorrect?'right':'wrong'}"><strong>Explanation</strong><div class="mt-1">${buildDetailedQuestionExplanation({...((findQuestion(a.questionId)||{})),id:a.questionId,prompt:a.question,options:a.options||[],correctIndex:a.correctIndex,explanation:a.explanation||''})}</div></div></div>`).join('')}
-      <div class="btn-row mt-2"><button class="btn btn-outline btn-sm" onclick="cbtToggleReview('${escapeHtml(result.id)}')">Close corrections</button><button class="btn btn-outline" onclick="cbtReviewPage('${escapeHtml(result.id)}',-1)" ${page===0?'disabled':''}>← Previous</button><span class="muted">Page ${page+1} of ${totalPages} · 5 questions per page</span><button class="btn btn-primary" onclick="cbtReviewPage('${escapeHtml(result.id)}',1)" ${page>=totalPages-1?'disabled':''}>Next →</button></div></section>`;
+      ${items.map((a,i)=>`<div class="question-review mt-2"><h3>${page*10+i+1}. ${fmtQ(a.question||'')}</h3><p class="muted">${escapeHtml(a.topicTitle||'')} ${a.subtopicTitle?'· '+escapeHtml(a.subtopicTitle):''}</p>${(a.options||[]).map((o,j)=>`<div class="option-btn ${j===a.correctIndex?'correct':j===a.chosenIndex&&!a.isCorrect?'wrong':''}" style="cursor:default"><span><b>${String.fromCharCode(65+j)}.</b> ${escapeHtml(o)}</span></div>`).join('')}<div class="explanation-panel ${a.isCorrect?'right':'wrong'}"><strong>Explanation</strong><div class="mt-1">${buildDetailedQuestionExplanation({...((findQuestion(a.questionId)||{})),id:a.questionId,prompt:a.question,options:a.options||[],correctIndex:a.correctIndex,explanation:a.explanation||''})}</div></div></div>`).join('')}
+      <div class="btn-row mt-2"><button class="btn btn-outline" onclick="cbtReviewPage('${escapeHtml(result.id)}',-1)" ${page===0?'disabled':''}>← Previous</button><span class="muted">Page ${page+1} of ${totalPages} · 10 questions per page</span><button class="btn btn-primary" onclick="cbtReviewPage('${escapeHtml(result.id)}',1)" ${page>=totalPages-1?'disabled':''}>Next →</button></div></section>`;
     }
     async function downloadCbtCorrection(id){
       const result=(state.studentCbtResults?.[state.currentStudent?.name]||[]).find(x=>x.id===id);if(!result)return showToast('Correction not found.');
@@ -4124,7 +4044,7 @@
         : `<div class="msg-text">${escapeHtml(m.text)}${m.edited ? '<span class="msg-edited">(edited)</span>' : ""}${renderAttachments(m.attachments)}</div>`;
       const footer =
         own && !editing
-          ? `<div class="msg-footer">${m.deliveryStatus === 'failed' ? `<span class="muted">Not synced</span><button class="link-btn" onclick="retryPrivateChatMessage('${m.id}')">↻ Retry</button>` : m.deliveryStatus === 'sending' ? `<span class="muted">Sending…</span>` : renderReadReceipt(m)}<button class="link-btn" onclick="startEditMessage('${m.id}')">✎ Edit</button></div>`
+          ? `<div class="msg-footer">${renderReadReceipt(m)}<button class="link-btn" onclick="startEditMessage('${m.id}')">✎ Edit</button></div>`
           : "";
       return `
         <div class="msg-bubble ${own ? "msg-own" : "msg-other"} ${m.senderRole === "Admin" ? "from-admin" : "from-student"}">
@@ -4176,11 +4096,6 @@
       const el = document.getElementById(id);
       if (el) el.focus({ preventScroll: true });
     }
-    document.addEventListener('focusout', (event) => {
-      if (event.target?.id === 'studentPrivateInput' || event.target?.id === 'adminPrivateInput') {
-        setTimeout(() => { if (document.activeElement?.id !== 'studentPrivateInput' && document.activeElement?.id !== 'adminPrivateInput') renderSoon(); }, 80);
-      }
-    });
 
     function renderReadReceipt(msg) {
       if (msg.read) {
@@ -4231,85 +4146,45 @@
     async function sendStudentPrivateMessage() {
       const inp = document.getElementById("studentPrivateInput");
       const text = (inp?.value || "").trim();
-      const files = (window.__dhPendingAttachments || []).slice();
-      if (!text && !files.length) return;
+      if (!text && !(window.__dhPendingAttachments||[]).length) return;
       const studentName = state.currentStudent?.name || "Student";
-      await sendPrivateChatOptimistically(studentName, "Student", text, files, inp, "Admin");
-    }
-
-    async function sendPrivateChatOptimistically(studentName, senderRole, text, files, input, recipient) {
-      if (!state.privateChats[studentName]) state.privateChats[studentName] = [];
-      const id = "m-" + Date.now() + "-" + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
-      const pendingFiles = files.filter(f => f instanceof File).map(f => ({ name:f.name, type:f.type || 'application/octet-stream', size:f.size, pending:true }));
-      const chatMessage = { id, sender:senderRole === 'Admin' ? 'Admin' : studentName, senderRole, text,
-        attachments:pendingFiles, time:'Just now', ts:Date.now(), read:false, deliveryStatus:'sending' };
+      let uploaded; try { uploaded = await resolvePendingAttachments(window.__dhPendingAttachments || []); } catch(e) { showToast(e.message || 'Attachment upload failed.'); return; }
+      if (!state.privateChats[studentName]) {
+        state.privateChats[studentName] = [];
+      }
+      const chatMessage = {
+        id: "m-" + Date.now() + "-" + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)),
+        sender: studentName,
+        senderRole: "Student",
+        text,
+        attachments: uploaded,
+        time: "Just now",
+        ts: Date.now(),
+        read: false
+      };
       state.privateChats[studentName].push(chatMessage);
-      window.__dhChatFilesByMessage = window.__dhChatFilesByMessage || {};
-      if (files.length) window.__dhChatFilesByMessage[id] = files.slice();
-      if (input) input.value = '';
+      try {
+        if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
+      } catch (e) {
+        console.error('Direct private-chat cloud write failed:', e);
+        showToast('Message is saved on this device, but cloud sync failed. Check your connection and try again.');
+        saveState(); render(); focusComposer("studentPrivateInput"); return;
+      }
       window.__dhPendingAttachments = [];
       drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
       drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
-      saveState(); render();
-
-      // Persist text immediately. File transfer runs separately so a large upload
-      // never blocks the text message from appearing or reaching the recipient.
-      const syncMessage = async () => {
-        try {
-          if (!window.cloud?.sendPrivateChatMessage) throw new Error('Cloud chat is unavailable.');
-          await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
-          chatMessage.deliveryStatus = 'sent'; saveState();
-          await pushNotif(recipient, { id:'chat-notif-' + id, kind:'message',
-            title:senderRole === 'Admin' ? 'New message from Admin' : `New message from ${studentName}`,
-            text:text || (files.length ? 'You received an attachment.' : 'New private message.'),
-            target:{ view:senderRole === 'Admin' ? 'student-private-chat' : 'admin-private-chat', student:studentName } });
-          showToast('Private message sent.');
-        } catch (e) {
-          console.error('Private chat message sync failed:', e);
-          chatMessage.deliveryStatus = 'failed'; saveState();
-          showToast('Message is visible here, but could not sync. Check your connection and try again.');
-        }
-      };
-      void syncMessage();
-
-      if (files.length) {
-        void (async () => {
-          try {
-            const uploaded = await resolvePendingAttachments(files);
-            chatMessage.attachments = uploaded;
-            chatMessage.deliveryStatus = 'sent';
-            if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
-            delete window.__dhChatFilesByMessage[id];
-            saveState(); renderSoon();
-          } catch (e) {
-            console.error('Chat attachment upload failed:', e);
-            chatMessage.attachments = pendingFiles.map(f => ({ ...f, failed:true }));
-            saveState(); renderSoon();
-            showToast(e.message || 'Attachment upload failed. Please try again.');
-          }
-        })();
-      }
+      pushNotif("Admin", {
+        kind: "message",
+        title: `New message from ${studentName}`,
+        text,
+        target: { view: "admin-private-chat", student: studentName, focusId: "adminPrivateInput" }
+      });
+      saveState();
+      render();
+      focusComposer("studentPrivateInput");
+      showToast("Private message sent to Admin.");
     }
 
-    async function retryPrivateChatMessage(messageId) {
-      const studentName = viewerThreadName();
-      const msg = studentName && (state.privateChats[studentName] || []).find(x => x.id === messageId);
-      if (!msg || msg.senderRole !== viewerRole() || msg.deliveryStatus === 'sending') return;
-      msg.deliveryStatus = 'sending'; saveState(); renderSoon();
-      try {
-        if (!window.cloud?.sendPrivateChatMessage) throw new Error('Cloud chat is unavailable.');
-        const retryFiles = window.__dhChatFilesByMessage?.[messageId] || [];
-        if (retryFiles.length) {
-          msg.attachments = await resolvePendingAttachments(retryFiles);
-          delete window.__dhChatFilesByMessage[messageId];
-        }
-        await window.cloud.sendPrivateChatMessage(studentName, msg);
-        msg.deliveryStatus = 'sent'; saveState(); renderSoon();
-        const to = msg.senderRole === 'Admin' ? studentName : 'Admin';
-        await pushNotif(to, { id:'chat-notif-' + msg.id, kind:'message', title:msg.senderRole === 'Admin' ? 'New message from Admin' : `New message from ${studentName}`, text:msg.text || 'You received an attachment.', target:{ view:msg.senderRole === 'Admin' ? 'student-private-chat' : 'admin-private-chat', student:studentName } });
-        showToast('Message synchronised.');
-      } catch (e) { console.error('Private message retry failed:', e); msg.deliveryStatus = 'failed'; saveState(); renderSoon(); showToast('Message could not sync. Check your connection and retry.'); }
-    }
 
     function renderAdminPrivateChat() {
       const studentNames = Array.from(
@@ -4400,10 +4275,44 @@
       const inp = document.getElementById("adminPrivateInput");
       const text = (inp?.value || "").trim();
       const studentName = state.activePrivateChatStudent;
-      const files = (window.__dhPendingAttachments || []).slice();
-      if ((!text && !files.length) || !studentName) return;
-      await sendPrivateChatOptimistically(studentName, "Admin", text, files, inp, studentName);
+      if ((!text && !(window.__dhPendingAttachments||[]).length) || !studentName) return;
+      let uploaded; try { uploaded = await resolvePendingAttachments(window.__dhPendingAttachments || []); } catch(e) { showToast(e.message || 'Attachment upload failed.'); return; }
+      if (!state.privateChats[studentName]) {
+        state.privateChats[studentName] = [];
+      }
+      const chatMessage = {
+        id: "m-" + Date.now() + "-" + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)),
+        sender: "Admin",
+        senderRole: "Admin",
+        text,
+        attachments: uploaded,
+        time: "Just now",
+        ts: Date.now(),
+        read: false
+      };
+      state.privateChats[studentName].push(chatMessage);
+      try {
+        if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
+      } catch (e) {
+        console.error('Direct private-chat cloud write failed:', e);
+        showToast('Message is saved on this device, but cloud sync failed. Check your connection and try again.');
+        saveState(); render(); focusComposer("adminPrivateInput"); return;
+      }
+      window.__dhPendingAttachments = [];
+      drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
+      drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
+      pushNotif(studentName, {
+        kind: "message",
+        title: "New message from Admin",
+        text,
+        target: { view: "student-private-chat", focusId: "studentPrivateInput" }
+      });
+      saveState();
+      render();
+      focusComposer("adminPrivateInput");
+      showToast(`Private message sent to ${studentName}.`);
     }
+
 
     function toggleSimulateStudentRead(studentName) {
       const thread = state.privateChats[studentName] || [];
@@ -4453,37 +4362,9 @@
     function classroomSelectStudents(all){state.classroomSelectedStudents=all?(state.registeredStudents||[]).map(s=>s.name):[];document.querySelectorAll('.classroom-student-option').forEach(el=>{const on=state.classroomSelectedStudents.includes(el.dataset.studentName);el.classList.toggle('selected',on);el.setAttribute('aria-pressed',String(on));const dot=el.querySelector('.student-select-dot');if(dot)dot.textContent=on?'✓':'';});const count=document.getElementById('classroomSelectedCount');if(count)count.textContent=state.classroomSelectedStudents.length+' selected';}
     function classroomStatusLabel(sub){return sub?.status==='submitted'?'Submitted':sub?.status==='in_progress'?'In progress':'Not started';}
     function classroomStudentResult(exam,sub){const answers=sub?.answers||{};const questions=exam?.questions||[];const rows=questions.map((q,i)=>{const chosen=classroomIndex(answers[q.id]);const correct=classroomIndex(q.correctIndex);return {q,index:i,chosen,correct,isCorrect:correct!==null&&chosen!==null&&chosen===correct};});const correct=rows.filter(x=>x.isCorrect).length;return {rows,correct,total:rows.length,percentage:Math.round(correct/Math.max(1,rows.length)*100)};}
-    function classroomReviewPageChange(examId,delta){const ex=classroomExamById(examId);if(!ex)return;const max=Math.max(1,Math.ceil((ex.questions||[]).length/5));classroomReviewPages[examId]=Math.max(0,Math.min(max-1,(classroomReviewPages[examId]||0)+delta));render();}
-    function renderClassroomStudentResult(exam,sub){if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return '';const result=classroomStudentResult(exam,sub),page=classroomReviewPages[exam.id]||0,totalPages=Math.max(1,Math.ceil(result.rows.length/5)),items=result.rows.slice(page*5,page*5+5),isOpen=classroomReviewOpen[exam.id]!==false;return `<section class="card mt-2"><div class="qa-top"><div><span class="badge">PUBLISHED RESULT</span><h3 class="mt-1">${escapeHtml(exam.title)} — Your correction</h3></div><div class="btn-row"><button class="btn btn-primary btn-sm" onclick="downloadClassroomCorrection('${exam.id}')">⬇ Download PDF</button><button class="btn btn-outline btn-sm" onclick="classroomReviewOpen['${exam.id}']=!classroomReviewOpen['${exam.id}'];render()">${isOpen?'Close corrections':'View corrections'}</button></div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${result.correct}/${result.total}</div><div class="stat-lbl">Correct</div></div><div class="stat-box"><div class="stat-val">${result.percentage}%</div><div class="stat-lbl">Score</div></div></div>${isOpen?`${items.map((r,i)=>`<div class="classroom-review-item"><b>${page*5+i+1}. ${fmtQ(r.q.prompt)}</b><p class="muted mt-1">Your answer: ${r.chosen===null?'Not answered':escapeHtml(r.q.options[r.chosen]||'Invalid saved option')} · Correct answer: ${r.correct===null?'Not published':escapeHtml(r.q.options[r.correct]||'')}</p><div class="explanation-panel ${r.isCorrect?'right':'wrong'}"><strong>${r.isCorrect?'Correct':'Incorrect'}</strong><div class="mt-1">${buildDetailedQuestionExplanation(r.q)}</div></div></div>`).join('')}<div class="btn-row mt-2"><button class="btn btn-outline" onclick="classroomReviewPageChange('${exam.id}',-1)" ${page===0?'disabled':''}>← Previous</button><span class="muted">Page ${page+1} of ${totalPages} · 5 questions per page</span><button class="btn btn-primary" onclick="classroomReviewPageChange('${exam.id}',1)" ${page>=totalPages-1?'disabled':''}>Next →</button></div>`:''}</section>`;}
+    function renderClassroomStudentResult(exam,sub){if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return '';const result=classroomStudentResult(exam,sub);return `<section class="card mt-2"><div class="qa-top"><div><span class="badge">PUBLISHED RESULT</span><h3 class="mt-1">${escapeHtml(exam.title)} — Your correction</h3></div><button class="btn btn-primary btn-sm" onclick="downloadClassroomCorrection('${exam.id}')">⬇ Download PDF</button></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${result.correct}/${result.total}</div><div class="stat-lbl">Correct</div></div><div class="stat-box"><div class="stat-val">${result.percentage}%</div><div class="stat-lbl">Score</div></div></div>${result.rows.map((r,i)=>`<div class="classroom-review-item"><b>${i+1}. ${fmtQ(r.q.prompt)}</b><p class="muted mt-1">Your answer: ${r.chosen===null?'Not answered':escapeHtml(r.q.options[r.chosen]||'Invalid saved option')} · Correct answer: ${r.correct===null?'Not published':escapeHtml(r.q.options[r.correct]||'')}</p><div class="explanation-panel ${r.isCorrect?'right':'wrong'}"><strong>${r.isCorrect?'Correct':'Incorrect'}</strong><div class="mt-1">${buildDetailedQuestionExplanation(r.q)}</div></div></div>`).join('')}</section>`;}
     async function downloadClassroomCorrection(examId){const exam=classroomExamById(examId),name=state.currentStudent?.name,sub=classroomSubmission(examId,name);if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return showToast('The published correction is not available yet.');showToast('Preparing classroom correction PDF…');try{if(!window.jspdf?.jsPDF){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc);});}const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight(),left=15,max=w-30;let y=18;const plain=v=>String(v??'').replace(/<br\s*\/?\s*>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim();const write=(t,size=10,bold=false)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);const lines=doc.splitTextToSize(plain(t),max),height=lines.length*size*.43+3;if(y+height>h-15){doc.addPage();y=18;}doc.text(lines,left,y);y+=height;};const r=classroomStudentResult(exam,sub);doc.setTextColor(30,64,175);write('DESTINY HELPER — CLASSROOM CBT CORRECTION',16,true);doc.setTextColor(25,25,25);write(exam.title,13,true);write(`${name} | Score: ${r.correct}/${r.total} (${r.percentage}%)`,10);r.rows.forEach((x,i)=>{y+=2;doc.setDrawColor(220,225,232);if(y>h-25){doc.addPage();y=18;}doc.line(left,y,w-15,y);y+=5;write(`${i+1}. ${x.q.prompt}`,11,true);(x.q.options||[]).forEach((o,j)=>write(`${String.fromCharCode(65+j)}. ${o}${j===x.correct?' [CORRECT ANSWER]':j===x.chosen&& !x.isCorrect?' [YOUR ANSWER]':''}`,9));write('Explanation: '+plain(buildDetailedQuestionExplanation(x.q)),9);});doc.save(`Destiny-Helper-Classroom-${String(exam.subjectName).replace(/[^a-z0-9]+/gi,'-')}-Correction.pdf`);showToast('Classroom correction PDF downloaded.');}catch(e){console.error(e);showToast('Could not generate the PDF. Check your internet connection and retry.');}}
-    let __classroomAssignBusy = false;
-    async function assignClassroomExam(){
-      if(state.portal!=='admin' || __classroomAssignBusy) return;
-      const button = Array.from(document.querySelectorAll('button')).find(b => (b.getAttribute('onclick')||'').includes('assignClassroomExam'));
-      __classroomAssignBusy = true;
-      if(button){button.disabled=true;button.dataset.originalText=button.textContent;button.textContent='Assigning…';}
-      try {
-        const subject=state.subjects.find(x=>x.id===document.getElementById('classroomSubject')?.value);
-        if(!subject) throw new Error('Select a subject.');
-        const topicId=document.getElementById('classroomTopic')?.value||'__all__';
-        const count=Number(document.getElementById('classroomCount')?.value), duration=Number(document.getElementById('classroomDuration')?.value);
-        const names=(state.classroomSelectedStudents||[]).slice();
-        if(!names.length) throw new Error('Select at least one student.');
-        if(![5,10,20,30,40,50,60].includes(count)||![10,20,30,45,60,90,120].includes(duration)) throw new Error('Choose a valid question count and duration.');
-        const subtopicIds=topicId==='__all__'?[]:(state.classroomDraft.subtopicIds||[]).slice();
-        if(topicId!=='__all__'&&!subtopicIds.length) throw new Error('Select at least one subtopic, or choose All Subtopics.');
-        const questions=classroomBuildQuestionSet(subject,topicId,subtopicIds,count);
-        const topic=subject.topics.find(t=>t.id===topicId);
-        const exam={id:'class-exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title:`${subject.name} — ${topic?.title||'All Topics'}`,subjectId:subject.id,subjectName:subject.name,topicId,topicTitle:topic?.title||'All Topics',selectedSubtopicIds:subtopicIds,selectedSubtopicTitles:topicId==='__all__'?[]:topic.subtopics.filter(x=>subtopicIds.includes(x.id)).map(x=>x.title),questionCount:count,durationMinutes:duration,questions,assignedStudentNames:names,status:'assigned',createdAt:Date.now(),createdLabel:new Date().toLocaleString(),publishedLeaderboard:null,deletedAt:null};
-        if(!window.cloud?.createClassroomExam) throw new Error('The cloud classroom service is not available. Refresh and try again.');
-        await window.cloud.createClassroomExam(exam,names);
-        state.classroomAnswerKeys[exam.id]=Object.fromEntries(exam.questions.map(q=>[q.id,q.correctIndex]));
-        state.classroomExams.unshift(exam);
-        await Promise.allSettled(names.map(name=>pushNotif(name,{kind:'info',title:'New Classroom CBT assigned',text:`${exam.title}: ${count} questions, ${duration} minutes. Open CBT Centre when you are ready.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}})));
-        saveState(); window.cloud.schedulePush?.(); render(); showToast(`Classroom CBT assigned to ${names.length} student(s). Their timers will start individually.`);
-      } catch(e) { console.error('Classroom assignment failed',e); showToast(window.cloud?.explain?.(e)||e.message||'Classroom assignment failed. Check connection and Firestore permissions.'); }
-      finally { __classroomAssignBusy=false; if(button){button.disabled=false;button.textContent=button.dataset.originalText||'Assign Classroom CBT →';} }
-    }
+    async function assignClassroomExam(){if(state.portal!=='admin')return;const subject=state.subjects.find(x=>x.id===document.getElementById('classroomSubject')?.value);if(!subject)return showToast('Select a subject.');const topicId=document.getElementById('classroomTopic')?.value||'__all__';const count=Number(document.getElementById('classroomCount')?.value);const duration=Number(document.getElementById('classroomDuration')?.value);const names=(state.classroomSelectedStudents||[]).slice();if(!names.length)return showToast('Select at least one student.');if(![5,10,20,30,40,50,60].includes(count)||![10,20,30,45,60,90,120].includes(duration))return showToast('Choose a valid question count and duration.');const subtopicIds=topicId==='__all__'?[]:(state.classroomDraft.subtopicIds||[]).slice();if(topicId!=='__all__'&&!subtopicIds.length)return showToast('Select at least one subtopic, or choose All Subtopics.');let questions;try{questions=classroomBuildQuestionSet(subject,topicId,subtopicIds,count);}catch(e){return showToast(e.message||'Could not prepare the question set.');}const topic=subject.topics.find(t=>t.id===topicId);const exam={id:'class-exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title:`${subject.name} — ${topic?.title||'All Topics'}`,subjectId:subject.id,subjectName:subject.name,topicId,topicTitle:topic?.title||'All Topics',selectedSubtopicIds:subtopicIds,selectedSubtopicTitles:topicId==='__all__'?[]:topic.subtopics.filter(x=>!subtopicIds.length||subtopicIds.includes(x.id)).map(x=>x.title),questionCount:count,durationMinutes:duration,questions,assignedStudentNames:names,status:'assigned',createdAt:Date.now(),createdLabel:new Date().toLocaleString(),publishedLeaderboard:null,deletedAt:null};if(!window.cloud?.createClassroomExam)return showToast('The cloud classroom service is not available. Refresh and try again.');try{await window.cloud.createClassroomExam(exam,names);state.classroomAnswerKeys[exam.id]=Object.fromEntries(exam.questions.map(q=>[q.id,q.correctIndex]));state.classroomExams.unshift(exam);for(const name of names)pushNotif(name,{kind:'info',title:'New Classroom CBT assigned',text:`${exam.title}: ${count} questions, ${duration} minutes. Open CBT Centre when you are ready.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}});saveState();window.cloud.schedulePush?.();render();showToast(`Classroom CBT assigned to ${names.length} student(s). Their timers will start individually.`);}catch(e){console.error('Classroom assignment failed',e);showToast('Assignment was not saved to Firebase: '+(window.cloud.explain?.(e)||e.message||'Check connection and Firestore permissions.'));}}
     function classroomRankRows(exam){
       const byName=new Map((state.classroomSubmissions||[]).filter(s=>s.examId===exam.id).map(s=>[s.studentName,s]));
       const rows=(exam.assignedStudentNames||[]).map(name=>{const raw=byName.get(name);const submitted=raw?.status==='submitted';const sub=submitted?(classroomSubmission(exam.id,name)||raw):raw;const correct=submitted?Math.max(0,Math.min(exam.questions.length,Number(sub.correct??0))):null;return {name,correct,total:exam.questions.length,percentage:submitted?Math.round(correct/Math.max(1,exam.questions.length)*100):null,submittedAt:sub?.submittedAt||0,status:submitted?'submitted':sub?.status||'assigned'};});
@@ -4561,6 +4442,7 @@
       catch(e){console.error('Classroom submission sync failed',e);showToast('Submission could not sync to Firebase. Keep this page open and retry your connection.');if(a)a.submitted=false;return;}
       state.activeClassroomCbt=null;saveState();render();showToast(auto?'Time is up. Your classroom examination was submitted.':'Classroom examination submitted.');
     }
+    function finalizeExpiredClassroomSubmissions(){if(state.portal!=='admin')return;(state.classroomSubmissions||[]).filter(s=>s.status==='in_progress'&&Number(s.endsAt)>0&&Number(s.endsAt)<=Date.now()).forEach(s=>{const ex=classroomExamById(s.examId);if(ex)submitClassroomExam(true,ex,s);});}
     function renderClassroomStudentExams(){const name=state.currentStudent?.name;const exams=(state.classroomExams||[]).filter(e=>!e.deletedAt&&(e.assignedStudentNames||[]).includes(name));if(state.activeClassroomCbt)return renderActiveClassroomExam();return `<div class="card"><h2>🏫 Classroom Examinations</h2><p class="muted">These examinations are assigned by your admin and are separate from your normal CBT history.</p>${exams.length?exams.map(ex=>{const sub=classroomSubmission(ex.id,name);const status=sub?.status||'assigned';return `<div class="note-item" id="classroom-exam-${ex.id}"><div class="qa-top"><b>${escapeHtml(ex.title)}</b><span class="badge">${status==='in_progress'?'In progress':status==='submitted'?'Submitted':'Not started'}</span></div><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · ${escapeHtml(ex.createdLabel||'')}</p>${status==='assigned'?'<div class="lb lb-tip mt-1"><b>Before you start:</b><ul style="padding-left:1.2rem;margin-top:6px"><li>Your timer starts only when you press Start Examination.</li><li>You cannot pause the timer after starting.</li><li>You can move between questions and change your answers.</li><li>Unanswered questions count as incorrect.</li></ul></div>':''}${status==='submitted'?`<p><b>Submitted.</b> ${ex.publishedLeaderboard?'Your result and correction are now available.':'Your score and explanations will appear after the admin publishes the leaderboard.'}</p>${ex.publishedLeaderboard?`<button class="btn btn-outline btn-sm" onclick="state.viewingClassroomLeaderboard=classroomExamById('${ex.id}').publishedLeaderboard;setView('student-leaderboard')">View published leaderboard</button>${renderClassroomStudentResult(ex,sub)}`:''}`:`<button class="btn btn-primary" onclick="startAssignedClassroomExam('${ex.id}')">${status==='in_progress'?'Resume Examination':'Start Examination'}</button>`}</div>`}).join(''):'<p class="muted">No classroom examinations have been assigned to you.</p>'}</div>`;}
     function renderActiveClassroomExam(){
       const a=state.activeClassroomCbt;if(!a)return '';
@@ -4589,9 +4471,9 @@
       </div>`;
     }
     function renderWeeklyAdminPanel(){
-      const w=weekBounds(), rows=weeklyRows(), pubs=(state.publishedLeaderboards||[]).slice().sort((a,b)=>(b.publishedAt||0)-(a.publishedAt||0)); const visiblePubs=adminExpandedLists.publishedLeaderboards?pubs:pubs.slice(0,5); const deletedPubs=state.deletedLeaderboards||[]; const visibleDeletedPubs=adminExpandedLists.deletedLeaderboards?deletedPubs:deletedPubs.slice(0,5);
+      const w=weekBounds(), rows=weeklyRows(), pubs=(state.publishedLeaderboards||[]).slice().sort((a,b)=>(b.publishedAt||0)-(a.publishedAt||0));
       return `<div class="card"><div class="qa-top"><div><h2>🏆 Weekly Leaderboard</h2><p class="muted">Week: ${escapeHtml(w.label)} · Scores remain private until published.</p></div><span class="badge">${rows.length} participants</span></div><p class="muted">Ranking uses average accuracy (65%), completion of up to four subjects (20%), question volume (10%) and topic coverage (5%).</p><div class="btn-row mt-1"><button class="btn btn-admin" onclick="publishWeeklyLeaderboard()">Publish this week's results &amp; explanations</button></div></div>
-      <div class="card"><div class="qa-top"><h3>📚 All Published Leaderboards</h3><span class="badge">${pubs.length} published</span></div>${pubs.length?(visiblePubs.map(p=>`<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Published ${escapeHtml(p.publishedLabel||'')} · ${(p.rows||[]).length} students</p></div><span class="badge">${p.id===state.weeklyLeaderboardPublished?.id?'Selected':'Published'}</span></div><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewPublishedLeaderboard('${p.id}')">View details</button><button class="btn btn-danger btn-sm" onclick="deletePublishedLeaderboard('${p.id}')">Delete</button></div></div>`).join('') + adminListToggle('publishedLeaderboards',pubs.length,'leaderboards')):'<p class="muted">No leaderboard has been published yet.</p>'}</div><div class="card"><h3>🗑 Deleted Leaderboards</h3>${deletedPubs.length?(visibleDeletedPubs.map(p=>`<div class="note-item"><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Deleted ${escapeHtml(p.deletedLabel||'')} · ${(p.rows||[]).length} students</p><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewDeletedLeaderboard('${p.id}')">View details</button><button class="btn btn-primary btn-sm" onclick="restoreDeletedLeaderboard('${p.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteLeaderboard('${p.id}')">Delete permanently</button></div></div>`).join('') + adminListToggle('deletedLeaderboards',deletedPubs.length,'deleted leaderboards')):'<p class="muted">No deleted leaderboards.</p>'}</div>${state.adminViewingLeaderboard&&state.weeklyLeaderboardPublished?`<div class="card"><div class="qa-top"><h3>📋 Selected leaderboard details</h3><button class="btn btn-outline btn-sm" onclick="state.adminViewingLeaderboard=false;render()">Close</button></div><p class="muted">${escapeHtml(state.weeklyLeaderboardPublished.weekLabel||'')} · ${escapeHtml(state.weeklyLeaderboardPublished.publishedLabel||'')}</p><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Rank</th><th align="left">Student</th><th>Score</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${(state.weeklyLeaderboardPublished.rows||[]).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.score}</td><td>${r.avg}%</td><td>${r.total}</td></tr>`).join('')}</tbody></table></div></div>`:''}`;
+      <div class="card"><div class="qa-top"><h3>📚 All Published Leaderboards</h3><span class="badge">${pubs.length} published</span></div>${pubs.length?pubs.map(p=>`<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Published ${escapeHtml(p.publishedLabel||'')} · ${(p.rows||[]).length} students</p></div><span class="badge">${p.id===state.weeklyLeaderboardPublished?.id?'Selected':'Published'}</span></div><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewPublishedLeaderboard('${p.id}')">View details</button><button class="btn btn-danger btn-sm" onclick="deletePublishedLeaderboard('${p.id}')">Delete</button></div></div>`).join(''):'<p class="muted">No leaderboard has been published yet.</p>'}</div><div class="card"><h3>🗑 Deleted Leaderboards</h3>${(state.deletedLeaderboards||[]).length?(state.deletedLeaderboards||[]).map(p=>`<div class="note-item"><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Deleted ${escapeHtml(p.deletedLabel||'')} · ${(p.rows||[]).length} students</p><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewDeletedLeaderboard('${p.id}')">View details</button><button class="btn btn-primary btn-sm" onclick="restoreDeletedLeaderboard('${p.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteLeaderboard('${p.id}')">Delete permanently</button></div></div>`).join(''):'<p class="muted">No deleted leaderboards.</p>'}</div>${state.adminViewingLeaderboard&&state.weeklyLeaderboardPublished?`<div class="card"><div class="qa-top"><h3>📋 Selected leaderboard details</h3><button class="btn btn-outline btn-sm" onclick="state.adminViewingLeaderboard=false;render()">Close</button></div><p class="muted">${escapeHtml(state.weeklyLeaderboardPublished.weekLabel||'')} · ${escapeHtml(state.weeklyLeaderboardPublished.publishedLabel||'')}</p><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Rank</th><th align="left">Student</th><th>Score</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${(state.weeklyLeaderboardPublished.rows||[]).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.score}</td><td>${r.avg}%</td><td>${r.total}</td></tr>`).join('')}</tbody></table></div></div>`:''}`;
     }
     function publishWeeklyLeaderboard(){ if(state.portal!=='admin')return; const w=weekBounds(),rows=weeklyRows(); if(!rows.length)return showToast('There are no CBT submissions for this week yet.'); if(!confirm(`Publish the weekly leaderboard for ${rows.length} student(s)? Their scores and personalised reports will become visible.`))return;
       const reports={}; rows.forEach(r=>{const tests=(state.studentCbtResults?.[r.name]||[]).filter(x=>(x.ts||0)>=w.start&&(x.ts||0)<w.end); reports[r.name]={...r,tests:tests.map(t=>({id:t.id,subjectName:t.subjectName,score:t.score,correct:t.correct,total:t.total,answers:t.answers||[]}))};});
@@ -4659,17 +4541,6 @@
     // =========================================================================
     // 5. ADMIN DASHBOARD (STUDENT SELECTOR, PERFORMANCE, COMMENTS, COMMENDATIONS, DISCUSSIONS)
     // =========================================================================
-    const adminExpandedLists = window.__dhAdminExpandedLists || (window.__dhAdminExpandedLists = {});
-    function toggleAdminList(key) {
-      adminExpandedLists[key] = !adminExpandedLists[key];
-      render();
-    }
-    function adminListToggle(key, total, noun) {
-      if (total <= 5) return '';
-      const expanded = !!adminExpandedLists[key];
-      return `<button type="button" class="btn btn-outline btn-sm admin-view-all" onclick="toggleAdminList('${key}')">${expanded ? 'Show less' : `View all ${noun || ''} (${total})`}</button>`;
-    }
-
     function renderAdminDashboard() {
       const students = state.registeredStudents || [];
       if (!state.selectedStudentForAdmin || !students.some((s) => s.name === state.selectedStudentForAdmin)) {
@@ -4691,10 +4562,9 @@
       const attemptList = Object.entries(attemptMap)
         .map(([qId, att], i) => ({ qId, att, i }))
         .sort((x, y) => (y.att.ts || 0) - (x.att.ts || 0) || y.i - x.i);
-      const visibleAttempts = attemptList.slice(0, 10);
       const detailedAttemptsHtml = attemptList.length
         ? `<p class="muted hist-meta">Latest first · tap a question to see what ${escapeHtml(sName)} answered · ${attemptList.length} in total</p>
-           <div class="admin-list-scroll">${visibleAttempts
+           <div class="hist-scroll">${attemptList
             .map(({ qId, att }) => {
               const qObj = findQuestion(qId);
               const promptTxt = stripMarks(qObj?.prompt || qId).replace(/\s*\n\s*/g, " ");
@@ -4712,9 +4582,7 @@
 
 
       const cbtResults = state.studentCbtResults?.[sName] || [];
-      const orderedCbtResults = cbtResults.slice().reverse();
-      const visibleCbtResults = adminExpandedLists.cbtResults ? orderedCbtResults : orderedCbtResults.slice(0, 10);
-      const cbtResultsHtml = cbtResults.length ? `<div class="admin-list-scroll">${visibleCbtResults.map(r => `
+      const cbtResultsHtml = cbtResults.length ? `<div class="hist-scroll">${cbtResults.slice().reverse().map(r => `
         <div class="note-item" id="admin-cbt-${escapeHtml(r.id)}">
           <div class="qa-top"><strong>${escapeHtml(r.subjectName)} CBT</strong><span class="badge">${r.score}%</span></div>
           <p class="muted">${r.correct}/${r.total} correct · ${r.accuracy??Math.round((r.correct/Math.max(1,(r.answers||[]).filter(a=>a.chosenIndex!==null).length))*100)}% accuracy · ${escapeHtml(r.dateLabel || '')} · ${r.autoSubmitted ? 'Auto-submitted' : 'Submitted by student'}</p>
@@ -4722,12 +4590,11 @@
           <div class="form-group mt-1"><label for="cbt-feedback-${escapeHtml(r.id)}">Comment on this examination</label><textarea id="cbt-feedback-${escapeHtml(r.id)}" placeholder="Give specific feedback on this student's performance..."></textarea></div>
           <button type="button" class="btn btn-admin btn-sm" data-name="${escapeHtml(sName)}" data-result="${escapeHtml(r.id)}" onclick="commentOnCbtResult(this.dataset.name,this.dataset.result)">Send feedback to student</button>
           <details class="mt-1"><summary>Review answers</summary>${(r.answers||[]).map((a,i)=>`<div class="note-item"><b>${i+1}. ${escapeHtml(a.question||'')}</b><p>${a.chosenIndex===null?'Not answered':`Selected: ${String.fromCharCode(65+a.chosenIndex)}`} · Correct: ${String.fromCharCode(65+a.correctIndex)} · ${a.isCorrect?'Correct':'Incorrect'}</p><p class="muted">${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : escapeHtml(a.explanation||''))}</p></div>`).join('')}</details>
-        </div>`).join('')}${orderedCbtResults.length > 10 ? adminListToggle('cbtResults', orderedCbtResults.length, 'results') : ''}` : `<p class="muted">No completed CBT examinations yet.</p>`;
+        </div>`).join('')}</div>` : `<p class="muted">No completed CBT examinations yet.</p>`;
 
       const notes = state.studentNotes?.[sName] || [];
-      const visibleNotes = adminExpandedLists.notes ? notes : notes.slice(-5).reverse();
       const notesHtml = notes.length
-        ? visibleNotes
+        ? notes
             .map(
               (n) => `
               <div class="note-item">
@@ -4737,14 +4604,13 @@
               </div>
             `
             )
-            .join("") + adminListToggle('notes', notes.length, 'entries')
+            .join("")
         : `<p class="muted" style="font-size:0.86rem;">No comments, commendations, or discussion notes recorded yet.</p>`;
 
 
       const privateThread = state.privateChats?.[sName] || [];
-      const visiblePrivateThread = adminExpandedLists.privateHistory ? privateThread.slice().reverse() : privateThread.slice(-5).reverse();
       const privateHistoryHtml = privateThread.length
-        ? visiblePrivateThread
+        ? privateThread
             .map(
               (m) => `
               <div class="note-item">
@@ -4756,7 +4622,7 @@
               </div>
             `
             )
-            .join("") + adminListToggle('privateHistory', privateThread.length, 'messages')
+            .join("")
         : `<p class="muted" style="font-size:0.86rem;">No private chat history with ${escapeHtml(sName)}.</p>`;
 
 
@@ -4852,7 +4718,7 @@
             <div class="card">
               <h2>Past Private Discussion with ${escapeHtml(student.name)}</h2>
               <p class="muted mb-1" style="font-size:0.84rem;">Everything exchanged in your private chat with ${escapeHtml(student.name)}.</p>
-              <div class="admin-list-scroll">
+              <div style="max-height:360px;overflow-y:auto;">
                 ${privateHistoryHtml}
               </div>
             </div>
@@ -5063,8 +4929,7 @@
 
     function renderDeletedStudentsPanel() {
       const rows = state.deletedStudents || [];
-      const visibleRows = adminExpandedLists.deletedStudents ? rows : rows.slice(0, 5);
-      return `<div class="card"><div class="qa-top"><div><h2>🗑 Deleted Students</h2><p class="muted">Deleted accounts cannot log in. Restore an account to allow access again.</p></div><span class="badge">${rows.length}</span></div>${rows.length ? (visibleRows.map(x => `<div class="roster-row"><div class="roster-main"><span class="avatar">${escapeHtml(initials(x.name))}</span><span class="roster-text"><strong>${escapeHtml(x.name)}</strong><small>Deleted ${new Date(x.deletedAt || Date.now()).toLocaleDateString()}</small></span></div><div class="btn-row"><button class="btn btn-outline btn-sm" data-name="${escapeHtml(x.name)}" onclick="viewDeletedStudent(this.dataset.name)">View details</button><button class="btn btn-admin btn-sm" data-name="${escapeHtml(x.name)}" onclick="restoreDeletedStudent(this.dataset.name)">Restore</button><button class="btn btn-danger btn-sm" data-name="${escapeHtml(x.name)}" onclick="confirmPermanentlyDeleteStudent(this.dataset.name)">Delete permanently</button></div></div>`).join('') + adminListToggle('deletedStudents', rows.length, 'students')) : '<p class="muted">No deleted student accounts.</p>'}</div>`;
+      return `<div class="card"><div class="qa-top"><div><h2>🗑 Deleted Students</h2><p class="muted">Deleted accounts cannot log in. Restore an account to allow access again.</p></div><span class="badge">${rows.length}</span></div>${rows.length ? rows.map(x => `<div class="roster-row"><div class="roster-main"><span class="avatar">${escapeHtml(initials(x.name))}</span><span class="roster-text"><strong>${escapeHtml(x.name)}</strong><small>Deleted ${new Date(x.deletedAt || Date.now()).toLocaleDateString()}</small></span></div><div class="btn-row"><button class="btn btn-outline btn-sm" data-name="${escapeHtml(x.name)}" onclick="viewDeletedStudent(this.dataset.name)">View details</button><button class="btn btn-admin btn-sm" data-name="${escapeHtml(x.name)}" onclick="restoreDeletedStudent(this.dataset.name)">Restore</button><button class="btn btn-danger btn-sm" data-name="${escapeHtml(x.name)}" onclick="confirmPermanentlyDeleteStudent(this.dataset.name)">Delete permanently</button></div></div>`).join('') : '<p class="muted">No deleted student accounts.</p>'}</div>`;
     }
 
     function viewDeletedStudent(name) {
@@ -5080,22 +4945,12 @@
       permanentlyDeleteStudent(name);
     }
 
-    const __permanentDeleteBusy = new Set();
     async function permanentlyDeleteStudent(name) {
-      if (__permanentDeleteBusy.has(name)) return;
-      if (!window.cloud?.ready || !window.cloud.hardDeleteStudent) return showToast('Firebase is not connected. The archived student was not deleted. Reconnect and try again.');
-      __permanentDeleteBusy.add(name);
-      showToast(`Permanently deleting ${name}…`);
-      try {
-        await window.cloud.hardDeleteStudent(name);
-        state.deletedStudents=(state.deletedStudents||[]).filter(x=>x.name!==name);
-        delete state.studentAttempts[name]; if(state.studentCbtResults)delete state.studentCbtResults[name];
-        if(state.studentNotes)delete state.studentNotes[name]; if(state.privateChats)delete state.privateChats[name];
-        saveState(); render(); showToast(`${name} and the archived account have been permanently deleted.`);
-      } catch(e) {
-        console.error('Permanent student deletion failed:',e);
-        showToast('Permanent deletion failed: '+(window.cloud?.explain?.(e)||e.message||'server error')+'. The archived record has been kept.');
-      } finally { __permanentDeleteBusy.delete(name); }
+      if(window.cloud?.ready){try{await window.cloud.hardDeleteStudent(name);}catch(e){console.error(e);return showToast('Permanent deletion failed on the server. The archived record has been kept.');}}
+      state.deletedStudents=(state.deletedStudents||[]).filter(x=>x.name!==name);
+      delete state.studentAttempts[name]; if(state.studentCbtResults)delete state.studentCbtResults[name];
+      if(state.studentNotes)delete state.studentNotes[name]; if(state.privateChats)delete state.privateChats[name];
+      saveState(); render(); showToast(`${name} and the archived account have been permanently deleted.`);
     }
 
     async function restoreDeletedStudent(name) {
@@ -5287,7 +5142,7 @@
         const explanation=get('explanation');
         const subj=(state.subjects||[]).find(x=>norm(x.name)===norm(subjectText)||norm(x.id)===norm(subjectText));
         if(!subj){errors.push(`Row ${ri+1}: subject “${subjectText || '(blank)'}” was not found in the portal.`);continue;}
-        if(!topicTitle||!subtopicTitle||!prompt||options.some(x=>!x)||correctIndex<0||!explanation){errors.push(`Row ${ri+1}: complete the topic, subtopic, question, all four options, correct option (A–D), and a written explanation.`);continue;}
+        if(!topicTitle||!subtopicTitle||!prompt||options.some(x=>!x)||correctIndex<0){errors.push(`Row ${ri+1}: complete the topic, subtopic, question, all four options, and correct option (A–D). Explanation is optional; the portal will generate a learning note when it is blank.`);continue;}
         let topic=subj.topics.find(x=>norm(x.title)===norm(topicTitle));
         let duplicate = (state.subjects || []).some(existingSubject => existingSubject.id === subj.id && (existingSubject.topics || []).some(existingTopic => (existingTopic.subtopics || []).some(existingSubtopic => (existingSubtopic.questions || []).some(existingQuestion => norm(existingQuestion.prompt) === norm(prompt)))))
           || (state.customQuestions || []).some(item => item.subjectId === subj.id && norm(item.question?.prompt) === norm(prompt));
@@ -5343,13 +5198,31 @@
       render(); showToast('Bulk upload permanently deleted.');
     }
 
+    async function removeAllNon2015Questions() {
+      if(state.portal!=='admin') return;
+      const count=(state.customQuestions||[]).length;
+      if(!confirm(`REMOVE ALL NON-2015 QUESTIONS?\n\nThis will permanently remove ${count} admin-uploaded question(s) and every uploaded-question archive from the portal. The built-in question bank will be limited to JAMB 2015 past questions. Student accounts and results will not be deleted.`)) return;
+      if(!confirm('Final warning: this action cannot be undone. Continue with deleting all non-2015 questions?')) return;
+      const btn=document.getElementById('purgeNon2015Btn'); if(btn){btn.disabled=true;btn.textContent='Deleting questions…';}
+      try {
+        if(window.cloud?.deleteAllUploadedQuestions) await window.cloud.deleteAllUploadedQuestions();
+        state.customQuestions=[]; state.questionImports=[]; state.deletedQuestionImports=[]; state.selectedQuestionImportId=null;
+        QINDEX=null; state.subjects=buildSubjects([]); saveState(); render();
+        showToast('All non-2015 questions and bulk-upload archives have been permanently removed.');
+      } catch(e) {
+        console.error('Question-bank cleanup failed:',e);
+        if(btn){btn.disabled=false;btn.textContent='Delete all non-2015 questions';}
+        showToast('Could not complete the cloud deletion. No local question-bank cleanup was applied. Check Firebase connection and try again.');
+      }
+    }
+
     function questionImportManagerHtml() {
       const active=state.questionImports||[], deleted=state.deletedQuestionImports||[];
       const selected=[...active,...deleted].find(x=>x.id===state.selectedQuestionImportId);
       const row=(b,isDeleted)=>`<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(b.fileName||'Uploaded file')}</b><p class="muted">${Number(b.questionCount||b.questions?.length||0)} questions · ${escapeHtml(new Date(b.importedAt||b.deletedAt||Date.now()).toLocaleString())}</p></div><span class="badge">${isDeleted?'Deleted':'Uploaded'}</span></div><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewQuestionImport('${b.id}')">View details</button>${isDeleted?`<button class="btn btn-primary btn-sm" onclick="restoreQuestionImport('${b.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteQuestionImport('${b.id}')">Delete permanently</button>`:`<button class="btn btn-danger btn-sm" onclick="deleteQuestionImport('${b.id}')">Delete</button>`}</div></div>`;
       let detail='';
-      if(selected){ const items=selected.questions || (state.customQuestions||[]).filter(x=>x.importBatchId===selected.id || (selected.questionIds||[]).includes(x.question?.id)); detail=`<div class="dh-import-modal-backdrop" role="presentation" onclick="if(event.target===this){state.selectedQuestionImportId=null;render()}"><section class="dh-import-modal" role="dialog" aria-modal="true" aria-label="Uploaded spreadsheet preview"><div class="qa-top dh-import-modal-head"><div><h3>Spreadsheet preview</h3><p class="muted">${escapeHtml(selected.fileName||'Uploaded file')} · ${items.length || selected.questionCount || 0} imported questions</p></div><button class="btn btn-outline btn-sm" onclick="state.selectedQuestionImportId=null;render()" aria-label="Close spreadsheet preview">✕ Close</button></div>${items.length?`<div class="dh-sheet-wrap"><table class="dh-sheet"><thead><tr><th>#</th><th>Subject</th><th>Topic</th><th>Subtopic</th><th>Question</th><th>Options</th><th>Correct answer</th><th>Explanation</th></tr></thead><tbody>${items.map((x,i)=>{const q=x.question||{};return `<tr><td>${i+1}</td><td>${escapeHtml(x.subjectTitle||x.subjectName||state.subjects.find(z=>z.id===x.subjectId)?.name||x.subjectId||'')}</td><td>${escapeHtml(x.topicTitle||'')}</td><td>${escapeHtml(x.subtopicTitle||'')}</td><td>${escapeHtml(q.prompt||'')}</td><td>${(q.options||[]).map((o,j)=>`${String.fromCharCode(65+j)}. ${escapeHtml(o)}`).join('<br>')}</td><td>${escapeHtml(q.options?.[q.correctIndex]||'')}</td><td>${escapeHtml(q.explanation||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted">Question details are stored in the deleted archive and can be restored.</p>'}</section></div>`; }
-      return `<div class="card"><h2>Uploaded question files</h2>${active.length?active.map(b=>row(b,false)).join(''):'<p class="muted">No uploaded question files yet.'}</div><div class="card"><h2>Deleted uploads</h2>${deleted.length?deleted.map(b=>row(b,true)).join(''):'<p class="muted">No deleted uploads yet.'}</div>${detail}`;
+      if(selected){ const items=selected.questions || (state.customQuestions||[]).filter(x=>x.importBatchId===selected.id || (selected.questionIds||[]).includes(x.question?.id)); detail=`<div class="card"><div class="qa-top"><h3>File details: ${escapeHtml(selected.fileName||'Uploaded file')}</h3><button class="btn btn-outline btn-sm" onclick="state.selectedQuestionImportId=null;render()">Close</button></div><p class="muted">${items.length || selected.questionCount || 0} questions · Imported ${escapeHtml(new Date(selected.importedAt||Date.now()).toLocaleString())}</p>${items.length?items.map((x,i)=>`<div class="note-item"><b>${i+1}. ${escapeHtml(x.question?.prompt||'Question')}</b><p class="muted">${escapeHtml(x.topicTitle||'')} · ${escapeHtml(x.subtopicTitle||'')}</p></div>`).join(''):'<p class="muted">Question details are stored in the deleted archive and can be restored.</p>'}</div>`; }
+      return `<div class="card"><h2>Uploaded question files</h2>${active.length?active.map(b=>row(b,false)).join(''):'<p class="muted">No uploaded question files yet.</p>'}</div><div class="card"><h2>Deleted uploads</h2>${deleted.length?deleted.map(b=>row(b,true)).join(''):'<p class="muted">No deleted uploads.</p>'}</div>${detail}`;
     }
 
     function importQuestionFile(input) {
@@ -5420,14 +5293,13 @@
         const p = line.split("|").map((x) => x.trim());
         const letter = (p[5] || "").toUpperCase();
         const idx = "ABCD".indexOf(letter);
-        const explanation = p.slice(6).join(" | ").trim();
-        if (p.length < 7 || !p[0] || p.slice(1, 5).some((o) => !o) || idx < 0 || !explanation) {
-          errors.push(`Line ${i + 1}: expected Question | A | B | C | D | Correct letter | Explanation`);
+        if (p.length < 6 || !p[0] || p.slice(1, 5).some((o) => !o) || idx < 0) {
+          errors.push(`Line ${i + 1}: expected Question | A | B | C | D | Correct letter (explanation is optional)`);
           return;
         }
         const duplicate = (subj.topics || []).some(t => (t.subtopics || []).some(x => (x.questions || []).some(existing => stripMarks(existing.prompt).toLowerCase().replace(/[^a-z0-9]+/g," ").trim() === stripMarks(p[0]).toLowerCase().replace(/[^a-z0-9]+/g," ").trim())));
         if (duplicate) { errors.push(`Line ${i + 1}: this question already exists in the subject and was skipped.`); return; }
-        const q = { id: "q-" + Date.now() + "-" + i, prompt: p[0], options: p.slice(1, 5), correctIndex: idx, explanation };
+        const q = { id: "q-" + Date.now() + "-" + i, prompt: p[0], options: p.slice(1, 5), correctIndex: idx, explanation: p.slice(6).join(" | ") };
         st.questions.push(q);
         state.customQuestions.push({ subjectId: subj.id, topicId: topic.id, subtopicId: st.id, topicTitle: topic.title, subtopicTitle: st.title, question: q });
         added++;
@@ -5528,17 +5400,23 @@
 
         <div class="card">
           <h2>📥 Bulk Question Upload</h2>
-          <p class="muted mb-1">Upload your own questions using the Excel or CSV bulk-upload template. Every question must include a written explanation. Rows without explanations are skipped. Each row can belong to a different subject, topic, or subtopic; new topic and subtopic names are created automatically where necessary.</p>
+          <p class="muted mb-1">Download the Excel template, fill the Questions sheet with as many questions as you need, then upload it here. Sheet 2 lists every portal subject, topic and subtopic for reference. Each row can belong to a different subject, topic, or subtopic. New topic and subtopic names will be created automatically where necessary.</p>
           <div class="btn-row">
             <button class="btn btn-outline" type="button" onclick="downloadQuestionTemplate()">⬇ Download Questions Template</button>
             <label class="btn btn-admin" for="questionCsvFile">Choose Questions File</label>
             <input id="questionCsvFile" type="file" multiple accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" style="display:none" onchange="importQuestionFile(this)" />
           </div>
-          <p class="muted mt-1" style="font-size:.82rem">Required columns: Subject, Topic, Subtopic, Question, Option A, Option B, Option C, Option D, Correct Option (A–D), and Explanation. Rows without explanations will be skipped. Upload the .xlsx workbook directly, or save the Questions sheet as CSV UTF-8.</p>
+          <p class="muted mt-1" style="font-size:.82rem">Required columns: Subject, Topic, Subtopic, Question, Option A, Option B, Option C, Option D, Correct Option (A–D). Explanation is optional; the portal will create a learning note when it is blank. Upload the .xlsx workbook directly, or save the Questions sheet as CSV UTF-8.</p>
           <div id="pendingQuestionFiles" aria-live="polite">${pendingQuestionFilesMarkup()}</div>
           <div id="fileImportResult" aria-live="polite"></div>
         </div>
         ${questionImportManagerHtml()}
+        <div class="card" style="border:1px solid #fca5a5;background:#fff7f7">
+          <h2>Question Bank Cleanup</h2>
+          <p class="muted">Keep the JAMB 2015 past-question bank and permanently remove all other built-in sample questions, admin uploads, and upload archives. Student accounts, CBT records and results remain untouched.</p>
+          <button id="purgeNon2015Btn" type="button" class="btn btn-danger" onclick="removeAllNon2015Questions()">Delete all non-2015 questions</button>
+        </div>
+
         <div class="card">
           <h2>Question Details</h2>
           <div class="grid-3">
@@ -5606,7 +5484,7 @@
         <div class="card">
           <h2>Bulk Import</h2>
           <p class="muted mb-1">Pastes go into the subject, topic and subtopic selected above. One question per line:</p>
-          <p class="muted mb-1"><code>Question | Option A | Option B | Option C | Option D | Correct letter | Explanation (required)</code></p>
+          <p class="muted mb-1"><code>Question | Option A | Option B | Option C | Option D | Correct letter | Explanation</code></p>
           <textarea id="bulkText" rows="7" placeholder="The powerhouse of the cell is the | nucleus | mitochondrion | ribosome | Golgi body | B | Mitochondria release energy by respiration."></textarea>
           <div class="btn-row mt-1"><button class="btn btn-admin" onclick="bulkImportQuestions()">Import Questions</button></div>
           <div id="bulkResult"></div>
@@ -5625,8 +5503,8 @@
       const explanation = (document.getElementById("admExp")?.value || "").trim();
 
 
-      if (!promptText || options.some((o) => !o) || !explanation) {
-        showToast("Complete the question, all four options, and its written explanation.");
+      if (!promptText || options.some((o) => !o)) {
+        showToast("Complete the question and all four options. The portal will generate an explanation if you leave it blank.");
         return;
       }
 
@@ -5655,17 +5533,20 @@
     }
 
 
-    // Formatting markers retained for uploaded question text.
+    // [u]..[/u] underline and [b]..[/b] bold markers used in the past-question data
     function fmtQ(val) {
       return escapeHtml(val).replace(/\[u\]/g, "<u>").replace(/\[\/u\]/g, "</u>").replace(/\[b\]/g, "<strong>").replace(/\[\/b\]/g, "</strong>");
     }
     function stripMarks(val) { return String(val || "").replace(/\[\/?[ub]\]/g, ""); }
-    // Optional passage, extract or image supplied with an uploaded question.
+    // passage / extract / diagram that belongs to a question
     function qContext(q) {
+      const P = window.PQ2015 || {};
       let h = "";
-      if (q.passage && typeof q.passage === 'string') h += `<div class="q-passage"><div class="q-passage-label">Passage</div>${escapeHtml(q.passage)}</div>`;
+      if (q.passage && P.passages && P.passages[q.passage]) {
+        h += `<div class="q-passage"><div class="q-passage-label">Passage</div>${escapeHtml(P.passages[q.passage])}</div>`;
+      }
       if (q.extract) h += `<div class="q-extract">${escapeHtml(q.extract)}</div>`;
-      if (q.img && /^https?:\/\//i.test(String(q.img))) h += `<img class="q-img" alt="Diagram for this question" src="${escapeHtml(q.img)}" />`;
+      if (q.img && P.images && P.images[q.img]) h += `<img class="q-img" alt="Diagram for this question" src="${P.images[q.img]}" />`;
       return h;
     }
     function conciseQuestionExplanation(q) {
@@ -5774,6 +5655,7 @@
     window.deleteQuestionImport = deleteQuestionImport;
     window.restoreQuestionImport = restoreQuestionImport;
     window.permanentlyDeleteQuestionImport = permanentlyDeleteQuestionImport;
+    window.removeAllNon2015Questions = removeAllNon2015Questions;
     window.removePendingQuestionFile = removePendingQuestionFile;
     window.clearPendingQuestionFiles = clearPendingQuestionFiles;
     window.uploadPendingQuestionFiles = uploadPendingQuestionFiles;
@@ -5879,42 +5761,29 @@
     return (c || (e && e.message) || "unknown error");
   }
 
-  // Keep Firestore refreshes away from active gestures and controls. Realtime
-  // data is coalesced; the DOM is never replaced while a user is scrolling,
-  // typing, selecting, or using an open menu/dialog.
-  let __dhLastDirectInteraction = 0;
-  let __dhDeferredRenderTimer = null;
-  let __dhLastRealtimePaint = 0;
-  ["pointerdown", "touchstart", "wheel", "scroll", "keydown", "focusin", "input", "change"].forEach(type => {
-    document.addEventListener(type, () => { __dhLastDirectInteraction = Date.now(); }, { capture:true, passive:true });
-  });
   function renderSoon() {
     clearTimeout(renderTimer);
-    const attemptRender = () => {
+    renderTimer = setTimeout(() => {
       const st = App.st();
       if (st.view === "form") return;
-      const active = document.activeElement;
-      const activeControl = active && (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(active.tagName) || active.isContentEditable);
-      const interactiveOpen = document.querySelector('.attach-pop.open, .menu-drawer.open, .notif-panel.open, .modal-backdrop, .dh-import-modal-backdrop, #studentMenu, [role="listbox"][aria-expanded="true"], details[open]');
-      const now = Date.now();
-      const withinGesture = now - __dhLastDirectInteraction < 2200;
-      const paintTooSoon = now - __dhLastRealtimePaint < 1800;
-      if (document.hidden) return;
-      if (activeControl || interactiveOpen || withinGesture || paintTooSoon) {
-        clearTimeout(__dhDeferredRenderTimer);
-        __dhDeferredRenderTimer = setTimeout(attemptRender, 700);
-        return;
-      }
-      __dhLastRealtimePaint = Date.now();
+      const a = document.activeElement;
+      // Realtime snapshots can arrive while a student is choosing CBT filters.
+      // Do not replace the whole form (which causes blinking and resets native selects).
+      if (st.view === "student-cbt" && !st.activeCbt && a && (a.id === "cbtSubject" || a.id === "cbtTopic" || a.id === "cbtSubtopicTrigger" || a.closest?.("#cbtSubtopicMenu"))) return;
+      const keep = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id
+        ? { id:a.id, value:a.value, start:a.selectionStart, end:a.selectionEnd, type:a.type }
+        : null;
       App.render();
-    };
-    // Coalesce bursts of initial Firestore snapshots into one paint.
-    renderTimer = setTimeout(attemptRender, 450);
+      // Preserve a message draft/cursor while refreshing the chat and notification bell.
+      if (keep) {
+        const next = document.getElementById(keep.id);
+        if (next) {
+          if (keep.type !== 'file' && keep.type !== 'checkbox' && keep.type !== 'radio') next.value = keep.value;
+          try { next.focus({preventScroll:true}); if (typeof keep.start === 'number' && next.setSelectionRange) next.setSelectionRange(keep.start, keep.end); } catch {}
+        }
+      }
+    }, 35);
   }
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") renderSoon();
-  });
 
   function desired() {
     const s = App.st();
@@ -6056,24 +5925,8 @@
     synced.chat[key] = j;
     const arr = s.privateChats[data.sname] || (s.privateChats[data.sname] = []);
     const i = arr.findIndex((m) => m.id === data.msg.id);
-    const incoming = i < 0 && data.msg && ((role === 'admin' && data.msg.senderRole === 'Student') || (role === 'student' && data.msg.senderRole === 'Admin'));
     if (i >= 0) arr[i] = data.msg; else arr.push(data.msg);
     arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-    if (incoming && data.msg.ts && Date.now() - data.msg.ts < 10 * 60 * 1000) {
-      const notifId = 'chat-notif-' + data.msg.id;
-      if (!(s.notifications || []).some(n => n.id === notifId)) {
-        const notice = { id:notifId, to:role === 'admin' ? 'Admin' : me, kind:'message',
-          title:role === 'admin' ? `New message from ${data.sname}` : 'New message from Admin',
-          text:data.msg.text || 'You received a private chat attachment.',
-          target:{ view:role === 'admin' ? 'admin-private-chat' : 'student-private-chat', student:data.sname },
-          ts:data.msg.ts || Date.now(), read:false };
-        s.notifications.unshift(notice);
-        if (s.notifications.length > 300) s.notifications.length = 300;
-        showSystemNotification(notice);
-        // Persist the fallback with the same ID used by the sender's normal alert.
-        window.cloud?.writeNotification?.(notice).catch(e => console.warn('Chat fallback notification sync failed:', e));
-      }
-    }
   }
 
   function applyFlat(kind, id, data, removed) {
@@ -6096,13 +5949,9 @@
       if (!removed) s.qaPosts.push(data);
       s.qaPosts.sort((a, b) => (Number(String(b.id).replace(/\D/g, "")) || 0) - (Number(String(a.id).replace(/\D/g, "")) || 0));
     } else if (kind === "questions") {
-      s.customQuestions = (s.customQuestions || []).filter((q) => q.question?.id !== id);
-      if (!removed && data?.question && String(data.question.explanation || '').trim() && !String(data.question.id || '').includes('pq2015')) {
-        s.customQuestions.push(data);
-      } else if (!removed && role === 'admin' && db) {
-        // Remove legacy cloud records that do not meet the explanation requirement.
-        deleteDoc(doc(db, 'questions', id)).catch(e => console.warn('Could not remove an ineligible legacy question:', e));
-      }
+      s.customQuestions = (s.customQuestions || []).filter((q) => q.question.id !== id);
+      if (!removed) s.customQuestions.push(data);
+      App.rebuild();
     }
     return true;
   }
@@ -6121,31 +5970,17 @@
   }
 
   function listen(q, handler) {
-    unsubs.push(onSnapshot(q, (snap) => {
+    unsubs.push(onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
       window.__applyingRemote = true;
-      let shouldRender = true;
-      try {
-        const result = handler(snap);
-        if (result === false) shouldRender = false;
-        else App.saveLocal();
-      } finally { window.__applyingRemote = false; }
-      pill("Synced ✓", true);
-      if (shouldRender) renderSoon();
+      try { handler(snap); App.saveLocal(); } finally { window.__applyingRemote = false; }
+      pill("Synced ✓", true); renderSoon();
     }, (e) => { console.warn("Firestore realtime listener failed:", e); pill("Sync problem", false); }));
   }
   // Process local pending changes too. Firestore's own listener then reconciles
   // them with the server acknowledgement; ignoring pending snapshots could leave
   // the UI waiting for a later unrelated refresh.
-  const changes = (snap, fn) => {
-    let changed = false;
-    snap.docChanges().forEach((c) => { if (fn(c, c.type === "removed") !== false) changed = true; });
-    return changed;
-  };
-  const flat = (kind) => (snap) => {
-    const changed = changes(snap, (c, rm) => applyFlat(kind, c.doc.id, c.doc.data(), rm));
-    if (changed && kind === "questions") App.rebuild();
-    return changed;
-  };
+  const changes = (snap, fn) => snap.docChanges().forEach((c) => fn(c, c.type === "removed"));
+  const flat = (kind) => (snap) => changes(snap, (c, rm) => applyFlat(kind, c.doc.id, c.doc.data(), rm));
 
   function stop() { startToken++; unsubs.forEach((u) => { try { u(); } catch {} }); unsubs = []; role = null; me = null; adminStudentsLoaded = false; adminStudentsSnapshotReady = false; deletedSnapshotReady = false; }
 
@@ -6229,40 +6064,9 @@
     start, stop, schedulePush,
     explain,
     async studentExists(name) { return !!(await this.fetchStudent(name)); },
-    async registerStudent(record) {
-      await authSoft();
-      if (!db || lastAuthError) throw (lastAuthError || new Error("Firebase is not connected."));
-      const id = slug(record.name);
-      const profileRef = doc(db, "students", id);
-      const existing = await getDocFromServer(profileRef);
-      if (existing.exists()) return false;
-      const deleted = await getDocFromServer(doc(db, "deletedStudents", id));
-      if (deleted.exists()) throw new Error("This name belongs to a deleted account. Ask the administrator to restore it.");
-      await setDoc(profileRef, clean(profVal(record)), { merge: false });
-      const confirmed = await getDocFromServer(profileRef);
-      if (!confirmed.exists() || String(confirmed.data().name || "").trim().toLowerCase() !== String(record.name || "").trim().toLowerCase()) {
-        throw new Error("The server did not confirm the new student profile.");
-      }
-      return true;
-    },
     async fetchStudent(name) {
-      const id = slug(name); let lastError;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          await Promise.race([ensureAuth(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('Authentication timed out'), { code:'auth/timeout' })), 5000))]);
-          lastAuthError = null;
-          const profile = await Promise.race([getDocFromServer(doc(db, 'students', id)), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('Student lookup timed out'), { code:'unavailable' })), 5500))]);
-          if (profile.exists()) return profile.data();
-          const deleted = await Promise.race([getDocFromServer(doc(db, 'deletedStudents', id)), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('Account lookup timed out'), { code:'unavailable' })), 5500))]);
-          return deleted.exists() ? { __deletedStudent:true, name:deleted.data().name || name } : null;
-        } catch (e) {
-          lastError = e; lastAuthError = e;
-          const code = e?.code || '';
-          if (attempt === 1 || (!/unavailable|deadline-exceeded|network|timeout|auth\//i.test(code) && !/network|timeout|offline/i.test(e?.message || ''))) break;
-          await new Promise(resolve => setTimeout(resolve, 450 * (attempt + 1)));
-        }
-      }
-      throw lastError || new Error('Could not verify student account.');
+      const work = (async () => { await authSoft(); const id = slug(name); const s = await getDocFromServer(doc(db, "students", id)); if (s.exists()) return s.data(); const gone = await getDocFromServer(doc(db, "deletedStudents", id)); return gone.exists() ? { __deletedStudent: true, name: gone.data().name || name } : null; })();
+      return Promise.race([work, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { code: lastAuthError ? (lastAuthError.code || "auth/timeout") : "auth/timeout" })), 6000))]);
     },
     async softDeleteStudent(name, localArchive) {
       await authSoft(); const id = slug(name); const ref = doc(db, 'students', id); const snap = await getDocFromServer(ref);
@@ -6278,19 +6082,12 @@
       await deleteDoc(ref);
     },
     async hardDeleteStudent(name) {
-      await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
-      const id=slug(name);
-      // Delete chat documents in bounded batches to avoid slow one-request-per-message deletion.
+      await authSoft(); const id=slug(name);
+      // Remove chat subcollection documents before removing the archived account.
       const chats=await getDocs(collection(db,'students',id,'chat'));
-      for(let offset=0; offset<chats.docs.length; offset+=450){
-        const batch=writeBatch(db);
-        chats.docs.slice(offset,offset+450).forEach(chatDoc=>batch.delete(chatDoc.ref));
-        await batch.commit();
-      }
-      const batch=writeBatch(db);
-      batch.delete(doc(db,'students',id));
-      batch.delete(doc(db,'deletedStudents',id));
-      await batch.commit();
+      for(const chatDoc of chats.docs) await deleteDoc(chatDoc.ref);
+      await deleteDoc(doc(db,'students',id));
+      await deleteDoc(doc(db,'deletedStudents',id));
     },
     async updateStudentPin(name, pinHash) { await authSoft(); if (lastAuthError) throw lastAuthError; await setDoc(doc(db, 'students', slug(name)), { pinHash }, { merge:true }); },
     async setUpdateRequired(required) { await authSoft(); await setDoc(doc(db, 'appControl', 'updates'), { required: !!required, updatedAt: Date.now(), message: 'A new version of Destiny Helper is available. Please update before continuing.' }, { merge: true }); },
@@ -6307,16 +6104,12 @@
       return true;
     },
     async writeNotification(notification) {
-      if (!db) throw new Error('Firebase is not connected.');
-      await ensureAuth();
+      await authSoft();
+      if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
       const value = clean(notification);
-      const ref = doc(db, 'notifs', value.id);
-      let lastError;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try { await setDoc(ref, value); synced.notifs[value.id] = sj(value); return true; }
-        catch (e) { lastError = e; if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 500)); }
-      }
-      throw lastError || new Error('Notification could not be saved.');
+      await setDoc(doc(db, 'notifs', value.id), value);
+      synced.notifs[value.id] = sj(value);
+      return true;
     },
     async saveQuestionImportBatches(active=[], deleted=[]) {
       await authSoft();
@@ -6351,35 +6144,22 @@
     },
     async updateClassroomExam(examId, patch) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); await setDoc(doc(db,'classroomExams',examId), clean(patch), { merge:true }); },
     async updateClassroomSubmission(examId, studentName, patch) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); const id=examId+'__'+classroomSlug(studentName); await setDoc(doc(db,'classroomSubmissions',id), clean({examId,studentName,...patch}), {merge:true}); },
-    async deleteClassroomExam(examId) {
-      await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
-      const snap=await getDocs(query(collection(db,'classroomSubmissions'),where('examId','==',examId)));
-      // Firestore permits at most 500 writes per batch; keep a safety margin.
-      for(let offset=0; offset<snap.docs.length; offset+=450){
-        const batch=writeBatch(db);
-        snap.docs.slice(offset,offset+450).forEach(item=>batch.delete(item.ref));
-        await batch.commit();
-      }
-      const finalBatch=writeBatch(db);
-      finalBatch.delete(doc(db,'classroomAnswerKeys',examId));
-      finalBatch.delete(doc(db,'classroomExams',examId));
-      await finalBatch.commit();
-      return snap.size;
-    },
+    async deleteClassroomExam(examId) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); const snap=await getDocs(query(collection(db,'classroomSubmissions'),where('examId','==',examId))); for(const d of snap.docs) await deleteDoc(d.ref); await deleteDoc(doc(db,'classroomAnswerKeys',examId)); await deleteDoc(doc(db,'classroomExams',examId)); },
     async saveClassroomLeaderboards(items, deletedItems=[]) { await authSoft(); if(!db||lastAuthError) throw (lastAuthError||new Error('Firebase is not connected.')); await setDoc(doc(db,'adminData','classroomLeaderboards'), { items:clean(items||[]), deletedItems:clean(deletedItems||[]), updatedAt:Date.now() }, {merge:true}); },
     async savePublishedLeaderboards(items, deletedItems=[]) { await authSoft(); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), deletedItems: clean(deletedItems || []), updatedAt: Date.now() }, { merge:true }); },
     async uploadAttachments(files) {
       // Keep Firebase sign-in for the portal's existing identity/session flow.
       await authSoft();
       if (!auth?.currentUser) throw new Error('Your portal session is not ready. Please refresh and sign in again.');
-      const uid = auth.currentUser.uid;
-      const validFiles = files.filter(file => file instanceof File);
-      validFiles.forEach(file => { if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name} is larger than the 50 MB per-file limit.`); });
-      // Upload a small group concurrently while retaining the user's attachment order.
-      const uploadOne = async (file) => {
+      const uid = auth.currentUser.uid, out = [];
+      for (const file of files) {
+        if (!(file instanceof File)) continue;
+        if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name} is larger than the 50 MB per-file limit.`);
         const safe = String(file.name || 'file').normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'file';
         const path = `uploads/${uid}/${Date.now()}-${crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)}-${safe}`;
-        const { error } = await supabase.storage.from(SUPABASE_BUCKET).upload(path, file, { cacheControl:'3600', contentType:file.type || 'application/octet-stream', upsert:false });
+        const { error } = await supabase.storage.from(SUPABASE_BUCKET).upload(path, file, {
+          cacheControl: '3600', contentType: file.type || 'application/octet-stream', upsert: false
+        });
         if (error) {
           console.error('Supabase Storage upload error:', error);
           const msg = error.message || 'Unknown Supabase Storage error';
@@ -6390,11 +6170,9 @@
         }
         const { data } = supabase.storage.from(SUPABASE_BUCKET).getPublicUrl(path);
         if (!data?.publicUrl) throw new Error(`Upload completed for ${file.name}, but Supabase did not return a public file URL.`);
-        return { name:file.name, type:file.type || 'application/octet-stream', size:file.size, url:data.publicUrl, storagePath:path, storageProvider:'supabase' };
-      };
-      const results = [];
-      for (let i=0; i<validFiles.length; i+=3) results.push(...await Promise.all(validFiles.slice(i,i+3).map(uploadOne)));
-      return results;
+        out.push({ name: file.name, type: file.type || 'application/octet-stream', size: file.size, url: data.publicUrl, storagePath: path, storageProvider: 'supabase' });
+      }
+      return out;
     },
     adopt(data) { applyStudentDoc(slug(data.name), data); App.saveLocal(); },
     async savePushSubscription(subscription) {
