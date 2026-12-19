@@ -1195,6 +1195,8 @@
     .classroom-review-item{padding:14px 0;border-bottom:1px solid var(--border)}.classroom-review-item:last-child{border-bottom:0}
     @media(max-width:600px){.classroom-student-list{grid-template-columns:1fr}.classroom-monitor th,.classroom-monitor td{padding:10px;font-size:.86rem}}
 
+    .calc-grid .calc-key { touch-action: manipulation; pointer-events: auto; position: relative; z-index: 6; }
+    #cbtCalculator { pointer-events: auto; }
 </style>
 </head>
 <body>
@@ -3370,7 +3372,7 @@
         if (!prompt) continue;
         const key = prompt.length > 115 ? prompt.slice(0, 112) + '…' : prompt;
         if (!concepts.some(x => x.prompt === key) && (explanation || concepts.length < 8)) {
-          concepts.push({ prompt:key, explanation, options:(q.options || []).slice(0,4) });
+          concepts.push({ prompt:key, explanation, options:(q.options || []).slice(0,4), correctIndex:q.correctIndex, question:q });
         }
         if (concepts.length >= 12) break;
       }
@@ -3380,10 +3382,10 @@
       const intro = `<div class="lb lb-intro"><span class="lb-ic">📘</span><p>This study guide is for <b>${subtopicName}</b> in ${topicName} (${subjectName}). Work through the learning points, study the examples drawn from this subtopic's question bank, then attempt the practice questions. A lesson is a learning aid; use your prescribed JAMB texts and class notes alongside it.</p></div>`;
       const keyPoints = concepts.filter(x => x.explanation).slice(0,8);
       const points = keyPoints.length
-        ? `<div class="lb lb-keys"><h3>🔑 Key ideas from this subtopic</h3><ul>${keyPoints.map(x=>`<li><b>${escapeHtml(x.prompt)}</b><br>${escapeHtml(x.explanation)}</li>`).join('')}</ul></div>`
+        ? `<div class="lb lb-keys"><h3>🔑 Key ideas from this subtopic</h3><ul>${keyPoints.map(x=>`<li><b>${escapeHtml(x.prompt)}</b><br>${buildDetailedQuestionExplanation(x.question||{prompt:x.prompt,options:x.options,correctIndex:x.correctIndex,explanation:x.explanation})}</li>`).join('')}</ul></div>`
         : `<div class="lb lb-tip"><span class="lb-ic">🧭</span><p>The question bank for this subtopic does not yet contain written explanations. Review the topic in your recommended textbook, then use the practice questions to identify areas that need revision.</p></div>`;
       const examples = concepts.length
-        ? `<div class="lb lb-table"><h3>📝 Guided question review</h3><p class="muted">Use these as worked-revision prompts. Try answering each one before opening the explanation.</p>${concepts.slice(0,8).map((x,i)=>`<details class="note-item"><summary><b>Example ${i+1}:</b> ${escapeHtml(x.prompt)}</summary>${x.options.length?`<p class="muted">Options: ${x.options.map((o,j)=>`${String.fromCharCode(65+j)}. ${escapeHtml(o)}`).join(' · ')}</p>`:''}<p class="mt-1">${x.explanation?escapeHtml(x.explanation):'Check the relevant section in your textbook and explain why the correct option is best.'}</p></details>`).join('')}</div>` : '';
+        ? `<div class="lb lb-table"><h3>📝 Guided question review</h3><p class="muted">Use these as worked-revision prompts. Try answering each one before opening the explanation.</p>${concepts.slice(0,8).map((x,i)=>`<details class="note-item"><summary><b>Example ${i+1}:</b> ${escapeHtml(x.prompt)}</summary>${x.options.length?`<p class="muted">Options: ${x.options.map((o,j)=>`${String.fromCharCode(65+j)}. ${escapeHtml(o)}`).join(' · ')}</p>`:''}<div class="mt-1">${x.explanation?buildDetailedQuestionExplanation(x.question||{prompt:x.prompt,options:x.options,correctIndex:x.correctIndex,explanation:x.explanation}):'Explanation not provided for this question.'}</div></details>`).join('')}</div>` : '';
       const method = `<div class="lb lb-steps"><h3>✅ How to study this subtopic</h3><ol><li><span class="step-n">1</span><span>Read the topic heading and identify the main terms, principles, formulae or processes.</span></li><li><span class="step-n">2</span><span>Write short definitions in your own words and note important units, symbols and exceptions where relevant.</span></li><li><span class="step-n">3</span><span>Work through the guided question review and explain each answer without looking.</span></li><li><span class="step-n">4</span><span>Attempt the practice questions and revisit any concept you missed.</span></li></ol></div>`;
       const tip = `<div class="lb lb-tip"><span class="lb-ic">🎯</span><p><b>JAMB strategy:</b> Pay attention to the exact wording of questions, distinguish closely related terms, check units in calculations, and avoid choosing an option merely because it contains a familiar keyword.</p></div>`;
       return `${intro}${keyPoints.length?points:''}${examples}${method}${tip}`;
@@ -4426,7 +4428,32 @@
     }
     function finalizeExpiredClassroomSubmissions(){if(state.portal!=='admin')return;(state.classroomSubmissions||[]).filter(s=>s.status==='in_progress'&&Number(s.endsAt)>0&&Number(s.endsAt)<=Date.now()).forEach(s=>{const ex=classroomExamById(s.examId);if(ex)submitClassroomExam(true,ex,s);});}
     function renderClassroomStudentExams(){const name=state.currentStudent?.name;const exams=(state.classroomExams||[]).filter(e=>!e.deletedAt&&(e.assignedStudentNames||[]).includes(name));if(state.activeClassroomCbt)return renderActiveClassroomExam();return `<div class="card"><h2>🏫 Classroom Examinations</h2><p class="muted">These examinations are assigned by your admin and are separate from your normal CBT history.</p>${exams.length?exams.map(ex=>{const sub=classroomSubmission(ex.id,name);const status=sub?.status||'assigned';return `<div class="note-item" id="classroom-exam-${ex.id}"><div class="qa-top"><b>${escapeHtml(ex.title)}</b><span class="badge">${status==='in_progress'?'In progress':status==='submitted'?'Submitted':'Not started'}</span></div><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · ${escapeHtml(ex.createdLabel||'')}</p>${status==='assigned'?'<div class="lb lb-tip mt-1"><b>Before you start:</b><ul style="padding-left:1.2rem;margin-top:6px"><li>Your timer starts only when you press Start Examination.</li><li>You cannot pause the timer after starting.</li><li>You can move between questions and change your answers.</li><li>Unanswered questions count as incorrect.</li></ul></div>':''}${status==='submitted'?`<p><b>Submitted.</b> ${ex.publishedLeaderboard?'Your result and correction are now available.':'Your score and explanations will appear after the admin publishes the leaderboard.'}</p>${ex.publishedLeaderboard?`<button class="btn btn-outline btn-sm" onclick="state.viewingClassroomLeaderboard=classroomExamById('${ex.id}').publishedLeaderboard;setView('student-leaderboard')">View published leaderboard</button>${renderClassroomStudentResult(ex,sub)}`:''}`:`<button class="btn btn-primary" onclick="startAssignedClassroomExam('${ex.id}')">${status==='in_progress'?'Resume Examination':'Start Examination'}</button>`}</div>`}).join(''):'<p class="muted">No classroom examinations have been assigned to you.</p>'}</div>`;}
-    function renderActiveClassroomExam(){const a=state.activeClassroomCbt;if(!a)return '';const left=Math.max(0,Math.ceil((a.endsAt-Date.now())/1000));const q=a.questions[a.index]||a.questions[0];const nav=a.questions.map((x,i)=>`<button class="cbt-question-box ${i===a.index?'current':''} ${a.answers[x.id]!==undefined?'answered':''}" onclick="classroomGo(${i})">${i+1}</button>`).join('');return `<div class="card"><div class="qa-top"><span class="badge">ASSIGNED CLASSROOM CBT · ${escapeHtml(a.subjectName)}</span><strong id="classroomClock">⏱ ${String(Math.floor(left/60)).padStart(2,'0')}:${String(left%60).padStart(2,'0')}</strong></div><div class="btn-row mt-1"><button class="btn btn-outline btn-sm" onclick="toggleCbtCalculator()">🧮 Calculator</button></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${a.index+1}/${a.questions.length}</div><div class="stat-lbl">Question</div></div><div class="stat-box"><div class="stat-val">${Object.keys(a.answers).length}</div><div class="stat-lbl">Answered</div></div><div class="stat-box"><div class="stat-val">${a.questions.length-Object.keys(a.answers).length}</div><div class="stat-lbl">Unanswered</div></div></div><h2 class="mt-2">Question ${a.index+1}</h2><h3 class="mt-1" style="white-space:pre-line">${fmtQ(q.prompt)}</h3>${qContext(q)}${q.options.map((o,i)=>`<button class="option-btn ${a.answers[q.id]===i?'selected':''}" onclick="classroomAnswer(${i})"><span><b>${String.fromCharCode(65+i)}.</b> ${escapeHtml(o)}</span></button>`).join('')}<div class="btn-row mt-2"><button class="btn btn-outline" onclick="classroomGo(${Math.max(0,a.index-1)})" ${a.index===0?'disabled':''}>← Previous</button><button class="btn btn-primary" onclick="classroomGo(${Math.min(a.questions.length-1,a.index+1)})" ${a.index===a.questions.length-1?'disabled':''}>Next →</button><button class="btn btn-danger" onclick="if(confirm('Submit this classroom examination? Unanswered questions count as incorrect.'))submitClassroomExam(false)">Submit Examination</button></div><h3 class="mt-2">Question Navigator</h3><div class="cbt-question-grid">${nav}</div><div id="cbtCalculator" class="card" style="display:none;margin-top:12px;border:2px solid var(--primary);max-width:340px"><div class="qa-top"><b>JAMB Basic Calculator</b><button class="btn btn-outline btn-sm" onclick="toggleCbtCalculator(false)">✕ Close</button></div><input id="cbtCalcDisplay" value="0" readonly style="width:100%;font-size:1.6rem;text-align:right;padding:12px;margin-bottom:8px"><div class="calc-grid">${['C','⌫','(',')','7','8','9','÷','4','5','6','×','1','2','3','−','0','00','.','='].map(k=>`<button class="btn btn-outline calc-key" onclick="cbtCalcKey('${k}')">${k}</button>`).join('')}</div></div></div>`;}
+    function renderActiveClassroomExam(){
+      const a=state.activeClassroomCbt;if(!a)return '';
+      const left=Math.max(0,Math.ceil((a.endsAt-Date.now())/1000));
+      const q=a.questions[a.index]||a.questions[0];
+      const nav=a.questions.map((x,i)=>`<button type="button" class="cbt-question-box ${i===a.index?'current':''} ${a.answers[x.id]!==undefined?'answered':''}" onclick="classroomGo(${i})">${i+1}</button>`).join('');
+      return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-cbt')">CBT Centre</span><span>/</span><span>Assigned Examination</span></div>
+      <div class="card">
+        <div class="qa-top">
+          <span class="badge">ASSIGNED CLASSROOM CBT · ${escapeHtml(a.subjectName)}</span>
+          <div class="btn-row" style="align-items:center;gap:12px">
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleCbtCalculator()" aria-controls="cbtCalculator" aria-expanded="false">🧮 Calculator</button>
+            <strong id="classroomClock" style="font-size:1.2rem;color:${left<60?'var(--danger)':'var(--primary)'}">⏱ ${String(Math.floor(left/60)).padStart(2,'0')}:${String(left%60).padStart(2,'0')}</strong>
+          </div>
+        </div>
+        <div id="cbtCalculator" data-cbt-calculator="assigned" class="card" style="display:none;margin-top:12px;border:2px solid var(--primary);max-width:340px;position:relative;z-index:5;pointer-events:auto">
+          <div class="qa-top"><b>JAMB Basic Calculator</b><button type="button" class="btn btn-outline btn-sm" onclick="toggleCbtCalculator(false)">✕ Close</button></div>
+          <input id="cbtCalcDisplay" value="0" readonly aria-label="Calculator display" style="width:100%;font-size:1.6rem;text-align:right;padding:12px;margin-bottom:8px">
+          <div class="calc-grid">${['C','⌫','(',')','7','8','9','÷','4','5','6','×','1','2','3','−','0','00','.','='].map(k=>`<button type="button" class="btn btn-outline calc-key" data-calc-key="${k}" onclick="cbtCalcKey('${k}');event.stopPropagation()">${k}</button>`).join('')}</div>
+        </div>
+        <div class="stat-grid"><div class="stat-box"><div class="stat-val">${a.index+1}/${a.questions.length}</div><div class="stat-lbl">Question</div></div><div class="stat-box"><div class="stat-val">${Object.keys(a.answers).length}</div><div class="stat-lbl">Answered</div></div><div class="stat-box"><div class="stat-val">${a.questions.length-Object.keys(a.answers).length}</div><div class="stat-lbl">Unanswered</div></div></div>
+        <h2 class="mt-2">Question ${a.index+1}</h2><h3 class="mt-1" style="white-space:pre-line">${fmtQ(q.prompt)}</h3>${qContext(q)}
+        ${q.options.map((o,i)=>`<button type="button" class="option-btn ${a.answers[q.id]===i?'selected':''}" onclick="classroomAnswer(${i})"><span><b>${String.fromCharCode(65+i)}.</b> ${escapeHtml(o)}</span></button>`).join('')}
+        <div class="btn-row mt-2"><button type="button" class="btn btn-outline" onclick="classroomGo(${Math.max(0,a.index-1)})" ${a.index===0?'disabled':''}>← Previous</button><button type="button" class="btn btn-primary" onclick="classroomGo(${Math.min(a.questions.length-1,a.index+1)})" ${a.index===a.questions.length-1?'disabled':''}>Next →</button><button type="button" class="btn btn-danger" onclick="if(confirm('Submit this classroom examination? Unanswered questions count as incorrect.'))submitClassroomExam(false)">Submit Examination</button></div>
+        <h3 class="mt-2">Question Navigator</h3><div class="cbt-question-grid">${nav}</div>
+      </div>`;
+    }
     function renderWeeklyAdminPanel(){
       const w=weekBounds(), rows=weeklyRows(), pubs=(state.publishedLeaderboards||[]).slice().sort((a,b)=>(b.publishedAt||0)-(a.publishedAt||0));
       return `<div class="card"><div class="qa-top"><div><h2>🏆 Weekly Leaderboard</h2><p class="muted">Week: ${escapeHtml(w.label)} · Scores remain private until published.</p></div><span class="badge">${rows.length} participants</span></div><p class="muted">Ranking uses average accuracy (65%), completion of up to four subjects (20%), question volume (10%) and topic coverage (5%).</p><div class="btn-row mt-1"><button class="btn btn-admin" onclick="publishWeeklyLeaderboard()">Publish this week's results &amp; explanations</button></div></div>
@@ -4457,9 +4484,20 @@
       rows.forEach((r,i)=>{const y=330+i*rowH;x.fillStyle=i%2?'#fff':'#e7edff';x.fillRect(45,y-34,1410,rowH-8);x.fillStyle='#15213b';x.font='bold 22px Arial';x.fillText(String(r.rank),70,y);x.font='22px Arial';x.fillText(r.name.slice(0,28),170,y);x.font='bold 24px Arial';x.fillText(String(r.score),690,y);x.font='16px Arial';(r.subjectBreakdown||[]).slice(0,4).forEach((sub,j)=>x.fillText(sub.subjectName+': '+sub.score+'%',850,y-18+j*19));x.font='22px Arial';x.fillText(r.avg+'%',1350,y);});
       const a=document.createElement('a');a.download='Destiny-Helper-Weekly-Leaderboard.png';a.href=c.toDataURL('image/png');a.click();
     }
-    // Basic four-function calculator, available only inside an active CBT.
-    function toggleCbtCalculator(force){const el=document.getElementById('cbtCalculator');if(!el)return;el.style.display=force===false?'none':el.style.display==='none'?'block':'none';}
-    function cbtCalcKey(k){const d=document.getElementById('cbtCalcDisplay');if(!d)return;let v=d.value||'0';if(k==='C'){d.value='0';return;}if(k==='⌫'){d.value=v.length>1?v.slice(0,-1):'0';return;}if(k==='='){try{const safe=v.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-');if(!/^[0-9+*/(). -]+$/.test(safe))throw 0;const n=Function('"use strict";return ('+safe+')')();d.value=Number.isFinite(n)?String(Math.round(n*1e8)/1e8):'Error';}catch{d.value='Error';}return;}d.value=(v==='0'&&/[0-9]/.test(k))?k:v+k;}
+    // Shared calculator controls for normal and assigned CBT.
+    function toggleCbtCalculator(force){
+      const el=document.getElementById('cbtCalculator');if(!el)return;
+      const open=force===true||(force!==false&&el.style.display==='none');
+      el.style.display=open?'block':'none';
+      const trigger=document.querySelector('[aria-controls=\"cbtCalculator\"]');if(trigger)trigger.setAttribute('aria-expanded',String(open));
+    }
+    function cbtCalcKey(k){
+      const d=document.getElementById('cbtCalcDisplay');if(!d)return;let v=d.value||'0';
+      if(k==='C'){d.value='0';return;}
+      if(k==='⌫'){d.value=v.length>1?v.slice(0,-1):'0';return;}
+      if(k==='='){try{const safe=v.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-');if(!/^[0-9+*/(). -]+$/.test(safe))throw new Error('Invalid expression');const n=Function('\"use strict\";return ('+safe+')')();d.value=Number.isFinite(n)?String(Math.round(n*1e8)/1e8):'Error';}catch{d.value='Error';}return;}
+      d.value=(v==='0'&&/[0-9]/.test(k))?k:v+k;
+    }
     // Attachments are uploaded to Supabase Storage; previews appear before sending.
     function toggleAttachMenu(id, event){if(event)event.stopPropagation();document.querySelectorAll('.attach-pop.open').forEach(el=>{if(el.id!==id)el.classList.remove('open');});document.getElementById(id)?.classList.toggle('open');}
     function pickAttachment(id,accept){const el=document.getElementById(id);if(el){el.accept=accept||'';el.click();}}
@@ -5496,29 +5534,37 @@
       return h;
     }
     function conciseQuestionExplanation(q) {
-      let explanation = String(q?.explanation || '').replace(/^\uFEFF/, '').trim();
-      // Remove generic coaching/filler, but preserve formulae and every working step.
-      explanation = explanation
-        .replace(/^\s*(?:your answer|correct answer|answer)\s*[:：-][^\r\n]*(?:\r?\n|$)/gim, '')
-        .replace(/^\s*(?:right answer\s*[—-]?\s*explanation|wrong answer\s*[—-]?\s*explanation|explanation)\s*[:：-]?\s*/i, '')
-        .replace(/^\s*(?:correct|incorrect)\s*[:：-][^\r\n]*(?:\r?\n|$)/gim, '')
-        .replace(/^\s*the correct answer is [“\"'][^”\"']+[”\"']\.?\s*/i, '')
-        .replace(/for a (?:physics|mathematics|maths|chemistry|biology|english) question,[^.!?]*[.!?]\s*/ig, '')
-        .replace(/compare the wording of this option[^.!?]*[.!?]\s*/ig, '')
-        .replace(/read the question carefully[^.!?]*[.!?]\s*/ig, '')
-        .replace(/\n{3,}/g, '\n\n').trim();
-      if (!explanation) return '';
-      const isWorkedSolution = /(?:formula|substitut|step\s*\d|therefore|hence|=|×|÷|\b(?:calculate|solve|determine)\b|\d+\s*[/×÷+−-]\s*\d+)/i.test(explanation);
-      if (isWorkedSolution) return explanation; // retain formula, substitutions and final working.
-      const sentences = explanation.match(/[^.!?]+(?:[.!?]+|$)/g) || [explanation];
-      return sentences.slice(0, 2).join(' ').trim();
+      let explanation=String(q?.explanation||'').replace(/^\uFEFF/,'').trim();
+      if(!explanation)return '';
+      explanation=explanation
+        .replace(/\r/g,'')
+        .replace(/^\s*(?:right answer\s*[—-]?\s*explanation|wrong answer\s*[—-]?\s*explanation|explanation)\s*[:：-]?\s*/i,'')
+        .replace(/^\s*(?:your answer|correct answer|answer)\s*[:：-]\s*[^\n]*(?:\n|$)/gim,'')
+        .replace(/^\s*(?:correct|incorrect)\s*[:：-]\s*[^\n]*(?:\n|$)/gim,'')
+        .replace(/^\s*the correct answer is\s*[“"'][^”"']+[”"']\.?\s*/i,'')
+        .replace(/for a (?:physics|mathematics|maths|chemistry|biology|english) question,\s*[^.!?]*[.!?]\s*/ig,'')
+        .replace(/compare the wording of this option[^.!?]*[.!?]\s*/ig,'')
+        .replace(/rather than choosing an option[^.!?]*[.!?]\s*/ig,'')
+        .replace(/read the question carefully[^.!?]*[.!?]\s*/ig,'')
+        .replace(/identify the physical quantity or principle being tested[^.!?]*[.!?]\s*/ig,'')
+        .replace(/check whether the result is physically reasonable[^.!?]*[.!?]\s*/ig,'')
+        .replace(/\n{3,}/g,'\n\n').trim();
+      if(!explanation)return '';
+      // If the source contains a calculation, formula, substitution or numbered working,
+      // preserve every meaningful step instead of truncating it to two sentences.
+      const calculation=/\b(?:formula|substitut(?:e|ing|ion)|step\s*\d|therefore|hence|calculate|calculation|solve|working)\b|[=×÷]|\d+\s*[+−*/]\s*\d+/i.test(explanation);
+      if(calculation)return explanation;
+      // For theory, keep the definition and its direct relevance; remove repeated wording.
+      const sentences=(explanation.match(/[^.!?]+(?:[.!?]+|$)/g)||[explanation]).map(x=>x.trim()).filter(Boolean);
+      const unique=[];for(const sentence of sentences){const key=sentence.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(key&&!unique.some(x=>x.key===key))unique.push({key,text:sentence});}
+      return unique.slice(0,2).map(x=>x.text).join(' ').trim();
     }
     function buildDetailedQuestionExplanation(q) {
-      const explanation = conciseQuestionExplanation(q);
-      if (explanation) return `<p>${escapeHtml(explanation).replace(/\r?\n/g, '<br>')}</p>`;
-      const options = Array.isArray(q?.options) ? q.options : [];
-      const answer = Number.isInteger(q?.correctIndex) ? options[q.correctIndex] : '';
-      return answer ? `<p>${escapeHtml(String(answer).trim())}</p>` : '<p class="muted">No explanation is available for this question yet.</p>';
+      const explanation=conciseQuestionExplanation(q);
+      if(explanation)return `<p>${escapeHtml(explanation).replace(/\r?\n/g,'<br>')}</p>`;
+      const options=Array.isArray(q?.options)?q.options:[];
+      const answer=Number.isInteger(q?.correctIndex)?options[q.correctIndex]:'';
+      return answer?`<p>${escapeHtml(String(answer).trim())}</p>`:'<p class="muted">Explanation not provided for this question.</p>';
     }
 
     function escapeHtml(val) {
