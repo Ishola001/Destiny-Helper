@@ -1,5 +1,5 @@
 // Destiny Helper offline support. Change VERSION whenever you upload a new index.html.
-const VERSION = "dh-v45-cbt-selection-offline-stability";
+const VERSION = "dh-v46-classroom-assigned-cbt-stable-selection";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./questions-2015.js", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
