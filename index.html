@@ -189,7 +189,7 @@
       width: 100%;
       min-height: calc(100vh - 56px);
       min-height: calc(100dvh - 56px);
-      touch-action: pan-y;
+      touch-action: auto;
       max-width: 1080px;
       margin: 0 auto;
       padding: clamp(1rem, 3vw, 1.75rem) clamp(0.85rem, 3vw, 1.5rem) 4rem;
@@ -2318,21 +2318,25 @@
       e.preventDefault();
       const nm = (document.getElementById("regName")?.value || "").trim();
       const pin = (document.getElementById("regPin")?.value || "").trim();
-      if (!/^\d{4}$/.test(pin)) { showToast("Choose a 4-digit PIN (numbers only)."); return; }
-      let cloudWarn = "";
-      if (nm && window.cloud && window.cloud.ready) {
-        try {
-          if (await window.cloud.studentExists(nm)) { showToast("That name is already registered. Log in with your PIN instead."); return; }
-        } catch (err) { cloudWarn = window.cloud.explain(err); }
+      if (!/^\\d{4}$/.test(pin)) { showToast("Choose a 4-digit PIN (numbers only)."); return; }
+      if (!window.cloud || !window.cloud.ready) {
+        showToast("Registration could not be verified with the server. Check your internet connection and try again.");
+        return;
+      }
+      try {
+        if (await window.cloud.studentExists(nm)) {
+          showToast("That name is already registered. Log in with your PIN instead.");
+          return;
+        }
+      } catch (err) {
+        showToast("Registration could not be checked with the server: " + window.cloud.explain(err));
+        return;
       }
       window.__pendingPinHash = nm ? await hashPin(nm, pin) : null;
-      handleRegisterFormCore(e);
-      if (cloudWarn && state.currentStudent && state.currentStudent.name === nm) {
-        setTimeout(() => showToast("Registered on this phone only. Online sync problem: " + cloudWarn), 2600);
-      }
+      await handleRegisterFormCore(e);
     }
 
-    function handleRegisterFormCore(e) {
+    async function handleRegisterFormCore(e) {
       e.preventDefault();
       const name = (document.getElementById("regName")?.value || "").trim();
       const department = (document.getElementById("regDepartment")?.value || "").trim();
@@ -2362,6 +2366,18 @@
 
 
       const studentRecord = { name, department, course, subjects: selected, studySeconds: 0, pinHash: window.__pendingPinHash || null };
+      // Confirm the profile is written to Firestore before reporting successful registration.
+      try {
+        if (!window.cloud || !window.cloud.ready) throw new Error("Firebase is not connected.");
+        const created = await window.cloud.registerStudent(studentRecord);
+        if (!created) {
+          showToast("This name is already registered. Please log in instead.");
+          return;
+        }
+      } catch (err) {
+        showToast("Registration was not completed: " + (window.cloud?.explain ? window.cloud.explain(err) : err.message || "Server error") + ". Please try again.");
+        return;
+      }
       const existingIdx = state.registeredStudents.findIndex(
         (s) => s.name.toLowerCase() === name.toLowerCase()
       );
@@ -4509,7 +4525,6 @@
       catch(e){console.error('Classroom submission sync failed',e);showToast('Submission could not sync to Firebase. Keep this page open and retry your connection.');if(a)a.submitted=false;return;}
       state.activeClassroomCbt=null;saveState();render();showToast(auto?'Time is up. Your classroom examination was submitted.':'Classroom examination submitted.');
     }
-    function finalizeExpiredClassroomSubmissions(){if(state.portal!=='admin')return;(state.classroomSubmissions||[]).filter(s=>s.status==='in_progress'&&Number(s.endsAt)>0&&Number(s.endsAt)<=Date.now()).forEach(s=>{const ex=classroomExamById(s.examId);if(ex)submitClassroomExam(true,ex,s);});}
     function renderClassroomStudentExams(){const name=state.currentStudent?.name;const exams=(state.classroomExams||[]).filter(e=>!e.deletedAt&&(e.assignedStudentNames||[]).includes(name));if(state.activeClassroomCbt)return renderActiveClassroomExam();return `<div class="card"><h2>🏫 Classroom Examinations</h2><p class="muted">These examinations are assigned by your admin and are separate from your normal CBT history.</p>${exams.length?exams.map(ex=>{const sub=classroomSubmission(ex.id,name);const status=sub?.status||'assigned';return `<div class="note-item" id="classroom-exam-${ex.id}"><div class="qa-top"><b>${escapeHtml(ex.title)}</b><span class="badge">${status==='in_progress'?'In progress':status==='submitted'?'Submitted':'Not started'}</span></div><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · ${escapeHtml(ex.createdLabel||'')}</p>${status==='assigned'?'<div class="lb lb-tip mt-1"><b>Before you start:</b><ul style="padding-left:1.2rem;margin-top:6px"><li>Your timer starts only when you press Start Examination.</li><li>You cannot pause the timer after starting.</li><li>You can move between questions and change your answers.</li><li>Unanswered questions count as incorrect.</li></ul></div>':''}${status==='submitted'?`<p><b>Submitted.</b> ${ex.publishedLeaderboard?'Your result and correction are now available.':'Your score and explanations will appear after the admin publishes the leaderboard.'}</p>${ex.publishedLeaderboard?`<button class="btn btn-outline btn-sm" onclick="state.viewingClassroomLeaderboard=classroomExamById('${ex.id}').publishedLeaderboard;setView('student-leaderboard')">View published leaderboard</button>${renderClassroomStudentResult(ex,sub)}`:''}`:`<button class="btn btn-primary" onclick="startAssignedClassroomExam('${ex.id}')">${status==='in_progress'?'Resume Examination':'Start Examination'}</button>`}</div>`}).join(''):'<p class="muted">No classroom examinations have been assigned to you.</p>'}</div>`;}
     function renderActiveClassroomExam(){
       const a=state.activeClassroomCbt;if(!a)return '';
@@ -5818,12 +5833,13 @@
     return (c || (e && e.message) || "unknown error");
   }
 
-  // Realtime snapshots must not replace the DOM while a person is scrolling,
-  // tapping a control, opening a menu, selecting a file or composing a message.
-  // Otherwise native selects/popovers are destroyed before the interaction ends.
+  // Keep Firestore refreshes away from active gestures and controls. Realtime
+  // data is coalesced; the DOM is never replaced while a user is scrolling,
+  // typing, selecting, or using an open menu/dialog.
   let __dhLastDirectInteraction = 0;
   let __dhDeferredRenderTimer = null;
-  ["pointerdown", "touchstart", "wheel", "keydown", "focusin"].forEach(type => {
+  let __dhLastRealtimePaint = 0;
+  ["pointerdown", "touchstart", "wheel", "scroll", "keydown", "focusin", "input", "change"].forEach(type => {
     document.addEventListener(type, () => { __dhLastDirectInteraction = Date.now(); }, { capture:true, passive:true });
   });
   function renderSoon() {
@@ -5832,31 +5848,27 @@
       const st = App.st();
       if (st.view === "form") return;
       const active = document.activeElement;
-      const chatTyping = (st.view === "student-private-chat" && active?.id === "studentPrivateInput") ||
-        (st.view === "admin-private-chat" && active?.id === "adminPrivateInput");
-      const interactiveOpen = document.querySelector('.attach-pop.open, .menu-drawer.open, .notif-panel.open, .modal-backdrop, .dh-import-modal-backdrop, #studentMenu');
-      const cbtChoosing = st.view === "student-cbt" && !st.activeCbt && active &&
-        (active.id === "cbtSubject" || active.id === "cbtTopic" || active.id === "cbtSubtopicTrigger" || active.closest?.("#cbtSubtopicMenu"));
-      const withinGesture = Date.now() - __dhLastDirectInteraction < 1100;
-      if (chatTyping || interactiveOpen || cbtChoosing || withinGesture) {
+      const activeControl = active && (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(active.tagName) || active.isContentEditable);
+      const interactiveOpen = document.querySelector('.attach-pop.open, .menu-drawer.open, .notif-panel.open, .modal-backdrop, .dh-import-modal-backdrop, #studentMenu, [role="listbox"][aria-expanded="true"], details[open]');
+      const now = Date.now();
+      const withinGesture = now - __dhLastDirectInteraction < 2200;
+      const paintTooSoon = now - __dhLastRealtimePaint < 1800;
+      if (document.hidden) return;
+      if (activeControl || interactiveOpen || withinGesture || paintTooSoon) {
         clearTimeout(__dhDeferredRenderTimer);
-        __dhDeferredRenderTimer = setTimeout(attemptRender, 350);
+        __dhDeferredRenderTimer = setTimeout(attemptRender, 700);
         return;
       }
-      const keep = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) && active.id
-        ? { id:active.id, value:active.value, start:active.selectionStart, end:active.selectionEnd, type:active.type }
-        : null;
+      __dhLastRealtimePaint = Date.now();
       App.render();
-      if (keep) {
-        const next = document.getElementById(keep.id);
-        if (next) {
-          if (keep.type !== 'file' && keep.type !== 'checkbox' && keep.type !== 'radio') next.value = keep.value;
-          try { next.focus({preventScroll:true}); if (typeof keep.start === 'number' && next.setSelectionRange) next.setSelectionRange(keep.start, keep.end); } catch {}
-        }
-      }
     };
-    renderTimer = setTimeout(attemptRender, 120);
+    // Coalesce bursts of initial Firestore snapshots into one paint.
+    renderTimer = setTimeout(attemptRender, 450);
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") renderSoon();
+  });
 
   function desired() {
     const s = App.st();
@@ -6029,7 +6041,6 @@
         // Remove legacy cloud records that do not meet the explanation requirement.
         deleteDoc(doc(db, 'questions', id)).catch(e => console.warn('Could not remove an ineligible legacy question:', e));
       }
-      App.rebuild();
     }
     return true;
   }
@@ -6048,17 +6059,31 @@
   }
 
   function listen(q, handler) {
-    unsubs.push(onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+    unsubs.push(onSnapshot(q, (snap) => {
       window.__applyingRemote = true;
-      try { handler(snap); App.saveLocal(); } finally { window.__applyingRemote = false; }
-      pill("Synced ✓", true); renderSoon();
+      let shouldRender = true;
+      try {
+        const result = handler(snap);
+        if (result === false) shouldRender = false;
+        else App.saveLocal();
+      } finally { window.__applyingRemote = false; }
+      pill("Synced ✓", true);
+      if (shouldRender) renderSoon();
     }, (e) => { console.warn("Firestore realtime listener failed:", e); pill("Sync problem", false); }));
   }
   // Process local pending changes too. Firestore's own listener then reconciles
   // them with the server acknowledgement; ignoring pending snapshots could leave
   // the UI waiting for a later unrelated refresh.
-  const changes = (snap, fn) => snap.docChanges().forEach((c) => fn(c, c.type === "removed"));
-  const flat = (kind) => (snap) => changes(snap, (c, rm) => applyFlat(kind, c.doc.id, c.doc.data(), rm));
+  const changes = (snap, fn) => {
+    let changed = false;
+    snap.docChanges().forEach((c) => { if (fn(c, c.type === "removed") !== false) changed = true; });
+    return changed;
+  };
+  const flat = (kind) => (snap) => {
+    const changed = changes(snap, (c, rm) => applyFlat(kind, c.doc.id, c.doc.data(), rm));
+    if (changed && kind === "questions") App.rebuild();
+    return changed;
+  };
 
   function stop() { startToken++; unsubs.forEach((u) => { try { u(); } catch {} }); unsubs = []; role = null; me = null; adminStudentsLoaded = false; adminStudentsSnapshotReady = false; deletedSnapshotReady = false; }
 
@@ -6142,6 +6167,22 @@
     start, stop, schedulePush,
     explain,
     async studentExists(name) { return !!(await this.fetchStudent(name)); },
+    async registerStudent(record) {
+      await authSoft();
+      if (!db || lastAuthError) throw (lastAuthError || new Error("Firebase is not connected."));
+      const id = slug(record.name);
+      const profileRef = doc(db, "students", id);
+      const existing = await getDocFromServer(profileRef);
+      if (existing.exists()) return false;
+      const deleted = await getDocFromServer(doc(db, "deletedStudents", id));
+      if (deleted.exists()) throw new Error("This name belongs to a deleted account. Ask the administrator to restore it.");
+      await setDoc(profileRef, clean(profVal(record)), { merge: false });
+      const confirmed = await getDocFromServer(profileRef);
+      if (!confirmed.exists() || String(confirmed.data().name || "").trim().toLowerCase() !== String(record.name || "").trim().toLowerCase()) {
+        throw new Error("The server did not confirm the new student profile.");
+      }
+      return true;
+    },
     async fetchStudent(name) {
       const work = (async () => { await authSoft(); const id = slug(name); const s = await getDocFromServer(doc(db, "students", id)); if (s.exists()) return s.data(); const gone = await getDocFromServer(doc(db, "deletedStudents", id)); return gone.exists() ? { __deletedStudent: true, name: gone.data().name || name } : null; })();
       return Promise.race([work, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { code: lastAuthError ? (lastAuthError.code || "auth/timeout") : "auth/timeout" })), 6000))]);
