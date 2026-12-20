@@ -48,3 +48,15 @@ Open the published HTTPS GitHub Pages address (or a local web server) rather tha
 - Uses a new service-worker cache version so browsers fetch the repaired app after deployment.
 
 These changes have passed static JavaScript syntax and package checks. They have not been exercised against the live Firebase/Supabase projects or real student accounts in a browser.
+
+
+## Stability and CBT follow-up repair
+
+- Study-time tracking now writes the full local app state in 15-second intervals instead of serializing the large app state every second.
+- Firestore-driven redraws are coalesced and deferred while the user is actively tapping, typing, or scrolling. The renderer no longer forces a scroll-to-position after every update, reducing page jumps.
+- Student login gives Firebase a short verification window and can use the locally cached account without waiting through the previous six-second timeout. A background server check still detects a server-side deleted account. The existing PIN check remains in place.
+- Assigned classroom CBT writes are serialized per student/exam to prevent rapid answers from overwriting newer progress. A failed final submission remains visibly retryable and is not falsely treated as synced.
+- Zero-score standard CBT attempts are now recorded and reported rather than silently discarded.
+- Student private-message notification writes to the Admin recipient are awaited so the bell alert is not merely queued and forgotten.
+
+These are source-level repairs. A real end-to-end confirmation still requires publishing this build and testing it with the existing Firebase project and actual student/admin accounts. No claim is made that live cloud behavior has been verified from this package build.
