@@ -2434,6 +2434,7 @@
       }
       const match = state.registeredStudents.find((s) => s.name.toLowerCase() === clean.toLowerCase());
       if (!match) { showToast("Could not load your account. Check your connection and try again."); return; }
+      if(state.activeClassroomCbt && state.activeClassroomCbt.studentName !== match.name){state.activeClassroomCbt=null;if(classroomTicker){clearInterval(classroomTicker);classroomTicker=null;}}
       state.currentStudent = match;
       state.studySeconds = match.studySeconds || 0;
       state.activePrivateChatStudent = match.name;
@@ -3570,24 +3571,8 @@
     function cbtToggleReview(id){cbtReviewOpen[id]=!cbtReviewOpen[id];render();if(cbtReviewOpen[id])setTimeout(()=>document.getElementById('cbt-review-'+id)?.scrollIntoView({behavior:'smooth',block:'start'}),80);}
     function renderCbtView() {
       const student=state.currentStudent;
-      // activeClassroomCbt is device-local state. Never let a previous user's
-      // cached exam appear after another student signs in on the same phone.
-      if (state.activeClassroomCbt && (!student || state.activeClassroomCbt.studentName !== student.name)) {
-        state.activeClassroomCbt = null;
-        saveState();
-      }
-      if (!state.activeClassroomCbt) resumeAssignedClassroomExam();
-      if (state.activeClassroomCbt && student && state.activeClassroomCbt.studentName === student.name) {
-        const syncedSubmission = classroomSubmission(state.activeClassroomCbt.examId, student.name);
-        if (syncedSubmission?.status === 'submitted') state.activeClassroomCbt = null;
-      }
-      if (state.activeClassroomCbt && state.activeClassroomCbt.studentName === student?.name && !state.activeClassroomCbt.submitted) {
-        const assignedExam = classroomExamById(state.activeClassroomCbt.examId);
-        if (!assignedExam || assignedExam.deletedAt || !(assignedExam.assignedStudentNames || []).includes(student.name)) {
-          state.activeClassroomCbt = null; saveState();
-        } else { setTimeout(startClassroomTicker,0); return renderActiveClassroomExam(); }
-      }
-      const allowed=student?.subjects?.length?state.subjects.filter(x=>student.subjects.includes(x.id)):state.subjects; const active=state.activeCbt;
+      if(!state.activeClassroomCbt) resumeAssignedClassroomExam();
+      if(state.activeClassroomCbt && !state.activeClassroomCbt.submitted){setTimeout(startClassroomTicker,0);return renderActiveClassroomExam();} const allowed=student?.subjects?.length?state.subjects.filter(x=>student.subjects.includes(x.id)):state.subjects; const active=state.activeCbt;
       if(active&&active.studentName===student?.name&&!active.submitted){
         const left=Math.max(0,Math.ceil((active.endsAt-Date.now())/1000)),mins=Math.floor(left/60),secs=left%60,current=active.questions[active.index]||active.questions[0],answered=active.answers||{};
         const nav=active.questions.map((q,i)=>`<button type="button" class="cbt-question-box ${i===active.index?'current':''} ${answered[q.id]!==undefined?'answered':''}" onclick="cbtGo(${i})">${i+1}</button>`).join('');
@@ -4409,7 +4394,7 @@
     function classroomStudentResult(exam,sub){const answers=sub?.answers||{};const questions=exam?.questions||[];const rows=questions.map((q,i)=>{const chosen=classroomIndex(answers[q.id]);const correct=classroomIndex(q.correctIndex);return {q,index:i,chosen,correct,isCorrect:correct!==null&&chosen!==null&&chosen===correct};});const correct=rows.filter(x=>x.isCorrect).length;return {rows,correct,total:rows.length,percentage:Math.round(correct/Math.max(1,rows.length)*100)};}
     function renderClassroomStudentResult(exam,sub){if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return '';const result=classroomStudentResult(exam,sub);return `<section class="card mt-2"><div class="qa-top"><div><span class="badge">PUBLISHED RESULT</span><h3 class="mt-1">${escapeHtml(exam.title)} — Your correction</h3></div><button class="btn btn-primary btn-sm" onclick="downloadClassroomCorrection('${exam.id}')">⬇ Download PDF</button></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${result.correct}/${result.total}</div><div class="stat-lbl">Correct</div></div><div class="stat-box"><div class="stat-val">${result.percentage}%</div><div class="stat-lbl">Score</div></div></div>${result.rows.map((r,i)=>`<div class="classroom-review-item"><b>${i+1}. ${fmtQ(r.q.prompt)}</b><p class="muted mt-1">Your answer: ${r.chosen===null?'Not answered':escapeHtml(r.q.options[r.chosen]||'Invalid saved option')} · Correct answer: ${r.correct===null?'Not published':escapeHtml(r.q.options[r.correct]||'')}</p><div class="explanation-panel ${r.isCorrect?'right':'wrong'}"><strong>${r.isCorrect?'Correct':'Incorrect'}</strong><div class="mt-1">${buildDetailedQuestionExplanation(r.q)}</div></div></div>`).join('')}</section>`;}
     async function downloadClassroomCorrection(examId){const exam=classroomExamById(examId),name=state.currentStudent?.name,sub=classroomSubmission(examId,name);if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return showToast('The published correction is not available yet.');showToast('Preparing classroom correction PDF…');try{if(!window.jspdf?.jsPDF){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc);});}const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight(),left=15,max=w-30;let y=18;const plain=v=>String(v??'').replace(/<br\s*\/?\s*>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim();const write=(t,size=10,bold=false)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);const lines=doc.splitTextToSize(plain(t),max),height=lines.length*size*.43+3;if(y+height>h-15){doc.addPage();y=18;}doc.text(lines,left,y);y+=height;};const r=classroomStudentResult(exam,sub);doc.setTextColor(30,64,175);write('DESTINY HELPER — CLASSROOM CBT CORRECTION',16,true);doc.setTextColor(25,25,25);write(exam.title,13,true);write(`${name} | Score: ${r.correct}/${r.total} (${r.percentage}%)`,10);r.rows.forEach((x,i)=>{y+=2;doc.setDrawColor(220,225,232);if(y>h-25){doc.addPage();y=18;}doc.line(left,y,w-15,y);y+=5;write(`${i+1}. ${x.q.prompt}`,11,true);(x.q.options||[]).forEach((o,j)=>write(`${String.fromCharCode(65+j)}. ${o}${j===x.correct?' [CORRECT ANSWER]':j===x.chosen&& !x.isCorrect?' [YOUR ANSWER]':''}`,9));write('Explanation: '+plain(buildDetailedQuestionExplanation(x.q)),9);});doc.save(`Destiny-Helper-Classroom-${String(exam.subjectName).replace(/[^a-z0-9]+/gi,'-')}-Correction.pdf`);showToast('Classroom correction PDF downloaded.');}catch(e){console.error(e);showToast('Could not generate the PDF. Check your internet connection and retry.');}}
-    async function assignClassroomExam(){if(state.portal!=='admin')return;const subject=state.subjects.find(x=>x.id===document.getElementById('classroomSubject')?.value);if(!subject)return showToast('Select a subject.');const topicId=document.getElementById('classroomTopic')?.value||'__all__';const count=Number(document.getElementById('classroomCount')?.value);const duration=Number(document.getElementById('classroomDuration')?.value);const names=(state.classroomSelectedStudents||[]).slice();if(!names.length)return showToast('Select at least one student.');if(![5,10,20,30,40,50,60].includes(count)||![10,20,30,45,60,90,120].includes(duration))return showToast('Choose a valid question count and duration.');const subtopicIds=topicId==='__all__'?[]:(state.classroomDraft.subtopicIds||[]).slice();if(topicId!=='__all__'&&!subtopicIds.length)return showToast('Select at least one subtopic, or choose All Subtopics.');let questions;try{questions=classroomBuildQuestionSet(subject,topicId,subtopicIds,count);}catch(e){return showToast(e.message||'Could not prepare the question set.');}const topic=subject.topics.find(t=>t.id===topicId);const exam={id:'class-exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title:`${subject.name} — ${topic?.title||'All Topics'}`,subjectId:subject.id,subjectName:subject.name,topicId,topicTitle:topic?.title||'All Topics',selectedSubtopicIds:subtopicIds,selectedSubtopicTitles:topicId==='__all__'?[]:topic.subtopics.filter(x=>!subtopicIds.length||subtopicIds.includes(x.id)).map(x=>x.title),questionCount:count,durationMinutes:duration,questions,assignedStudentNames:names,status:'assigned',createdAt:Date.now(),createdLabel:new Date().toLocaleString(),publishedLeaderboard:null,deletedAt:null};if(!window.cloud?.createClassroomExam)return showToast('The cloud classroom service is not available. Refresh and try again.');try{await window.cloud.createClassroomExam(exam,names);state.classroomAnswerKeys[exam.id]=Object.fromEntries(exam.questions.map(q=>[q.id,q.correctIndex]));state.classroomExams.unshift(exam);for(const name of names)pushNotif(name,{kind:'info',title:'New Classroom CBT assigned',text:`${exam.title}: ${count} questions, ${duration} minutes. Open CBT Centre when you are ready.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}});saveState();window.cloud.schedulePush?.();render();showToast(`Classroom CBT assigned to ${names.length} student(s). Their timers will start individually.`);}catch(e){console.error('Classroom assignment failed',e);showToast('Assignment was not saved to Firebase: '+(window.cloud.explain?.(e)||e.message||'Check connection and Firestore permissions.'));}}
+    async function assignClassroomExam(){if(state.portal!=='admin')return;const subject=state.subjects.find(x=>x.id===document.getElementById('classroomSubject')?.value);if(!subject)return showToast('Select a subject.');const topicId=document.getElementById('classroomTopic')?.value||'__all__';const count=Number(document.getElementById('classroomCount')?.value);const duration=Number(document.getElementById('classroomDuration')?.value);const names=(state.classroomSelectedStudents||[]).slice();if(!names.length)return showToast('Select at least one student.');if(![5,10,20,30,40,50,60].includes(count)||![10,20,30,45,60,90,120].includes(duration))return showToast('Choose a valid question count and duration.');const subtopicIds=topicId==='__all__'?[]:(state.classroomDraft.subtopicIds||[]).slice();if(topicId!=='__all__'&&!subtopicIds.length)return showToast('Select at least one subtopic, or choose All Subtopics.');let questions;try{questions=classroomBuildQuestionSet(subject,topicId,subtopicIds,count);}catch(e){return showToast(e.message||'Could not prepare the question set.');}const topic=subject.topics.find(t=>t.id===topicId);const exam={id:'class-exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title:`${subject.name} — ${topic?.title||'All Topics'}`,subjectId:subject.id,subjectName:subject.name,topicId,topicTitle:topic?.title||'All Topics',selectedSubtopicIds:subtopicIds,selectedSubtopicTitles:topicId==='__all__'?[]:topic.subtopics.filter(x=>!subtopicIds.length||subtopicIds.includes(x.id)).map(x=>x.title),questionCount:count,durationMinutes:duration,questions,assignedStudentNames:names,status:'assigned',createdAt:Date.now(),createdLabel:new Date().toLocaleString(),publishedLeaderboard:null,deletedAt:null};if(!window.cloud?.createClassroomExam)return showToast('The cloud classroom service is not available. Refresh and try again.');try{await window.cloud.createClassroomExam(exam,names);state.classroomAnswerKeys[exam.id]=Object.fromEntries(exam.questions.map(q=>[q.id,q.correctIndex]));state.classroomExams.unshift(exam);const notificationResults=await Promise.allSettled(names.map(name=>pushNotif(name,{kind:'info',title:'New Classroom CBT assigned',text:`${exam.title}: ${count} questions, ${duration} minutes. Open CBT Centre when you are ready.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}})));saveState();window.cloud.schedulePush?.();render();const failedNotifications=notificationResults.filter(x=>x.status==='rejected').length;if(failedNotifications)showToast(`Assignment saved, but ${failedNotifications} student notification(s) did not sync. Check Firebase permissions and retry notifications.`);else showToast(`Classroom CBT assigned and bell notifications sent to ${names.length} student(s). Their timers will start individually.`);}catch(e){console.error('Classroom assignment failed',e);showToast('Assignment was not saved to Firebase: '+(window.cloud.explain?.(e)||e.message||'Check connection and Firestore permissions.'));}}
     function classroomRankRows(exam){
       const byName=new Map((state.classroomSubmissions||[]).filter(s=>s.examId===exam.id).map(s=>[s.studentName,s]));
       const rows=(exam.assignedStudentNames||[]).map(name=>{const raw=byName.get(name);const submitted=raw?.status==='submitted';const sub=submitted?(classroomSubmission(exam.id,name)||raw):raw;const correct=submitted?Math.max(0,Math.min(exam.questions.length,Number(sub.correct??0))):null;return {name,correct,total:exam.questions.length,percentage:submitted?Math.round(correct/Math.max(1,exam.questions.length)*100):null,submittedAt:sub?.submittedAt||0,status:submitted?'submitted':sub?.status||'assigned'};});
@@ -4457,7 +4442,7 @@
     function resumeAssignedClassroomExam() {
       if (state.portal !== 'student' || !state.currentStudent || state.activeClassroomCbt) return;
       const name = state.currentStudent.name;
-      const sub = (state.classroomSubmissions || []).find(x => x.studentName === name && x.status === 'in_progress');
+      const sub = (state.classroomSubmissions || []).find(x => x.studentName === name && x.status === 'in_progress' && (state.classroomExams||[]).some(e=>e.id===x.examId&&!e.deletedAt&&(e.assignedStudentNames||[]).includes(name)));
       if (!sub) return;
       const exam = classroomExamById(sub.examId);
       if (!exam || exam.deletedAt || !(exam.assignedStudentNames || []).includes(name)) return;
@@ -4492,18 +4477,13 @@
       classroomTicker=setInterval(()=>{const a=state.activeClassroomCbt;if(!a||a.submitted){clearInterval(classroomTicker);classroomTicker=null;return;}const left=Math.max(0,Math.ceil((a.endsAt-Date.now())/1000));const clock=document.getElementById('classroomClock');if(clock)clock.textContent='⏱ '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');if(left<=0)submitClassroomExam(true);},1000);
     }
     async function submitClassroomExam(auto=false, examOverride=null, subOverride=null) {
-      const a=state.activeClassroomCbt;const exam=examOverride||(a&&classroomExamById(a.examId));const studentName=a?.studentName||subOverride?.studentName||state.currentStudent?.name;
-      if(!exam||!studentName)return;const answers={...(a?.answers||subOverride?.answers||{})};
+      const active=state.activeClassroomCbt;const exam=examOverride||(active&&classroomExamById(active.examId));const studentName=subOverride?.studentName||(active?.examId===exam?.id?active.studentName:null)||state.currentStudent?.name;
+      if(!exam||!studentName)return;const ownsActive=!!active&&active.examId===exam.id&&active.studentName===studentName;const a=ownsActive?active:null;const answers={...(a?.answers||subOverride?.answers||classroomSubmission(exam.id,studentName)?.answers||{})};
       const attempted=Object.keys(answers).length;
-      if(a)a.submitted=true;if(classroomTicker)clearInterval(classroomTicker);classroomTicker=null;
-      try { await queueClassroomSubmissionUpdate(exam.id,studentName,{status:'submitted',answers,attempted,submittedAt:Date.now(),autoSubmitted:!!auto,index:a?.index||subOverride?.index||0}); }
+      if(a)a.submitted=true;if(ownsActive&&classroomTicker)clearInterval(classroomTicker);if(ownsActive)classroomTicker=null;
+      try { await queueClassroomSubmissionUpdate(exam.id,studentName,{status:'submitted',answers,attempted,submittedAt:Date.now(),autoSubmitted:!!auto,index:a?.index??subOverride?.index??classroomSubmission(exam.id,studentName)?.index??0}); }
       catch(e){console.error('Classroom submission sync failed',e);if(a)a.submitted=false;saveState();showToast('Submission is saved on this device but has not reached the admin yet. Reconnect and press Submit again.');return;}
-      state.activeClassroomCbt=null;
-      if (classroomTicker) clearInterval(classroomTicker);
-      classroomTicker=null;
-      state.view='student-cbt';
-      saveState(); render();
-      showToast(auto?'Time is up. Your assigned examination was submitted successfully.':'Your assigned examination was submitted successfully.');
+      if(ownsActive){state.activeClassroomCbt=null;state.view='student-cbt';}saveState();render();showToast(auto?'Time is up. Your classroom examination was submitted.':'Classroom examination submitted.');
     }
     function finalizeExpiredClassroomSubmissions(){
       if(state.portal!=='admin')return;
@@ -4515,7 +4495,7 @@
         submitClassroomExam(true,ex,s).finally(()=>classroomExpiryInFlight.delete(key));
       });
     }
-    function renderClassroomStudentExams(){const name=state.currentStudent?.name;const exams=(state.classroomExams||[]).filter(e=>!e.deletedAt&&(e.assignedStudentNames||[]).includes(name));if(state.activeClassroomCbt?.studentName===name)return renderActiveClassroomExam();return `<div class="card"><h2>🏫 Classroom Examinations</h2><p class="muted">These examinations are assigned by your admin and are separate from your normal CBT history.</p>${exams.length?exams.map(ex=>{const sub=classroomSubmission(ex.id,name);const status=sub?.status||'assigned';return `<div class="note-item" id="classroom-exam-${ex.id}"><div class="qa-top"><b>${escapeHtml(ex.title)}</b><span class="badge">${status==='in_progress'?'In progress':status==='submitted'?'Submitted':'Not started'}</span></div><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · ${escapeHtml(ex.createdLabel||'')}</p>${status==='assigned'?'<div class="lb lb-tip mt-1"><b>Before you start:</b><ul style="padding-left:1.2rem;margin-top:6px"><li>Your timer starts only when you press Start Examination.</li><li>You cannot pause the timer after starting.</li><li>You can move between questions and change your answers.</li><li>Unanswered questions count as incorrect.</li></ul></div>':''}${status==='submitted'?`<p><b>Submitted.</b> ${ex.publishedLeaderboard?'Your result and correction are now available.':'Your score and explanations will appear after the admin publishes the leaderboard.'}</p>${ex.publishedLeaderboard?`<button class="btn btn-outline btn-sm" onclick="state.viewingClassroomLeaderboard=classroomExamById('${ex.id}').publishedLeaderboard;setView('student-leaderboard')">View published leaderboard</button>${renderClassroomStudentResult(ex,sub)}`:''}`:`<button class="btn btn-primary" onclick="startAssignedClassroomExam('${ex.id}')">${status==='in_progress'?'Resume Examination':'Start Examination'}</button>`}</div>`}).join(''):'<p class="muted">No classroom examinations have been assigned to you.</p>'}</div>`;}
+    function renderClassroomStudentExams(){const name=state.currentStudent?.name;const exams=(state.classroomExams||[]).filter(e=>!e.deletedAt&&(e.assignedStudentNames||[]).includes(name));const active=state.activeClassroomCbt;if(active&&(active.studentName!==name||!exams.some(e=>e.id===active.examId)||classroomSubmission(active.examId,name)?.status==='submitted')){state.activeClassroomCbt=null;if(classroomTicker){clearInterval(classroomTicker);classroomTicker=null;}saveState();}if(state.activeClassroomCbt&&state.activeClassroomCbt.studentName===name)return renderActiveClassroomExam();return `<div class="card"><h2>🏫 Classroom Examinations</h2><p class="muted">These examinations are assigned by your admin and are separate from your normal CBT history.</p>${exams.length?exams.map(ex=>{const sub=classroomSubmission(ex.id,name);const status=sub?.status||'assigned';return `<div class="note-item" id="classroom-exam-${ex.id}"><div class="qa-top"><b>${escapeHtml(ex.title)}</b><span class="badge">${status==='in_progress'?'In progress':status==='submitted'?'Submitted':'Not started'}</span></div><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · ${escapeHtml(ex.createdLabel||'')}</p>${status==='assigned'?'<div class="lb lb-tip mt-1"><b>Before you start:</b><ul style="padding-left:1.2rem;margin-top:6px"><li>Your timer starts only when you press Start Examination.</li><li>You cannot pause the timer after starting.</li><li>You can move between questions and change your answers.</li><li>Unanswered questions count as incorrect.</li></ul></div>':''}${status==='submitted'?`<p><b>Submitted.</b> ${ex.publishedLeaderboard?'Your result and correction are now available.':'Your score and explanations will appear after the admin publishes the leaderboard.'}</p>${ex.publishedLeaderboard?`<button class="btn btn-outline btn-sm" onclick="state.viewingClassroomLeaderboard=classroomExamById('${ex.id}').publishedLeaderboard;setView('student-leaderboard')">View published leaderboard</button>${renderClassroomStudentResult(ex,sub)}`:''}`:`<button class="btn btn-primary" onclick="startAssignedClassroomExam('${ex.id}')">${status==='in_progress'?'Resume Examination':'Start Examination'}</button>`}</div>`}).join(''):'<p class="muted">No classroom examinations have been assigned to you.</p>'}</div>`;}
     function renderActiveClassroomExam(){
       const a=state.activeClassroomCbt;if(!a)return '';
       const left=Math.max(0,Math.ceil((a.endsAt-Date.now())/1000));
@@ -5857,46 +5837,38 @@
     clearTimeout(localPersistTimer);
     localPersistTimer = setTimeout(() => { localPersistTimer = null; App.saveLocal(); }, delay);
   }
-  let __dhRenderTimer = null;
-  let __dhScrollIdleTimer = null;
-  let __dhLastInteraction = 0;
-  let __dhRenderPending = false;
   function renderSoon() {
-    __dhRenderPending = true;
-    __dhLastInteraction = Math.max(__dhLastInteraction, Date.now());
-    clearTimeout(__dhRenderTimer);
-    const run = () => {
-      if (!__dhRenderPending || document.visibilityState === 'hidden') return;
-      // Replacing the dashboard DOM while a finger is scrolling causes long
-      // main-thread stalls and scroll jumps on mobile browsers.
+    if (renderTimer) return;
+    const schedule = () => {
+      const st = App.st();
+      if (document.visibilityState === 'hidden' || st.view === 'form') { renderTimer = null; return; }
+      // Never replace the exam DOM while a student is answering. The live data is
+      // still applied to state and will render after the exam view is left.
+      if (st.activeCbt || st.activeClassroomCbt) { renderTimer = null; return; }
       const active = document.activeElement;
-      const interacting = Date.now() - __dhLastInteraction < 650;
-      const scrolling = Date.now() - (window.__dhLastScrollAt || 0) < 500;
-      const editing = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
-      if (interacting || scrolling || editing) {
-        clearTimeout(__dhRenderTimer);
-        __dhRenderTimer = setTimeout(run, 220);
+      const isEditing = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+      const quietFor = Date.now() - lastUserInteractionAt;
+      if (isEditing) { renderTimer = null; return; }
+      if (quietFor < 1200) {
+        renderTimer = setTimeout(schedule, Math.max(300, 1300 - quietFor));
         return;
       }
-      __dhRenderPending = false;
-      const st = App.st();
-      if (st.view === 'form') return;
+      renderTimer = null;
+      const keep = null;
+      const chatBox = document.querySelector('.chat-messages');
+      window.__dhChatWasAtBottom = !!chatBox && chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 48;
+      if (keep && /PrivateInput|Message|editMsgInput/i.test(keep.id)) window.__dhRestoreComposerFocus = keep.id;
       App.render();
+      if (keep) {
+        const next = document.getElementById(keep.id);
+        if (next) {
+          if (keep.type !== 'file' && keep.type !== 'checkbox' && keep.type !== 'radio') next.value = keep.value;
+          try { next.focus({preventScroll:true}); if (typeof keep.start === 'number' && next.setSelectionRange) next.setSelectionRange(keep.start, keep.end); } catch {}
+        }
+      }
     };
-    __dhRenderTimer = setTimeout(run, 260);
+    renderTimer = setTimeout(schedule, 500);
   }
-  // Track touch/scroll activity passively; never do layout work in the scroll handler.
-  window.addEventListener('scroll', () => {
-    window.__dhLastScrollAt = Date.now();
-    clearTimeout(__dhScrollIdleTimer);
-    __dhScrollIdleTimer = setTimeout(() => { if (__dhRenderPending) renderSoon(); }, 520);
-  }, { passive: true });
-  ['touchstart','touchmove','wheel','pointerdown','keydown'].forEach(type => {
-    document.addEventListener(type, () => { __dhLastInteraction = Date.now(); }, { passive: true, capture: true });
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && __dhRenderPending) renderSoon();
-  });
 
   function desired() {
     const s = App.st();
@@ -6327,7 +6299,7 @@
       }
     },
     async saveClassroomLeaderboards(items, deletedItems=[]) { await authSoft(); if(!db||lastAuthError) throw (lastAuthError||new Error('Firebase is not connected.')); await setDoc(doc(db,'adminData','classroomLeaderboards'), { items:clean(items||[]), deletedItems:clean(deletedItems||[]), updatedAt:Date.now() }, {merge:true}); },
-    async savePublishedLeaderboards(items, deletedItems=[]) { await authSoft(); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), deletedItems: clean(deletedItems || []), updatedAt: Date.now() }, { merge:true }); },
+    async savePublishedLeaderboards(items, deletedItems=[]) { await authSoft(); if(!db||lastAuthError) throw (lastAuthError||new Error('Firebase is not connected.')); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), deletedItems: clean(deletedItems || []), updatedAt: Date.now() }, { merge:true }); },
     async uploadAttachments(files) {
       // Keep Firebase sign-in for the portal's existing identity/session flow.
       await authSoft();
