@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Destiny Helper — JAMB UTME Preparation</title>
   <meta name="theme-color" content="#1d4ed8" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -1197,59 +1197,6 @@
 
     .calc-grid .calc-key { touch-action: manipulation; pointer-events: auto; position: relative; z-index: 6; }
     #cbtCalculator { pointer-events: auto; }
-
-    /* ===== v12: stability, pagination, dropdowns, modals ===== */
-    html { scrollbar-gutter: stable; overflow-anchor: none; }
-    .hide-scroll, .roster, .modal-body, .ms-menu, .notif-list { scrollbar-width: none; -ms-overflow-style: none; }
-    .hide-scroll::-webkit-scrollbar, .roster::-webkit-scrollbar, .modal-body::-webkit-scrollbar, .ms-menu::-webkit-scrollbar, .notif-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
-    .roster { max-height: 340px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-    .roster > * { flex: 0 0 auto; }
-    .list-box { display: flex; flex-direction: column; gap: 0.45rem; }
-    .list-box > .hist-row, .list-box > .note-item, .list-box > .roster-row { margin: 0; }
-    .view-all-btn { margin-top: 0.65rem; }
-    .modal.wide { width: min(760px, 100%); }
-    .modal-body { max-height: 64vh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-    .sheet-modal { width: min(860px, 100%); padding: 0.9rem; }
-    .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; margin-bottom: 0.6rem; }
-    .sheet-head h2 { font-size: 1.02rem; margin: 0; overflow-wrap: anywhere; }
-    .sheet-wrap { max-height: 60vh; overflow: auto; border: 1px solid #b8c3d1; border-radius: 6px; background: #fff; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-    table.sheet { border-collapse: collapse; font-size: 0.8rem; width: max-content; min-width: 100%; }
-    table.sheet th, table.sheet td { border: 1px solid #d4dbe4; padding: 0.32rem 0.5rem; text-align: left; vertical-align: top; max-width: 300px; min-width: 70px; overflow-wrap: anywhere; }
-    table.sheet thead th { position: sticky; top: 0; background: #e6edf6; font-weight: 700; z-index: 2; white-space: nowrap; }
-    table.sheet td.rn, table.sheet th.rn { position: sticky; left: 0; min-width: 38px; max-width: 46px; text-align: center; background: #f1f5f9; color: #475569; font-weight: 700; z-index: 1; }
-    table.sheet thead th.rn { z-index: 3; }
-    table.sheet td.wq { min-width: 240px; }
-    .pager { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 1rem 0; }
-    .pager .pager-info { flex: 1; text-align: center; font-size: 0.84rem; color: var(--muted); }
-    .pager .btn { flex: 0 0 auto; min-width: 96px; }
-    .pager-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; }
-    .notif-banner { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 20px)); z-index: 140; background: #0f172a; color: #fff; border-radius: 12px; padding: 0.7rem 0.9rem; box-shadow: 0 12px 30px rgba(15,23,42,0.35); cursor: pointer; display: flex; gap: 0.6rem; align-items: flex-start; animation: nbIn 0.25s ease; }
-    @keyframes nbIn { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
-    .notif-banner .nb-body { flex: 1; min-width: 0; }
-    .notif-banner b { display: block; font-size: 0.88rem; }
-    .notif-banner .nb-text { font-size: 0.8rem; opacity: 0.85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-    .notif-banner .nb-open { font-size: 0.72rem; opacity: 0.7; margin-top: 0.2rem; }
-    .notif-banner button { background: none; border: 0; color: #fff; font-size: 1.15rem; cursor: pointer; line-height: 1; padding: 0.1rem 0.3rem; }
-    .notif-perm { padding: 0.6rem 0.85rem; border-bottom: 1px solid var(--border); background: var(--warn-bg); font-size: 0.82rem; }
-    .ms-dd { position: relative; }
-    .ms-trigger { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.64rem 0.8rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; font: inherit; font-size: 0.92rem; color: var(--text); text-align: left; cursor: pointer; min-height: 42px; }
-    .ms-trigger[aria-expanded="true"] { border-color: var(--primary); outline: 2px solid rgba(29,78,216,0.25); }
-    .ms-trigger .ms-val { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ms-menu { display: none; position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 14px 30px rgba(15,23,42,0.16); max-height: min(320px, 50vh); overflow-y: auto; overscroll-behavior: contain; padding: 0.3rem; }
-    .ms-menu.open { display: block; }
-    .ms-opt { display: flex; align-items: center; gap: 0.65rem; padding: 0.6rem 0.65rem; border-radius: 8px; cursor: pointer; font-size: 0.9rem; margin: 0; font-weight: 500; }
-    .ms-opt:hover { background: var(--surface-alt); }
-    .ms-opt input { width: 18px; height: 18px; flex: 0 0 18px; accent-color: var(--primary); margin: 0; padding: 0; }
-    .ms-opt.all { font-weight: 700; border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; margin-bottom: 0.2rem; }
-    .classroom-student-list { max-height: 260px; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; align-content: start; }
-    .classroom-student-list::-webkit-scrollbar { display: none; }
-    /* Private chat: fixed-size message pane, composer never moves */
-    .chat-card { display: flex; flex-direction: column; }
-    .chat-messages { height: min(52vh, 440px); height: min(52dvh, 440px); max-height: none; flex: 0 0 auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; overflow-anchor: none; }
-    .chat-compose { flex: 0 0 auto; }
-    .chat-compose .btn { touch-action: manipulation; }
-    .chat-compose textarea { line-height: 1.35; }
-    @media (max-width: 600px) { .chat-messages { height: min(50vh, 460px); height: min(50dvh, 460px); max-height: none; } }
 </style>
 </head>
 <body>
@@ -1273,10 +1220,6 @@
   <script src="questions-2015.js"></script>
 <script>
     const STORAGE_KEY = "destiny_helper_v7_state";
-    // Who is signed in, and where they are, belongs to THIS browser tab only. The shared data (students, questions, ...)
-    // stays shared. Without this, an admin tab and a student tab overwrote each other's login on every save.
-    const SESSION_KEYS = ["portal", "currentStudent", "view", "selectedSubjectId", "selectedTopicId", "selectedSubtopicId", "activePrivateChatStudent", "selectedStudentForAdmin", "studySeconds", "activeCbt", "activeClassroomCbt", "cbtDraft", "classroomDraft", "viewingClassroomLeaderboard"];
-    const SESSION_STORE = "dhSession";
     const MAX_JAMB_SUBJECTS = 4;
     const ADMIN_PASSWORD = "ademdigitals";
     const DATA_VERSION = 9;
@@ -1685,10 +1628,6 @@
         merged.classroomDraft = saved.classroomDraft || { subjectId: null, topicId: "__all__", subtopicIds: [] };
         merged.cbtDraft = saved.cbtDraft || { subjectId: null, topicId: "__all__", subtopicIds: [] };
         merged.dataVersion = DATA_VERSION;
-        try {
-          const ss = JSON.parse(sessionStorage.getItem(SESSION_STORE) || "null");
-          if (ss && typeof ss === "object") SESSION_KEYS.forEach((k) => { if (k in ss) merged[k] = ss[k]; });
-        } catch {}
         return merged;
       } catch {
         return defaultState();
@@ -1696,33 +1635,13 @@
     }
 
 
-    // Writing the whole state to the phone is expensive (questions, exams, chats). Many parts of the app call
-    // saveState() back-to-back, so the write is batched into one, and always flushed when the app is hidden or closed.
-    let __saveTimer = null, __saveDirty = false;
-    function flushLocalState(force) {
-      if (!__saveDirty && !force) return;
-      __saveDirty = false;
-      clearTimeout(__saveTimer); __saveTimer = null;
+    function saveState() {
       try {
         const { subjects, ...persist } = state;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(persist));
       } catch {}
-      try {
-        const ss = {}; SESSION_KEYS.forEach((k) => { ss[k] = state[k]; });
-        sessionStorage.setItem(SESSION_STORE, JSON.stringify(ss));
-      } catch {}
-    }
-    function queueLocalSave() {
-      __saveDirty = true;
-      if (!__saveTimer) __saveTimer = setTimeout(() => { __saveTimer = null; flushLocalState(); }, 400);
-    }
-    function saveState() {
-      queueLocalSave();
       if (!window.__applyingRemote && window.cloud) window.cloud.schedulePush();
     }
-    window.addEventListener('pagehide', () => flushLocalState(true));
-    window.addEventListener('beforeunload', () => flushLocalState(true));
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushLocalState(true); });
 
     async function hashPin(name, pin) {
       const t = String(name).trim().toLowerCase() + ":" + pin;
@@ -1813,10 +1732,7 @@
             rec.studySeconds = (rec.studySeconds || 0) + 1;
           }
         }
-        // Keep counting in memory every second; save to the phone / cloud only every 20 seconds
-        // (and always when the app is hidden or closed).
-        window.__dhStudyTick = (window.__dhStudyTick || 0) + 1;
-        if (window.__dhStudyTick % 20 === 0) saveState();
+        saveState();
       }
       updateTimerDisplay();
     }, 1000);
@@ -1921,19 +1837,17 @@
       await window.cloud.savePushSubscription(sub.toJSON());
       return true;
     }
-    async function requestSystemNotifications(quiet) {
-      if (!('Notification' in window)) { if (!quiet) showToast('This browser does not support phone notifications.'); return; }
+    async function requestSystemNotifications() {
+      if (!('Notification' in window)) { showToast('This browser does not support phone notifications.'); return; }
       let permission = Notification.permission;
       if (permission === 'default') { try { permission = await Notification.requestPermission(); } catch {} }
-      if (permission !== 'granted') { if (!quiet) showToast('Notifications were not enabled. Allow notifications in your phone settings, then try again.'); renderNotifPanel(); return; }
-      try { await registerBackgroundPushSubscription(); } catch (e) { console.warn('Background push not registered:', e && e.message); }
-      renderNotifPanel();
+      if (permission !== 'granted') { showToast('Notifications were not enabled. Allow notifications in your phone settings, then try again.'); return; }
       // Foreground/system alerts use the installed service worker where available.
       // This does not create background push delivery when the app is fully closed.
       try {
         if ('serviceWorker' in navigator) await navigator.serviceWorker.ready;
       } catch (e) { console.warn('Service worker not ready for notifications:', e); }
-      if (!quiet) showToast('Phone notifications are enabled. New alerts can appear while Destiny Helper is open or active.');
+      showToast('Phone notifications are enabled. New alerts can appear while Destiny Helper is open or active.');
     }
     function showSystemNotification(n) {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -2040,10 +1954,8 @@
       // 800 ms state-sync queue. The recipient's Firestore listener updates its bell.
       if (window.cloud?.writeNotification) {
         window.cloud.writeNotification(created).catch((e) => {
-          // writeNotification already retried 3 times and the regular background sync keeps trying,
-          // so this is never shown to the user (the message and alert are delivered either way).
-          console.warn('Immediate notification write failed (background sync will retry):', e && (e.code || e.message));
-          window.__dhLastNotifError = e;
+          console.warn('Immediate notification write failed:', e);
+          showToast('Notification could not reach the other device. Check Firestore Rules and connection.');
         });
       }
     }
@@ -2109,33 +2021,14 @@
             )
             .join("")
         : `<div class="notif-empty">No notifications yet.</div>`;
-      const askPerm = ('Notification' in window && Notification.permission === 'default')
-        ? `<div class="notif-perm">Get alerts on your phone as soon as something new arrives. <button class="link-btn" onclick="event.stopPropagation();requestSystemNotifications()">Turn on notifications</button></div>` : '';
-      const nextHtml = `
+      panel.innerHTML = `
         <div class="notif-head">
           <span>Notifications${unread ? ` (${unread} new)` : ""}</span>
           <button class="btn btn-soft btn-sm" onclick="markAllNotifsRead()" ${unread ? "" : "disabled"}>Read all</button>
         </div>
-        ${askPerm}
         <div class="notif-list">${items}</div>
       `;
-      if (panel.__sig !== nextHtml) { const keepTop = panel.querySelector('.notif-list')?.scrollTop || 0; panel.innerHTML = nextHtml; panel.__sig = nextHtml; const l = panel.querySelector('.notif-list'); if (l) l.scrollTop = keepTop; }
     }
-
-    let notifBannerTimer = null;
-    function showNotifBanner(n) {
-      if (!n || n.read || n.to !== recipientName()) return;
-      const t = n.target || {};
-      // Already looking at the thing it is about: mark it read instead of interrupting.
-      if (t.view && t.view === state.view && n.kind === 'message') { n.read = true; n.readAt = Date.now(); return; }
-      let el = document.getElementById('notifBanner');
-      if (!el) { el = document.createElement('div'); el.id = 'notifBanner'; el.className = 'notif-banner'; document.body.appendChild(el); }
-      el.innerHTML = `<span style="font-size:1.2rem">${NOTIF_ICONS[n.kind] || '🔔'}</span><div class="nb-body"><b>${escapeHtml(n.title || 'Destiny Helper')}</b><div class="nb-text">${escapeHtml(previewText(n.text || ''))}</div><div class="nb-open">Tap to open</div></div><button type="button" aria-label="Dismiss" onclick="event.stopPropagation();hideNotifBanner()">✕</button>`;
-      el.onclick = () => { hideNotifBanner(); openNotification(n.id); };
-      clearTimeout(notifBannerTimer);
-      notifBannerTimer = setTimeout(hideNotifBanner, 7000);
-    }
-    function hideNotifBanner() { clearTimeout(notifBannerTimer); document.getElementById('notifBanner')?.remove(); }
 
     function refreshBell() {
       renderHeader();
@@ -2199,7 +2092,6 @@
         state.selectedStudentForAdmin = t.studentName;
         render();
       }
-      if (t.postId && !document.getElementById('post-' + t.postId) && (state.qaPosts || []).some((p) => p.id === t.postId)) { state.qaShown = 9999; render(); }
       let el = null;
       const ids = [t.anchor, t.sectionId, t.elementId, t.postId && 'post-' + t.postId, t.commentId && 'cmt-' + t.commentId, t.classroomExamId && 'classroom-exam-' + t.classroomExamId].filter(Boolean);
       for (const id of ids) { el = document.getElementById(String(id)); if (el) break; }
@@ -2482,7 +2374,7 @@
       comboConfirmed = false;
       saveState();
       render();
-      if (window.cloud) { window.cloud.start("student", name); setTimeout(() => window.cloud.flush && window.cloud.flush(), 2500); }
+      if (window.cloud) window.cloud.start("student", name);
       startIdleSession();
       showToast(`Registered as ${name}`);
       requestSystemNotifications();
@@ -2494,25 +2386,14 @@
       if (!clean) { showToast("Enter your registered name to log in."); return; }
       const pin = (document.getElementById("loginPinInput")?.value || "").trim();
       let remote = null, remoteErr = null;
-      if (window.__loginBusy) return;
-      window.__loginBusy = true;
-      try {
       if (window.cloud && window.cloud.ready) { try { remote = await window.cloud.fetchStudent(clean); } catch (err) { remoteErr = err; } }
       const local = state.registeredStudents.find((s) => s.name.toLowerCase() === clean.toLowerCase());
-      // A server lookup problem (slow network, permission rule on the deleted-accounts list, etc.) must not lock out an
-      // account that exists on this device. Only block when there is nothing local to verify the PIN against.
-      if (window.cloud && window.cloud.ready && remoteErr && !local) {
-        showToast("Could not verify this account with the server (" + window.cloud.explain(remoteErr) + "). Check your connection and try again.");
+      if (window.cloud && window.cloud.ready && remoteErr) {
+        showToast("Could not verify this account with the server. Connect to the internet and try again.");
         return;
       }
-      if (remoteErr && local) console.warn("Server check skipped, using this device's saved account:", remoteErr);
       if (remote && remote.__deletedStudent) {
         showToast("This student account has been deleted by the administrator. Login is disabled. Contact the administrator if you believe this is a mistake.");
-        return;
-      }
-      if (!remote && !remoteErr && local && window.cloud && window.cloud.wasOnServer && window.cloud.wasOnServer(clean)) {
-        window.cloud.forgetLocal(clean);
-        showToast("This student account no longer exists. Contact the administrator if you believe this is a mistake.");
         return;
       }
       const source = remote || local;
@@ -2539,8 +2420,6 @@
       if (window.cloud) window.cloud.start("student", match.name);
       startIdleSession();
       showToast(`Welcome back, ${match.name}`);
-      requestSystemNotifications(true);
-      } finally { window.__loginBusy = false; }
     }
 
 
@@ -2600,11 +2479,6 @@
     function renderHeader() {
       const ctrl = document.getElementById("headerActions");
       if (!ctrl) return;
-      if (!ctrl.__paint) {
-        const real = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
-        Object.defineProperty(ctrl, 'innerHTML', { configurable: true, get() { return real.get.call(this); }, set(v) { if (this.__sig === v) return; this.__sig = v; real.set.call(this, v); } });
-        ctrl.__paint = true;
-      }
 
       if (state.portal === "student" && state.currentStudent) {
         ctrl.innerHTML = `
@@ -2668,38 +2542,45 @@
       renderMenuDrawer();
       updateTimerDisplay();
 
+
       const main = document.getElementById("mainContent");
-      const skipSame = window.__dhSkipIfSame; window.__dhSkipIfSame = false;
-      let html, post = null;
-      if (state.view === "form") { html = renderFormPage(); post = syncFormSubjectFade; }
-      else if (state.view === "student-subjects") html = renderStudentSubjectsView();
-      else if (state.view === "student-syllabus") html = renderStudentSyllabusAndTopicsView();
-      else if (state.view === "student-lesson") html = renderStudentLessonView();
-      else if (state.view === "student-subtopics") html = renderStudentSubtopicsView();
-      else if (state.view === "student-questions") html = renderStudentQuestionsView();
-      else if (state.view === "student-cbt") {
-        html = renderCbtView();
-        post = () => {
-          if (!state.activeCbt) { const sel=document.getElementById('cbtSubject'); if(sel&&cbtDraft.subjectId&&[...sel.options].some(o=>o.value===cbtDraft.subjectId)) sel.value=cbtDraft.subjectId; cbtSubjectChanged(); }
-          if (state.activeCbt && !state.activeCbt.submitted) startCbtTicker();
-        };
+
+
+      if (state.view === "form") {
+        main.innerHTML = renderFormPage();
+        syncFormSubjectFade();
+      } else if (state.view === "student-subjects") {
+        main.innerHTML = renderStudentSubjectsView();
+      } else if (state.view === "student-syllabus") {
+        main.innerHTML = renderStudentSyllabusAndTopicsView();
+      } else if (state.view === "student-lesson") {
+        main.innerHTML = renderStudentLessonView();
+      } else if (state.view === "student-subtopics") {
+        main.innerHTML = renderStudentSubtopicsView();
+      } else if (state.view === "student-questions") {
+        main.innerHTML = renderStudentQuestionsView();
+      } else if (state.view === "student-cbt") {
+        main.innerHTML = renderCbtView();
+        if (!state.activeCbt) { const sel=document.getElementById('cbtSubject'); if(sel&&cbtDraft.subjectId&&[...sel.options].some(o=>o.value===cbtDraft.subjectId)) sel.value=cbtDraft.subjectId; cbtSubjectChanged(); }
+        if (state.activeCbt && !state.activeCbt.submitted) startCbtTicker();
+      } else if (state.view === "student-leaderboard") {
+        main.innerHTML = renderWeeklyLeaderboard();
+      } else if (state.view === "student-ask") {
+        main.innerHTML = renderAskQuestions("student");
+      } else if (state.view === "student-private-chat") {
+        main.innerHTML = renderStudentPrivateChat();
+      } else if (state.view === "admin-panel") {
+        main.innerHTML = renderAdminDashboard();
+      } else if (state.view === "admin-add-questions") {
+        main.innerHTML = renderAdminAddQuestionsView();
+      } else if (state.view === "admin-ask") {
+        main.innerHTML = renderAskQuestions("admin");
+      } else if (state.view === "admin-private-chat") {
+        main.innerHTML = renderAdminPrivateChat();
+      } else {
+        main.innerHTML = renderFormPage();
+        syncFormSubjectFade();
       }
-      else if (state.view === "student-leaderboard") html = renderWeeklyLeaderboard();
-      else if (state.view === "student-ask") html = renderAskQuestions("student");
-      else if (state.view === "student-private-chat") html = renderStudentPrivateChat();
-      else if (state.view === "admin-panel") html = renderAdminDashboard();
-      else if (state.view === "admin-add-questions") html = renderAdminAddQuestionsView();
-      else if (state.view === "admin-ask") html = renderAskQuestions("admin");
-      else if (state.view === "admin-private-chat") html = renderAdminPrivateChat();
-      else { html = renderFormPage(); post = syncFormSubjectFade; }
-      // A realtime update that changes nothing visible must not touch the page at all (this is what made lists "shake").
-      if (skipSame && __preserveScroll && window.__dhLastHtml === html) return;
-      const keepScroll = {};
-      main.querySelectorAll('[data-keepscroll][id]').forEach((el) => { keepScroll[el.id] = el.scrollTop; });
-      main.innerHTML = html;
-      window.__dhLastHtml = html;
-      if (post) post();
-      Object.keys(keepScroll).forEach((id) => { const el = document.getElementById(id); if (el) el.scrollTop = keepScroll[id]; });
       window.__dhRenderedView = state.view;
       if (__preserveScroll) requestAnimationFrame(() => window.scrollTo(0, __savedScrollY));
     }
@@ -3594,8 +3475,6 @@
     }
     let cbtReviewPages = {};
     let cbtReviewOpen = {};
-    const DH_CORR_PAGE = 5;
-    let classroomReviewOpen = {}, classroomReviewPages = {};
     let cbtHistoryShowAll = false;
     // Keep the CBT setup in memory while the rest of the portal syncs or re-renders.
     // A Firestore snapshot must never reset the student's current subject/topic choice.
@@ -3633,30 +3512,24 @@
       cbtDraft.subtopicIds=topicChanged?topic.subtopics.map(x=>x.id):cbtDraft.subtopicIds.filter(id=>valid.has(id));
       if(topicChanged && !cbtDraft.subtopicIds.length) cbtDraft.subtopicIds=topic.subtopics.map(x=>x.id);
       const allSelected=cbtDraft.subtopicIds.length===topic.subtopics.length;
-      box.innerHTML=msDdHtml('cbtSub','Choose subtopics',topic.subtopics,cbtDraft.subtopicIds,'cbtToggleSubtopic','cbtSelectAllSubtopics');
+      box.innerHTML=`<div class="form-group"><label>Choose subtopics</label><div class="cbt-subtopic-chips" role="group" aria-label="Choose subtopics"><button type="button" class="cbt-subtopic-chip cbt-subtopic-chip-all ${allSelected?'selected':''}" aria-pressed="${allSelected}" onclick="cbtSelectAllSubtopics()">All Subtopics</button>${topic.subtopics.map(st=>{const on=cbtDraft.subtopicIds.includes(st.id);return `<button type="button" class="cbt-subtopic-chip ${on?'selected':''}" aria-pressed="${on}" data-subtopic-id="${escapeHtml(st.id)}" onclick="cbtToggleSubtopic('${String(st.id).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">${escapeHtml(st.title)}</button>`;}).join('')}</div><small class="muted" id="cbtSubtopicSummary">${allSelected?'All subtopics selected':cbtDraft.subtopicIds.length+' subtopic(s) selected'}</small></div>`;
     }
-    // ---- reusable select-style dropdown that allows several choices plus "Select all" ----
-    function msDdLabel(opts,sel){ if(!opts.length)return 'No subtopics available'; if(sel.length===opts.length)return 'All subtopics selected'; if(!sel.length)return 'Select subtopics'; if(sel.length===1)return (opts.find(o=>o.id===sel[0])||{}).title||'1 subtopic selected'; return sel.length+' subtopics selected'; }
-    function msDdHtml(key,title,opts,sel,fnToggle,fnAll){
-      const all=opts.length>0&&sel.length===opts.length;
-      return `<div class="form-group"><label for="${key}Trigger">${title}</label><div class="ms-dd" id="${key}Dd"><button type="button" id="${key}Trigger" class="ms-trigger" aria-haspopup="listbox" aria-expanded="false" onclick="msDdToggle('${key}',event)"><span class="ms-val" id="${key}Label">${escapeHtml(msDdLabel(opts,sel))}</span><span aria-hidden="true">▾</span></button><div class="ms-menu" id="${key}Menu" role="listbox" aria-multiselectable="true" onclick="event.stopPropagation()"><label class="ms-opt all"><input type="checkbox" id="${key}All" ${all?'checked':''} onchange="${fnAll}(this.checked)"><span>Select all</span></label>${opts.map(o=>`<label class="ms-opt"><input type="checkbox" class="${key}-cb" value="${escapeHtml(o.id)}" ${sel.includes(o.id)?'checked':''} onchange="${fnToggle}(this.value,this.checked)"><span>${escapeHtml(o.title)}</span></label>`).join('')}</div></div></div>`;
+    function cbtSelectAllSubtopics(){
+      const subject=cbtCurrentSubject(),topic=subject?.topics.find(t=>t.id===cbtDraft.topicId);if(!topic)return;
+      cbtDraft.subtopicIds=topic.subtopics.map(x=>x.id);saveState();cbtRefreshSubtopicChips();
     }
-    function msDdClose(){ document.querySelectorAll('.ms-menu.open').forEach(m=>m.classList.remove('open')); document.querySelectorAll('.ms-trigger[aria-expanded="true"]').forEach(t=>t.setAttribute('aria-expanded','false')); }
-    function msDdToggle(key,e){ if(e)e.stopPropagation(); const menu=document.getElementById(key+'Menu'),trig=document.getElementById(key+'Trigger'); if(!menu)return; const open=!menu.classList.contains('open'); msDdClose(); if(open){menu.classList.add('open'); if(trig)trig.setAttribute('aria-expanded','true');} }
-    function msDdSync(key,opts,sel){ document.querySelectorAll('.'+key+'-cb').forEach(cb=>{cb.checked=sel.includes(cb.value);}); const all=document.getElementById(key+'All'); if(all)all.checked=opts.length>0&&sel.length===opts.length; const l=document.getElementById(key+'Label'); if(l)l.textContent=msDdLabel(opts,sel); }
-    document.addEventListener('click',(e)=>{ if(!e.target.closest?.('.ms-dd')) msDdClose(); });
-    document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') msDdClose(); });
-    function cbtSubOpts(){ const subject=cbtCurrentSubject(),topic=subject?.topics.find(t=>t.id===cbtDraft.topicId); return {topic,opts:topic?topic.subtopics:[]}; }
-    function cbtSelectAllSubtopics(checked){
-      const {topic,opts}=cbtSubOpts(); if(!topic)return;
-      cbtDraft.subtopicIds=checked===false?[]:opts.map(x=>x.id); saveState(); msDdSync('cbtSub',opts,cbtDraft.subtopicIds);
+    function cbtToggleSubtopic(id){
+      const subject=cbtCurrentSubject(),topic=subject?.topics.find(t=>t.id===cbtDraft.topicId);if(!topic)return;
+      const selected=new Set(cbtDraft.subtopicIds);if(selected.has(id))selected.delete(id);else selected.add(id);
+      cbtDraft.subtopicIds=topic.subtopics.filter(x=>selected.has(x.id)).map(x=>x.id);saveState();cbtRefreshSubtopicChips();
     }
-    function cbtToggleSubtopic(id,on){
-      const {topic,opts}=cbtSubOpts(); if(!topic)return;
-      const sel=new Set(cbtDraft.subtopicIds); const add=(on===undefined)?!sel.has(id):!!on; if(add)sel.add(id); else sel.delete(id);
-      cbtDraft.subtopicIds=opts.filter(x=>sel.has(x.id)).map(x=>x.id); saveState(); msDdSync('cbtSub',opts,cbtDraft.subtopicIds);
+    function cbtRefreshSubtopicChips(){
+      const area=document.getElementById('cbtSubtopicArea');if(!area)return;
+      const subject=cbtCurrentSubject(),topic=subject?.topics.find(t=>t.id===cbtDraft.topicId);if(!topic)return;
+      const all=topic.subtopics.length>0&&cbtDraft.subtopicIds.length===topic.subtopics.length;
+      area.querySelectorAll('.cbt-subtopic-chip').forEach(btn=>{const isAll=btn.classList.contains('cbt-subtopic-chip-all');const selected=isAll?all:cbtDraft.subtopicIds.includes(btn.dataset.subtopicId);btn.classList.toggle('selected',selected);btn.setAttribute('aria-pressed',String(selected));});
+      const summary=document.getElementById('cbtSubtopicSummary');if(summary)summary.textContent=all?'All subtopics selected':`${cbtDraft.subtopicIds.length} subtopic(s) selected`;
     }
-    function cbtRefreshSubtopicChips(){ const {opts}=cbtSubOpts(); msDdSync('cbtSub',opts,cbtDraft.subtopicIds); }
     function cbtShuffle(list){const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
     function cbtSelectDistributed(pool,count){
       const groups=new Map(); pool.forEach(q=>{const key=q.subtopicId||q.subtopicTitle||'Other';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(q);});
@@ -3665,7 +3538,7 @@
       while(chosen.length<count){let added=false;for(const k of keys){const g=groups.get(k);if(g.length){chosen.push(g.pop());added=true;if(chosen.length===count)break;}}if(!added)break;}
       return cbtShuffle(chosen);
     }
-    function cbtReviewPage(id,delta){const r=(state.studentCbtResults?.[state.currentStudent?.name]||[]).find(x=>x.id===id);if(!r)return;const max=Math.max(1,Math.ceil((r.answers||[]).length/DH_CORR_PAGE));cbtReviewPages[id]=Math.max(0,Math.min(max-1,(cbtReviewPages[id]||0)+delta));render();setTimeout(()=>document.getElementById('cbt-review-'+id)?.scrollIntoView({block:'start'}),30);}
+    function cbtReviewPage(id,delta){const r=(state.studentCbtResults?.[state.currentStudent?.name]||[]).find(x=>x.id===id);if(!r)return;const max=Math.max(1,Math.ceil((r.answers||[]).length/10));cbtReviewPages[id]=Math.max(0,Math.min(max-1,(cbtReviewPages[id]||0)+delta));render();}
     function cbtToggleReview(id){cbtReviewOpen[id]=!cbtReviewOpen[id];render();if(cbtReviewOpen[id])setTimeout(()=>document.getElementById('cbt-review-'+id)?.scrollIntoView({behavior:'smooth',block:'start'}),80);}
     function renderCbtView() {
       const student=state.currentStudent;
@@ -3686,14 +3559,14 @@
       <div class="grid-2"><div class="form-group"><label for="cbtCount">Number of Questions</label><select id="cbtCount">${[5,10,20,30,40,50,60].map(n=>`<option value="${n}" ${n===30?'selected':''}>${n} Questions</option>`).join('')}</select></div><div class="form-group"><label for="cbtDuration">Time Allowed</label><select id="cbtDuration"><option value="10" selected>10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1 hour 30 minutes</option></select></div></div><button class="btn btn-primary" onclick="cbtStart()">Start Examination →</button></div>
       ${renderClassroomStudentExams()}
       <div class="card"><h2>📊 Weekly performance</h2><p class="muted">Individual CBT scores remain confidential until the admin publishes the weekly report.</p>${state.weeklyLeaderboardPublished?`<button class="btn btn-primary" onclick="state.viewingClassroomLeaderboard=null;setView('student-leaderboard')">View published leaderboard &amp; my report →</button>`:`<div class="lb lb-tip"><p>🔒 Your weekly scores and ranking will be revealed when the admin publishes the results.</p></div>`}</div>
-      ${results.length?`<div class="card"><h2>Previous CBT Examinations</h2><p class="muted">Your 5 most recent examinations are shown here. View All shows your latest 10.</p>${(cbtHistoryShowAll?results.slice(-10).reverse():results.slice(-5).reverse()).map(r=>`<div class="cbt-history-item"><div><b>${escapeHtml(r.subjectName)}</b><div class="muted">${escapeHtml(r.dateLabel||'')} · ${r.total} questions · ${r.correct}/${r.total} (${r.score}%)</div></div><div class="cbt-history-actions"><button class="btn btn-primary btn-sm" onclick="cbtToggleReview('${escapeHtml(r.id)}')">${cbtReviewOpen[r.id]?'Hide corrections':'View corrections'}</button></div></div><div id="cbt-review-${escapeHtml(r.id)}" ${cbtReviewOpen[r.id]?'':'hidden'}>${cbtReviewOpen[r.id]?renderCbtResultCard(r):''}</div>`).join('')}${results.length>5?`<button class="btn btn-outline cbt-history-more view-all-btn" onclick="cbtHistoryShowAll=!cbtHistoryShowAll;render()">${cbtHistoryShowAll?'Show latest 5':'View All ('+Math.min(10,results.length)+')'}</button>`:''}</div>`:''}`;
+      ${results.length?`<div class="card"><h2>Previous CBT Examinations</h2><p class="muted">Your three most recent examinations are shown here. Older examinations remain available under View All.</p>${(cbtHistoryShowAll?results.slice().reverse():results.slice().slice(-3).reverse()).map(r=>`<div class="cbt-history-item"><div><b>${escapeHtml(r.subjectName)}</b><div class="muted">${escapeHtml(r.dateLabel||'')} · ${r.total} questions · ${r.correct}/${r.total} (${r.score}%)</div></div><div class="cbt-history-actions"><button class="btn btn-primary btn-sm" onclick="cbtToggleReview('${escapeHtml(r.id)}')">${cbtReviewOpen[r.id]?'Hide corrections':'View corrections'}</button></div></div><div id="cbt-review-${escapeHtml(r.id)}" ${cbtReviewOpen[r.id]?'':'hidden'}>${renderCbtResultCard(r)}</div>`).join('')}${results.length>3?`<button class="btn btn-outline cbt-history-more" onclick="cbtHistoryShowAll=!cbtHistoryShowAll;render()">${cbtHistoryShowAll?'Show latest 3':'View All Previous Examinations ('+results.length+')'}</button>`:''}</div>`:''}`;
     }
 
     function renderCbtResultCard(result){
-      const attempted=(result.answers||[]).filter(a=>a.chosenIndex!==null).length,accuracy=attempted?Math.round(result.correct/attempted*100):0,page=cbtReviewPages[result.id]||0,totalPages=Math.max(1,Math.ceil((result.answers||[]).length/DH_CORR_PAGE)),items=(result.answers||[]).slice(page*DH_CORR_PAGE,page*DH_CORR_PAGE+DH_CORR_PAGE);
+      const attempted=(result.answers||[]).filter(a=>a.chosenIndex!==null).length,accuracy=attempted?Math.round(result.correct/attempted*100):0,page=cbtReviewPages[result.id]||0,totalPages=Math.max(1,Math.ceil((result.answers||[]).length/10)),items=(result.answers||[]).slice(page*10,page*10+10);
       return `<section class="card cbt-result-card"><div class="qa-top"><div><span class="badge">SUBMITTED RESULT</span><h2>${escapeHtml(result.subjectName)}</h2><p class="muted">${escapeHtml(result.dateLabel||'')}</p></div><button class="btn btn-outline btn-sm" onclick="downloadCbtCorrection('${escapeHtml(result.id)}')">⬇ Download correction PDF</button></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${result.correct}/${result.total}</div><div class="stat-lbl">Correct answers</div></div><div class="stat-box"><div class="stat-val">${result.score}%</div><div class="stat-lbl">Score</div></div><div class="stat-box"><div class="stat-val">${accuracy}%</div><div class="stat-lbl">Accuracy</div></div><div class="stat-box"><div class="stat-val">${Math.round((result.durationSeconds||0)/60)} min</div><div class="stat-lbl">Time used</div></div></div>
-      ${items.map((a,i)=>`<div class="question-review mt-2"><h3>${page*DH_CORR_PAGE+i+1}. ${fmtQ(a.question||'')}</h3><p class="muted">${escapeHtml(a.topicTitle||'')} ${a.subtopicTitle?'· '+escapeHtml(a.subtopicTitle):''}</p>${(a.options||[]).map((o,j)=>`<div class="option-btn ${j===a.correctIndex?'correct':j===a.chosenIndex&&!a.isCorrect?'wrong':''}" style="cursor:default"><span><b>${String.fromCharCode(65+j)}.</b> ${escapeHtml(o)}</span></div>`).join('')}<div class="explanation-panel ${a.isCorrect?'right':'wrong'}"><strong>Explanation</strong><div class="mt-1">${buildDetailedQuestionExplanation({...((findQuestion(a.questionId)||{})),id:a.questionId,prompt:a.question,options:a.options||[],correctIndex:a.correctIndex,explanation:a.explanation||''})}</div></div></div>`).join('')}
-      <div class="pager"><button class="btn btn-outline" onclick="cbtReviewPage('${escapeHtml(result.id)}',-1)" ${page===0?'disabled':''}>← Previous</button><span class="pager-info">Page ${page+1} of ${totalPages}<br>5 questions per page</span><button class="btn btn-primary" onclick="cbtReviewPage('${escapeHtml(result.id)}',1)" ${page>=totalPages-1?'disabled':''}>Next →</button></div><div class="pager-actions"><button class="btn btn-outline" onclick="cbtToggleReview('${escapeHtml(result.id)}')">✕ Close corrections</button></div></section>`;
+      ${items.map((a,i)=>`<div class="question-review mt-2"><h3>${page*10+i+1}. ${fmtQ(a.question||'')}</h3><p class="muted">${escapeHtml(a.topicTitle||'')} ${a.subtopicTitle?'· '+escapeHtml(a.subtopicTitle):''}</p>${(a.options||[]).map((o,j)=>`<div class="option-btn ${j===a.correctIndex?'correct':j===a.chosenIndex&&!a.isCorrect?'wrong':''}" style="cursor:default"><span><b>${String.fromCharCode(65+j)}.</b> ${escapeHtml(o)}</span></div>`).join('')}<div class="explanation-panel ${a.isCorrect?'right':'wrong'}"><strong>Explanation</strong><div class="mt-1">${buildDetailedQuestionExplanation({...((findQuestion(a.questionId)||{})),id:a.questionId,prompt:a.question,options:a.options||[],correctIndex:a.correctIndex,explanation:a.explanation||''})}</div></div></div>`).join('')}
+      <div class="btn-row mt-2"><button class="btn btn-outline" onclick="cbtReviewPage('${escapeHtml(result.id)}',-1)" ${page===0?'disabled':''}>← Previous</button><span class="muted">Page ${page+1} of ${totalPages} · 10 questions per page</span><button class="btn btn-primary" onclick="cbtReviewPage('${escapeHtml(result.id)}',1)" ${page>=totalPages-1?'disabled':''}>Next →</button></div></section>`;
     }
     async function downloadCbtCorrection(id){
       const result=(state.studentCbtResults?.[state.currentStudent?.name]||[]).find(x=>x.id===id);if(!result)return showToast('Correction not found.');
@@ -3756,21 +3629,9 @@
 
       const attemptMap = window.__practiceAttempts || (window.__practiceAttempts = {});
 
-      // 10 questions per page, with Previous / Next.
-      const Q_PAGE = 10;
-      window.__qPages = window.__qPages || {};
-      const qTotalPages = Math.max(1, Math.ceil(st.questions.length / Q_PAGE));
-      const qPage = Math.max(0, Math.min(qTotalPages - 1, window.__qPages[st.id] || 0));
-      window.__qPages[st.id] = qPage;
-      const qStart = qPage * Q_PAGE;
-      const pageQuestions = st.questions.slice(qStart, qStart + Q_PAGE);
-      const qPager = (pos) => qTotalPages > 1
-        ? `<div class="pager" id="q-pager-${pos}"><button type="button" class="btn btn-outline" onclick="questionsPage(-1)" ${qPage === 0 ? "disabled" : ""}>← Previous</button><span class="pager-info">Page ${qPage + 1} of ${qTotalPages}<br>Questions ${qStart + 1}–${Math.min(st.questions.length, qStart + Q_PAGE)} of ${st.questions.length}</span><button type="button" class="btn btn-primary" onclick="questionsPage(1)" ${qPage >= qTotalPages - 1 ? "disabled" : ""}>Next →</button></div>`
-        : "";
 
-      const questionsList = pageQuestions
-        .map((q, idxLocal) => {
-          const idx = qStart + idxLocal;
+      const questionsList = st.questions
+        .map((q, idx) => {
           const attempt = attemptMap[q.id];
           const seenBefore = Boolean(state.preRevealed[q.id]);
           const answered = Boolean(attempt);
@@ -3862,30 +3723,15 @@
 
 
         ${(() => { const rows=st.questions.map(q=>attemptMap[q.id]).filter(Boolean); const right=rows.filter(a=>a.isCorrect).length; return `<div class="card"><div class="qa-top"><h3>📈 This subtopic — your progress</h3><span class="badge">${rows.length}/${st.questions.length} attempted</span></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${right}</div><div class="stat-lbl">Correct</div></div><div class="stat-box"><div class="stat-val">${rows.length-right}</div><div class="stat-lbl">Incorrect</div></div><div class="stat-box"><div class="stat-val">${rows.length?Math.round(right/rows.length*100):0}%</div><div class="stat-lbl">Accuracy</div></div></div><p class="muted mt-1">Each answered question below includes its explanation. Your score updates as you complete the questions.</p></div>`; })()}
-        <div id="q-list-top"></div>
-        ${qPager('top')}
         ${questionsList || '<div class="card"><p class="muted">No questions have been added for this subtopic yet.</p></div>'}
-        ${qPager('bottom')}
       `;
     }
 
 
-    function questionsPage(delta) {
-      const subj = state.subjects.find((x) => x.id === state.selectedSubjectId) || state.subjects[0];
-      const topic = subj.topics.find((t) => t.id === state.selectedTopicId) || subj.topics[0];
-      const st = topic.subtopics.find((item) => item.id === state.selectedSubtopicId) || topic.subtopics[0];
-      const total = Math.max(1, Math.ceil(st.questions.length / 10));
-      window.__qPages = window.__qPages || {};
-      window.__qPages[st.id] = Math.max(0, Math.min(total - 1, (window.__qPages[st.id] || 0) + delta));
-      render();
-      requestAnimationFrame(() => window.scrollTo(0, 0));
-    }
     function revealAnswerBefore(qId) { state.preRevealed=state.preRevealed||{};state.preRevealed[qId]=true;render(); }
 
 
-    function answerQuestion(qId, chosenIndex) { const q=findQuestion(qId);if(!q)return;window.__practiceAttempts=window.__practiceAttempts||{};window.__practiceAttempts[qId]={chosenIndex,isCorrect:chosenIndex===q.correctIndex,ts:Date.now()};
-      const who=state.currentStudent?.name; if(state.portal==='student'&&who){ state.studentAttempts[who]=state.studentAttempts[who]||{}; state.studentAttempts[who][qId]={chosenIndex,isCorrect:chosenIndex===q.correctIndex,ts:Date.now()}; saveState(); }
-      render(); }
+    function answerQuestion(qId, chosenIndex) { const q=findQuestion(qId);if(!q)return;window.__practiceAttempts=window.__practiceAttempts||{};window.__practiceAttempts[qId]={chosenIndex,isCorrect:chosenIndex===q.correctIndex,ts:Date.now()};render(); }
     function retryQuestion(qId) { if(window.__practiceAttempts)delete window.__practiceAttempts[qId];if(state.preRevealed)delete state.preRevealed[qId];render(); }
 
 
@@ -3902,9 +3748,7 @@
       const authorLabel = isAdmin ? "Admin" : state.currentStudent?.name || "Student";
 
 
-      const qaShown = state.qaShown || 10;
-      const qaVisible = state.qaPosts.slice(0, qaShown);
-      const postsHtml = qaVisible
+      const postsHtml = state.qaPosts
         .map((post) => {
           const commentsHtml = post.comments
             .map((cmt) => {
@@ -4002,7 +3846,6 @@
         <div class="card">
           <h2>All Student Questions</h2>
           ${postsHtml || `<p class="muted">No questions posted yet.</p>`}
-          ${state.qaPosts.length > qaShown ? `<button type="button" class="btn btn-outline view-all-btn" onclick="state.qaShown=(state.qaShown||10)+10;render()">Show more (${state.qaPosts.length - qaShown} older)</button>` : ''}
         </div>
       `;
     }
@@ -4254,62 +4097,6 @@
       if (el) el.focus({ preventScroll: true });
     }
 
-    // Update only the message pane (and the admin thread list). The composer, keyboard and page scroll are never touched.
-    function softChatRefresh() {
-      if (editingMsgId) return true;
-      const box = document.querySelector('.chat-messages');
-      if (!box) return false;
-      if (document.visibilityState === 'visible') {
-        if (state.view === 'student-private-chat' && state.currentStudent) markMessagesRead(state.currentStudent.name, 'Admin');
-        if (state.view === 'admin-private-chat' && state.activePrivateChatStudent) markMessagesRead(state.activePrivateChatStudent, 'Student');
-        const who = state.portal === 'admin' ? 'Admin' : state.currentStudent?.name;
-        const thread = state.portal === 'admin' ? state.activePrivateChatStudent : null;
-        if (who) markNotifsWhere(who, (n) => n.kind === 'message' && (state.portal !== 'admin' || (n.target && n.target.student === thread)));
-      }
-      const html = state.view === 'student-private-chat' ? renderStudentPrivateChat() : renderAdminPrivateChat();
-      const tmp = document.createElement('div');
-      tmp.innerHTML = html;
-      const nb = tmp.querySelector('.chat-messages');
-      if (!nb) return false;
-      if (box.innerHTML !== nb.innerHTML) {
-        const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
-        box.innerHTML = nb.innerHTML;
-        if (nearBottom) box.scrollTop = box.scrollHeight;
-      }
-      const tl = document.querySelector('.thread-list'), nt = tmp.querySelector('.thread-list');
-      if (tl && nt && tl.innerHTML !== nt.innerHTML) tl.innerHTML = nt.innerHTML;
-      return true;
-    }
-
-    function finishChatSend(inputId, clearInput) {
-      const inp = document.getElementById(inputId);
-      const keepKeyboard = window.__composerHadFocus === inputId;
-      window.__composerHadFocus = null;
-      if (inp && clearInput) { inp.value = ''; inp.style.height = ''; }
-      saveState();
-      if (!softChatRefresh()) render();
-      const box = document.querySelector('.chat-messages');
-      if (box) box.scrollTop = box.scrollHeight;
-      // The keyboard only stays up if it was already up when Send was tapped. Otherwise it is never forced open.
-      if (keepKeyboard && inp) inp.focus({ preventScroll: true });
-      window.__sendingChat = false;
-    }
-    document.addEventListener('focusin', (e) => {
-      const t = e.target;
-      if (t && (t.id === 'studentPrivateInput' || t.id === 'adminPrivateInput')) {
-        setTimeout(() => { const box = document.querySelector('.chat-messages'); if (box) box.scrollTop = box.scrollHeight; }, 280);
-      }
-    });
-    document.addEventListener('focusout', () => {
-      if (!window.__dhRenderPending) return;
-      setTimeout(() => {
-        const a = document.activeElement;
-        if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
-        if (document.querySelector('#modalRoot .modal-backdrop')) return;
-        window.__dhRenderPending = false; window.__dhSkipIfSame = true; render();
-      }, 250);
-    });
-
     function renderReadReceipt(msg) {
       if (msg.read) {
         return `<span class="tick-read" title="Read">✓✓ Read</span>`;
@@ -4348,7 +4135,7 @@
           <div class="chat-compose">
             <div class="attachment-menu"><button class="btn btn-outline" type="button" onclick="toggleAttachMenu('studentChatAttach',event)">＋</button><div id="studentChatAttach" class="attach-pop"><button onclick="pickAttachment('studentChatFiles')">📎 Attach file</button><button onclick="pickAttachment('studentChatFiles','image/*')">🖼 Add image</button></div><input id="studentChatFiles" type="file" multiple hidden onchange="handleChatFiles(this,'studentPrivateInput')"></div>
             <textarea id="studentPrivateInput" rows="1" placeholder="Type a message…" oninput="autoGrow(this)"></textarea>
-            <button class="btn btn-primary" type="button" onpointerdown="window.__composerHadFocus=(document.activeElement&&document.activeElement.id)||null" onclick="sendStudentPrivateMessage()">Send</button>
+            <button class="btn btn-primary" onclick="sendStudentPrivateMessage()">Send</button>
           </div>
           <div id="studentPrivatePreview" class="attachment-preview"></div>
         </div>
@@ -4360,10 +4147,8 @@
       const inp = document.getElementById("studentPrivateInput");
       const text = (inp?.value || "").trim();
       if (!text && !(window.__dhPendingAttachments||[]).length) return;
-      if (window.__sendingChat) return;
-      window.__sendingChat = true;
       const studentName = state.currentStudent?.name || "Student";
-      let uploaded; try { uploaded = await resolvePendingAttachments(window.__dhPendingAttachments || []); } catch(e) { window.__sendingChat = false; showToast(e.message || 'Attachment upload failed.'); return; }
+      let uploaded; try { uploaded = await resolvePendingAttachments(window.__dhPendingAttachments || []); } catch(e) { showToast(e.message || 'Attachment upload failed.'); return; }
       if (!state.privateChats[studentName]) {
         state.privateChats[studentName] = [];
       }
@@ -4379,11 +4164,11 @@
       };
       state.privateChats[studentName].push(chatMessage);
       try {
-        if (window.cloud?.sendPrivateChatMessage) cloudFire(() => window.cloud.sendPrivateChatMessage(studentName, chatMessage), null);
+        if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
       } catch (e) {
         console.error('Direct private-chat cloud write failed:', e);
         showToast('Message is saved on this device, but cloud sync failed. Check your connection and try again.');
-        finishChatSend("studentPrivateInput", false); return;
+        saveState(); render(); focusComposer("studentPrivateInput"); return;
       }
       window.__dhPendingAttachments = [];
       drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
@@ -4394,7 +4179,10 @@
         text,
         target: { view: "admin-private-chat", student: studentName, focusId: "adminPrivateInput" }
       });
-      finishChatSend("studentPrivateInput", true);
+      saveState();
+      render();
+      focusComposer("studentPrivateInput");
+      showToast("Private message sent to Admin.");
     }
 
 
@@ -4402,7 +4190,7 @@
       const studentNames = Array.from(
         new Set([
           ...state.registeredStudents.map((s) => s.name),
-          ...Object.keys(state.privateChats).filter((n) => !(state.deletedStudents || []).some((d) => d.name === n))
+          ...Object.keys(state.privateChats)
         ])
       );
 
@@ -4464,7 +4252,7 @@
             <div class="chat-compose">
               <div class="attachment-menu"><button class="btn btn-outline" type="button" onclick="toggleAttachMenu('adminChatAttach',event)">＋</button><div id="adminChatAttach" class="attach-pop"><button onclick="pickAttachment('adminChatFiles')">📎 Attach file</button><button onclick="pickAttachment('adminChatFiles','image/*')">🖼 Add image</button></div><input id="adminChatFiles" type="file" multiple hidden onchange="handleChatFiles(this,'adminPrivateInput')"></div>
               <textarea id="adminPrivateInput" rows="1" placeholder="Type a message…" oninput="autoGrow(this)"></textarea>
-              <button class="btn btn-admin" type="button" onpointerdown="window.__composerHadFocus=(document.activeElement&&document.activeElement.id)||null" onclick="sendAdminPrivateMessage()">Send</button>
+              <button class="btn btn-admin" onclick="sendAdminPrivateMessage()">Send</button>
             </div>
             <div id="adminPrivatePreview" class="attachment-preview"></div>
           </div>
@@ -4480,7 +4268,6 @@
       markNotifsWhere("Admin", (n) => n.kind === "message" && n.target && n.target.student === studentName);
       saveState();
       render();
-      refreshBell();
     }
 
 
@@ -4489,9 +4276,7 @@
       const text = (inp?.value || "").trim();
       const studentName = state.activePrivateChatStudent;
       if ((!text && !(window.__dhPendingAttachments||[]).length) || !studentName) return;
-      if (window.__sendingChat) return;
-      window.__sendingChat = true;
-      let uploaded; try { uploaded = await resolvePendingAttachments(window.__dhPendingAttachments || []); } catch(e) { window.__sendingChat = false; showToast(e.message || 'Attachment upload failed.'); return; }
+      let uploaded; try { uploaded = await resolvePendingAttachments(window.__dhPendingAttachments || []); } catch(e) { showToast(e.message || 'Attachment upload failed.'); return; }
       if (!state.privateChats[studentName]) {
         state.privateChats[studentName] = [];
       }
@@ -4507,11 +4292,11 @@
       };
       state.privateChats[studentName].push(chatMessage);
       try {
-        if (window.cloud?.sendPrivateChatMessage) cloudFire(() => window.cloud.sendPrivateChatMessage(studentName, chatMessage), null);
+        if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
       } catch (e) {
         console.error('Direct private-chat cloud write failed:', e);
         showToast('Message is saved on this device, but cloud sync failed. Check your connection and try again.');
-        finishChatSend("adminPrivateInput", false); return;
+        saveState(); render(); focusComposer("adminPrivateInput"); return;
       }
       window.__dhPendingAttachments = [];
       drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
@@ -4522,7 +4307,10 @@
         text,
         target: { view: "student-private-chat", focusId: "studentPrivateInput" }
       });
-      finishChatSend("adminPrivateInput", true);
+      saveState();
+      render();
+      focusComposer("adminPrivateInput");
+      showToast(`Private message sent to ${studentName}.`);
     }
 
 
@@ -4565,29 +4353,18 @@
     function classroomExamById(id){return (state.classroomExams||[]).find(x=>x.id===id);}
     function classroomAdminSubjectChanged(){const sid=document.getElementById('classroomSubject')?.value;const sub=state.subjects.find(x=>x.id===sid);state.classroomDraft={subjectId:sid||null,topicId:'__all__',subtopicIds:[]};const box=document.getElementById('classroomTopicWrap');if(box)box.innerHTML=classroomTopicMarkup(sub);}
     function classroomTopicMarkup(subject){if(!subject)return '<p class="muted">Select a subject.</p>';const d=state.classroomDraft||{};return `<div class="form-group"><label for="classroomTopic">Topic</label><select id="classroomTopic" class="input" onchange="classroomAdminTopicChanged()"><option value="__all__">All Topics</option>${subject.topics.map(t=>`<option value="${escapeHtml(t.id)}" ${d.topicId===t.id?'selected':''}>${escapeHtml(t.title)}</option>`).join('')}</select></div><div id="classroomSubtopicWrap">${classroomSubtopicMarkup(subject)}</div>`;}
-    function classroomSubtopicMarkup(subject){const topic=subject?.topics.find(t=>t.id===(state.classroomDraft?.topicId||'__all__'));if(!topic)return (state.classroomDraft?.topicId||'__all__')==='__all__'?'<p class="muted">All topics and their available subtopics will be included.</p>':'';const ids=state.classroomDraft?.subtopicIds||[];return msDdHtml('clsSub','Subtopics (choose one or more)',topic.subtopics,ids,'classroomToggleSubtopic','classroomSelectAllSubtopics');}
-    function classroomAdminTopicChanged(){const topicId=document.getElementById('classroomTopic')?.value||'__all__';state.classroomDraft.topicId=topicId;state.classroomDraft.subtopicIds=[];const sub=state.subjects.find(x=>x.id===state.classroomDraft.subjectId);const box=document.getElementById('classroomSubtopicWrap');if(box)box.innerHTML=topicId==='__all__'?'<p class="muted">All topics and their available subtopics will be included.</p>':classroomSubtopicMarkup(sub);}
-    function classroomSubOpts(){const topic=state.subjects.find(x=>x.id===state.classroomDraft.subjectId)?.topics.find(t=>t.id===state.classroomDraft.topicId);return topic?topic.subtopics:[];}
-    function classroomToggleSubtopic(id,on){const opts=classroomSubOpts();const sel=new Set(state.classroomDraft.subtopicIds||[]);const add=(on===undefined)?!sel.has(id):!!on;if(add)sel.add(id);else sel.delete(id);state.classroomDraft.subtopicIds=opts.filter(x=>sel.has(x.id)).map(x=>x.id);msDdSync('clsSub',opts,state.classroomDraft.subtopicIds);}
-    function classroomSelectAllSubtopics(checked){const opts=classroomSubOpts();state.classroomDraft.subtopicIds=checked===false?[]:opts.map(x=>x.id);msDdSync('clsSub',opts,state.classroomDraft.subtopicIds);}
+    function classroomSubtopicMarkup(subject){const topic=subject?.topics.find(t=>t.id===(state.classroomDraft?.topicId||'__all__'));if(!topic)return '';const all=state.classroomDraft?.topicId==='__all__';if(all)return '<p class="muted">All topics and their available subtopics will be included.</p>';const ids=state.classroomDraft?.subtopicIds||[];const allSelected=topic.subtopics.length>0&&ids.length===topic.subtopics.length;return `<div class="form-group"><label>Subtopics</label><div class="cbt-subtopic-chips"><button type="button" class="cbt-subtopic-chip ${allSelected?'selected':''}" aria-pressed="${allSelected}" onclick="classroomSelectAllSubtopics()">All Subtopics</button>${topic.subtopics.map(st=>`<button type="button" class="cbt-subtopic-chip ${ids.includes(st.id)?'selected':''}" aria-pressed="${ids.includes(st.id)}" onclick="classroomToggleSubtopic('${String(st.id).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">${escapeHtml(st.title)}</button>`).join('')}</div><small class="muted">${ids.length?ids.length+' selected':'Select at least one subtopic'}</small></div>`;}
+    function classroomAdminTopicChanged(){const topicId=document.getElementById('classroomTopic')?.value||'__all__';state.classroomDraft.topicId=topicId;state.classroomDraft.subtopicIds=[];const sub=state.subjects.find(x=>x.id===state.classroomDraft.subjectId);const box=document.getElementById('classroomSubtopicWrap');if(box)box.innerHTML=classroomSubtopicMarkup(sub);}
+    function classroomToggleSubtopic(id){const ids=state.classroomDraft.subtopicIds||[];state.classroomDraft.subtopicIds=ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];const sub=state.subjects.find(x=>x.id===state.classroomDraft.subjectId);const box=document.getElementById('classroomSubtopicWrap');if(box)box.innerHTML=classroomSubtopicMarkup(sub);}
+    function classroomSelectAllSubtopics(){const topic=state.subjects.find(x=>x.id===state.classroomDraft.subjectId)?.topics.find(t=>t.id===state.classroomDraft.topicId);state.classroomDraft.subtopicIds=(topic?.subtopics||[]).map(x=>x.id);const sub=state.subjects.find(x=>x.id===state.classroomDraft.subjectId);const box=document.getElementById('classroomSubtopicWrap');if(box)box.innerHTML=classroomSubtopicMarkup(sub);}
     function classroomBuildQuestionSet(subject,topicId,subtopicIds,count){let pool=allSubjectQuestions(subject).filter(q=>Array.isArray(q.options)&&q.options.length>=2&&Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<q.options.length);if(topicId!=='__all__'){pool=pool.filter(q=>q.topicId===topicId&&(subtopicIds.length===0||subtopicIds.includes(q.subtopicId)));}if(pool.length<count)throw new Error(`Only ${pool.length} valid questions are available for this selection; ${count} are required.`);const selected=cbtSelectDistributed(pool,count);return selected.map(q=>{const copy=JSON.parse(JSON.stringify(q));const correct=copy.options[copy.correctIndex];const wrong=cbtShuffle(copy.options.filter((v,i)=>i!==copy.correctIndex));const opts=wrong.slice();const target=Math.floor(Math.random()*(opts.length+1));opts.splice(target,0,correct);copy.options=opts;copy.correctIndex=target;return copy;});}
     function classroomToggleStudent(name){state.classroomSelectedStudents=state.classroomSelectedStudents||[];const i=state.classroomSelectedStudents.indexOf(name);if(i>=0)state.classroomSelectedStudents.splice(i,1);else state.classroomSelectedStudents.push(name);const el=[...document.querySelectorAll('.classroom-student-option')].find(x=>x.dataset.studentName===name);if(el){const on=state.classroomSelectedStudents.includes(name);el.classList.toggle('selected',on);el.setAttribute('aria-pressed',String(on));const dot=el.querySelector('.student-select-dot');if(dot)dot.textContent=on?'✓':'';}const count=document.getElementById('classroomSelectedCount');if(count)count.textContent=state.classroomSelectedStudents.length+' selected';}
     function classroomSelectStudents(all){state.classroomSelectedStudents=all?(state.registeredStudents||[]).map(s=>s.name):[];document.querySelectorAll('.classroom-student-option').forEach(el=>{const on=state.classroomSelectedStudents.includes(el.dataset.studentName);el.classList.toggle('selected',on);el.setAttribute('aria-pressed',String(on));const dot=el.querySelector('.student-select-dot');if(dot)dot.textContent=on?'✓':'';});const count=document.getElementById('classroomSelectedCount');if(count)count.textContent=state.classroomSelectedStudents.length+' selected';}
     function classroomStatusLabel(sub){return sub?.status==='submitted'?'Submitted':sub?.status==='in_progress'?'In progress':'Not started';}
     function classroomStudentResult(exam,sub){const answers=sub?.answers||{};const questions=exam?.questions||[];const rows=questions.map((q,i)=>{const chosen=classroomIndex(answers[q.id]);const correct=classroomIndex(q.correctIndex);return {q,index:i,chosen,correct,isCorrect:correct!==null&&chosen!==null&&chosen===correct};});const correct=rows.filter(x=>x.isCorrect).length;return {rows,correct,total:rows.length,percentage:Math.round(correct/Math.max(1,rows.length)*100)};}
-    function renderClassroomStudentResult(exam,sub){
-      if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return '';
-      const result=classroomStudentResult(exam,sub),open=!!classroomReviewOpen[exam.id];
-      const totalPages=Math.max(1,Math.ceil(result.rows.length/DH_CORR_PAGE)),page=Math.max(0,Math.min(totalPages-1,classroomReviewPages[exam.id]||0));
-      const items=result.rows.slice(page*DH_CORR_PAGE,page*DH_CORR_PAGE+DH_CORR_PAGE);
-      const body=open?`${items.map((r,i)=>`<div class="classroom-review-item"><b>${page*DH_CORR_PAGE+i+1}. ${fmtQ(r.q.prompt)}</b><p class="muted mt-1">Your answer: ${r.chosen===null?'Not answered':escapeHtml(r.q.options[r.chosen]||'Invalid saved option')} · Correct answer: ${r.correct===null?'Not published':escapeHtml(r.q.options[r.correct]||'')}</p><div class="explanation-panel ${r.isCorrect?'right':'wrong'}"><strong>${r.isCorrect?'Correct':'Incorrect'}</strong><div class="mt-1">${buildDetailedQuestionExplanation(r.q)}</div></div></div>`).join('')}<div class="pager"><button class="btn btn-outline" onclick="classroomReviewPage('${exam.id}',-1)" ${page===0?'disabled':''}>← Previous</button><span class="pager-info">Page ${page+1} of ${totalPages}<br>5 questions per page</span><button class="btn btn-primary" onclick="classroomReviewPage('${exam.id}',1)" ${page>=totalPages-1?'disabled':''}>Next →</button></div><div class="pager-actions"><button class="btn btn-outline" onclick="classroomToggleReview('${exam.id}')">✕ Close corrections</button></div>`
-        :`<div class="btn-row mt-1"><button class="btn btn-primary btn-sm" onclick="classroomToggleReview('${exam.id}')">View corrections</button></div>`;
-      return `<section class="card mt-2" id="classroom-review-${exam.id}"><div class="qa-top"><div><span class="badge">PUBLISHED RESULT</span><h3 class="mt-1">${escapeHtml(exam.title)} — Your correction</h3></div><button class="btn btn-outline btn-sm" onclick="downloadClassroomCorrection('${exam.id}')">⬇ Download PDF</button></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${result.correct}/${result.total}</div><div class="stat-lbl">Correct</div></div><div class="stat-box"><div class="stat-val">${result.percentage}%</div><div class="stat-lbl">Score</div></div></div>${body}</section>`;
-    }
-    function classroomToggleReview(id){classroomReviewOpen[id]=!classroomReviewOpen[id];if(!classroomReviewOpen[id])classroomReviewPages[id]=0;render();setTimeout(()=>document.getElementById('classroom-review-'+id)?.scrollIntoView({behavior:'smooth',block:'start'}),60);}
-    function classroomReviewPage(id,delta){const exam=classroomExamById(id);const total=(exam?.questions||[]).length;const max=Math.max(1,Math.ceil(total/DH_CORR_PAGE));classroomReviewPages[id]=Math.max(0,Math.min(max-1,(classroomReviewPages[id]||0)+delta));render();setTimeout(()=>document.getElementById('classroom-review-'+id)?.scrollIntoView({block:'start'}),30);}
+    function renderClassroomStudentResult(exam,sub){if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return '';const result=classroomStudentResult(exam,sub);return `<section class="card mt-2"><div class="qa-top"><div><span class="badge">PUBLISHED RESULT</span><h3 class="mt-1">${escapeHtml(exam.title)} — Your correction</h3></div><button class="btn btn-primary btn-sm" onclick="downloadClassroomCorrection('${exam.id}')">⬇ Download PDF</button></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${result.correct}/${result.total}</div><div class="stat-lbl">Correct</div></div><div class="stat-box"><div class="stat-val">${result.percentage}%</div><div class="stat-lbl">Score</div></div></div>${result.rows.map((r,i)=>`<div class="classroom-review-item"><b>${i+1}. ${fmtQ(r.q.prompt)}</b><p class="muted mt-1">Your answer: ${r.chosen===null?'Not answered':escapeHtml(r.q.options[r.chosen]||'Invalid saved option')} · Correct answer: ${r.correct===null?'Not published':escapeHtml(r.q.options[r.correct]||'')}</p><div class="explanation-panel ${r.isCorrect?'right':'wrong'}"><strong>${r.isCorrect?'Correct':'Incorrect'}</strong><div class="mt-1">${buildDetailedQuestionExplanation(r.q)}</div></div></div>`).join('')}</section>`;}
     async function downloadClassroomCorrection(examId){const exam=classroomExamById(examId),name=state.currentStudent?.name,sub=classroomSubmission(examId,name);if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return showToast('The published correction is not available yet.');showToast('Preparing classroom correction PDF…');try{if(!window.jspdf?.jsPDF){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc);});}const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight(),left=15,max=w-30;let y=18;const plain=v=>String(v??'').replace(/<br\s*\/?\s*>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim();const write=(t,size=10,bold=false)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);const lines=doc.splitTextToSize(plain(t),max),height=lines.length*size*.43+3;if(y+height>h-15){doc.addPage();y=18;}doc.text(lines,left,y);y+=height;};const r=classroomStudentResult(exam,sub);doc.setTextColor(30,64,175);write('DESTINY HELPER — CLASSROOM CBT CORRECTION',16,true);doc.setTextColor(25,25,25);write(exam.title,13,true);write(`${name} | Score: ${r.correct}/${r.total} (${r.percentage}%)`,10);r.rows.forEach((x,i)=>{y+=2;doc.setDrawColor(220,225,232);if(y>h-25){doc.addPage();y=18;}doc.line(left,y,w-15,y);y+=5;write(`${i+1}. ${x.q.prompt}`,11,true);(x.q.options||[]).forEach((o,j)=>write(`${String.fromCharCode(65+j)}. ${o}${j===x.correct?' [CORRECT ANSWER]':j===x.chosen&& !x.isCorrect?' [YOUR ANSWER]':''}`,9));write('Explanation: '+plain(buildDetailedQuestionExplanation(x.q)),9);});doc.save(`Destiny-Helper-Classroom-${String(exam.subjectName).replace(/[^a-z0-9]+/gi,'-')}-Correction.pdf`);showToast('Classroom correction PDF downloaded.');}catch(e){console.error(e);showToast('Could not generate the PDF. Check your internet connection and retry.');}}
-    async function assignClassroomExam(){if(state.portal!=='admin')return;const subject=state.subjects.find(x=>x.id===document.getElementById('classroomSubject')?.value);if(!subject)return showToast('Select a subject.');const topicId=document.getElementById('classroomTopic')?.value||'__all__';const count=Number(document.getElementById('classroomCount')?.value);const duration=Number(document.getElementById('classroomDuration')?.value);const names=(state.classroomSelectedStudents||[]).slice();if(!names.length)return showToast('Select at least one student.');if(![5,10,20,30,40,50,60].includes(count)||![10,20,30,45,60,90,120].includes(duration))return showToast('Choose a valid question count and duration.');const subtopicIds=topicId==='__all__'?[]:(state.classroomDraft.subtopicIds||[]).slice();if(topicId!=='__all__'&&!subtopicIds.length)return showToast('Select at least one subtopic, or choose All Subtopics.');let questions;try{questions=classroomBuildQuestionSet(subject,topicId,subtopicIds,count);}catch(e){return showToast(e.message||'Could not prepare the question set.');}const topic=subject.topics.find(t=>t.id===topicId);const exam={id:'class-exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title:`${subject.name} — ${topic?.title||'All Topics'}`,subjectId:subject.id,subjectName:subject.name,topicId,topicTitle:topic?.title||'All Topics',selectedSubtopicIds:subtopicIds,selectedSubtopicTitles:topicId==='__all__'?[]:topic.subtopics.filter(x=>!subtopicIds.length||subtopicIds.includes(x.id)).map(x=>x.title),questionCount:count,durationMinutes:duration,questions,assignedStudentNames:names,status:'assigned',createdAt:Date.now(),createdLabel:new Date().toLocaleString(),publishedLeaderboard:null,deletedAt:null};if(!window.cloud?.createClassroomExam)return showToast('The cloud classroom service is not available. Refresh and try again.');try{window.cloud.createClassroomExam(exam,names).then(()=>{for(const name of names)pushNotif(name,{kind:'info',title:'New Classroom CBT assigned',text:`${exam.title}: ${count} questions, ${duration} minutes. Open CBT Centre when you are ready.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}});}).catch(e=>{console.error('Classroom assignment rejected',e);state.classroomExams=state.classroomExams.filter(x=>x.id!==exam.id);delete state.classroomAnswerKeys[exam.id];saveState();render();showToast('The server refused this assignment ['+(e&&e.code||'error')+']: '+(window.cloud.explain?.(e)||e.message));});state.classroomAnswerKeys[exam.id]=Object.fromEntries(exam.questions.map(q=>[q.id,q.correctIndex]));state.classroomExams.unshift(exam);saveState();window.cloud.schedulePush?.();render();showToast(`Classroom CBT assigned to ${names.length} student(s). Their timers will start individually.`);}catch(e){console.error('Classroom assignment failed',e);showToast('Assignment was not saved to Firebase: '+(window.cloud.explain?.(e)||e.message||'Check connection and Firestore permissions.'));}}
+    async function assignClassroomExam(){if(state.portal!=='admin')return;const subject=state.subjects.find(x=>x.id===document.getElementById('classroomSubject')?.value);if(!subject)return showToast('Select a subject.');const topicId=document.getElementById('classroomTopic')?.value||'__all__';const count=Number(document.getElementById('classroomCount')?.value);const duration=Number(document.getElementById('classroomDuration')?.value);const names=(state.classroomSelectedStudents||[]).slice();if(!names.length)return showToast('Select at least one student.');if(![5,10,20,30,40,50,60].includes(count)||![10,20,30,45,60,90,120].includes(duration))return showToast('Choose a valid question count and duration.');const subtopicIds=topicId==='__all__'?[]:(state.classroomDraft.subtopicIds||[]).slice();if(topicId!=='__all__'&&!subtopicIds.length)return showToast('Select at least one subtopic, or choose All Subtopics.');let questions;try{questions=classroomBuildQuestionSet(subject,topicId,subtopicIds,count);}catch(e){return showToast(e.message||'Could not prepare the question set.');}const topic=subject.topics.find(t=>t.id===topicId);const exam={id:'class-exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title:`${subject.name} — ${topic?.title||'All Topics'}`,subjectId:subject.id,subjectName:subject.name,topicId,topicTitle:topic?.title||'All Topics',selectedSubtopicIds:subtopicIds,selectedSubtopicTitles:topicId==='__all__'?[]:topic.subtopics.filter(x=>!subtopicIds.length||subtopicIds.includes(x.id)).map(x=>x.title),questionCount:count,durationMinutes:duration,questions,assignedStudentNames:names,status:'assigned',createdAt:Date.now(),createdLabel:new Date().toLocaleString(),publishedLeaderboard:null,deletedAt:null};if(!window.cloud?.createClassroomExam)return showToast('The cloud classroom service is not available. Refresh and try again.');try{await window.cloud.createClassroomExam(exam,names);state.classroomAnswerKeys[exam.id]=Object.fromEntries(exam.questions.map(q=>[q.id,q.correctIndex]));state.classroomExams.unshift(exam);for(const name of names)pushNotif(name,{kind:'info',title:'New Classroom CBT assigned',text:`${exam.title}: ${count} questions, ${duration} minutes. Open CBT Centre when you are ready.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}});saveState();window.cloud.schedulePush?.();render();showToast(`Classroom CBT assigned to ${names.length} student(s). Their timers will start individually.`);}catch(e){console.error('Classroom assignment failed',e);showToast('Assignment was not saved to Firebase: '+(window.cloud.explain?.(e)||e.message||'Check connection and Firestore permissions.'));}}
     function classroomRankRows(exam){
       const byName=new Map((state.classroomSubmissions||[]).filter(s=>s.examId===exam.id).map(s=>[s.studentName,s]));
       const rows=(exam.assignedStudentNames||[]).map(name=>{const raw=byName.get(name);const submitted=raw?.status==='submitted';const sub=submitted?(classroomSubmission(exam.id,name)||raw):raw;const correct=submitted?Math.max(0,Math.min(exam.questions.length,Number(sub.correct??0))):null;return {name,correct,total:exam.questions.length,percentage:submitted?Math.round(correct/Math.max(1,exam.questions.length)*100):null,submittedAt:sub?.submittedAt||0,status:submitted?'submitted':sub?.status||'assigned'};});
@@ -4599,16 +4376,16 @@
       if(Object.keys(state.classroomAnswerKeys?.[examId]||{}).length!==exam.questionCount)return showToast('The answer key is still syncing. Wait a moment and try again.');
       const answerKey=state.classroomAnswerKeys[examId];const publishedQuestions=(exam.questions||[]).map(q=>({...q,correctIndex:classroomIndex(answerKey[q.id])}));if(publishedQuestions.some(q=>q.correctIndex===null))return showToast('The answer key contains an invalid entry. The leaderboard was not published.');const rows=classroomRankRows(exam);
       const pub={id:'classlb-'+exam.id,type:'classroom',examId:exam.id,examLabel:exam.title,weekLabel:exam.title,subjectName:exam.subjectName,topicTitle:exam.topicTitle,subtopics:exam.selectedSubtopicTitles||[],questionCount:exam.questionCount,publishedAt:Date.now(),publishedLabel:new Date().toLocaleString(),rows,reports:Object.fromEntries(rows.filter(r=>r.status==='submitted').map(r=>[r.name,{...r,avg:r.percentage,subjectCount:1,subtopics:[],tests:[]}]))};
-      try{cloudFire(()=>window.cloud.updateClassroomExam(exam.id,{publishedLeaderboard:pub,questions:publishedQuestions,status:'published'}),'Saved on this device; cloud sync will retry.');exam.publishedLeaderboard=pub;exam.questions=publishedQuestions;exam.status='published';state.publishedClassroomLeaderboards=state.publishedClassroomLeaderboards||[];state.publishedClassroomLeaderboards=state.publishedClassroomLeaderboards.filter(x=>x.examId!==exam.id);state.publishedClassroomLeaderboards.unshift(pub);for(const name of exam.assignedStudentNames)pushNotif(name,{kind:'commend',title:'🏆 Classroom CBT results published',text:`${exam.title} leaderboard is available. Your correction appears after you submit.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}});saveState();window.cloud.saveClassroomLeaderboards?.(state.publishedClassroomLeaderboards,state.deletedClassroomLeaderboards||[]).catch(e=>console.warn('Classroom leaderboard archive sync failed',e));window.cloud.schedulePush?.();render();showToast('Classroom leaderboard published. Students who have submitted can view their results; pending students are marked Not submitted.');}catch(e){console.error(e);showToast('Could not publish the classroom leaderboard to Firebase.');}
+      try{await window.cloud.updateClassroomExam(exam.id,{publishedLeaderboard:pub,questions:publishedQuestions,status:'published'});exam.publishedLeaderboard=pub;exam.questions=publishedQuestions;exam.status='published';state.publishedClassroomLeaderboards=state.publishedClassroomLeaderboards||[];state.publishedClassroomLeaderboards=state.publishedClassroomLeaderboards.filter(x=>x.examId!==exam.id);state.publishedClassroomLeaderboards.unshift(pub);for(const name of exam.assignedStudentNames)pushNotif(name,{kind:'commend',title:'🏆 Classroom CBT results published',text:`${exam.title} leaderboard is available. Your correction appears after you submit.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}});saveState();window.cloud.saveClassroomLeaderboards?.(state.publishedClassroomLeaderboards,state.deletedClassroomLeaderboards||[]).catch(e=>console.warn('Classroom leaderboard archive sync failed',e));window.cloud.schedulePush?.();render();showToast('Classroom leaderboard published. Students who have submitted can view their results; pending students are marked Not submitted.');}catch(e){console.error(e);showToast('Could not publish the classroom leaderboard to Firebase.');}
     }
-    function softDeleteClassroomExam(id){if(state.portal!=='admin')return;const exam=classroomExamById(id);if(!exam||!confirm(`Move “${exam.title}” to Deleted Classroom Exams? You can restore it later.`))return;exam.deletedAt=Date.now();exam.status='deleted';saveState();render();showToast('Classroom exam moved to Deleted.');cloudFire(()=>window.cloud?.updateClassroomExam?.(id,{deletedAt:exam.deletedAt,status:'deleted'}),'Saved on this device; cloud sync will retry.');}
-    function restoreClassroomExam(id){if(state.portal!=='admin')return;const exam=classroomExamById(id);if(!exam)return;exam.deletedAt=null;exam.status=exam.publishedLeaderboard?'published':'assigned';saveState();render();showToast('Classroom exam restored.');cloudFire(()=>window.cloud?.updateClassroomExam?.(id,{deletedAt:null,status:exam.status}),'Saved on this device; cloud sync will retry.');}
-    function permanentlyDeleteClassroomExam(id){if(state.portal!=='admin')return;const exam=classroomExamById(id);if(!exam)return;if(!confirm(`PERMANENTLY DELETE “${exam.title}” and all its submissions? This cannot be undone.`)||!confirm('Final warning: permanently erase this classroom exam and its records?'))return;state.classroomExams=state.classroomExams.filter(x=>x.id!==id);state.classroomSubmissions=state.classroomSubmissions.filter(x=>x.examId!==id);state.classroomAnswerKeys=state.classroomAnswerKeys||{};delete state.classroomAnswerKeys[id];state.publishedClassroomLeaderboards=(state.publishedClassroomLeaderboards||[]).filter(x=>x.examId!==id);state.deletedClassroomLeaderboards=(state.deletedClassroomLeaderboards||[]).filter(x=>x.examId!==id);saveState();render();showToast('Classroom exam and submissions permanently deleted.');cloudFire(()=>window.cloud?.deleteClassroomExam?.(id),'Deleted on this device; the server copy will be removed when the connection is back.');cloudFire(()=>window.cloud?.saveClassroomLeaderboards?.(state.publishedClassroomLeaderboards,state.deletedClassroomLeaderboards));}
+    async function softDeleteClassroomExam(id){if(state.portal!=='admin')return;const exam=classroomExamById(id);if(!exam||!confirm(`Move “${exam.title}” to Deleted Classroom Exams? You can restore it later.`))return;try{await window.cloud.updateClassroomExam(id,{deletedAt:Date.now(),status:'deleted'});exam.deletedAt=Date.now();exam.status='deleted';saveState();render();showToast('Classroom exam moved to Deleted.');}catch(e){showToast('Could not delete this classroom exam.');}}
+    async function restoreClassroomExam(id){if(state.portal!=='admin')return;const exam=classroomExamById(id);if(!exam)return;try{await window.cloud.updateClassroomExam(id,{deletedAt:null,status:exam.publishedLeaderboard?'published':'assigned'});exam.deletedAt=null;exam.status=exam.publishedLeaderboard?'published':'assigned';saveState();render();showToast('Classroom exam restored.');}catch(e){showToast('Could not restore this classroom exam.');}}
+    async function permanentlyDeleteClassroomExam(id){if(state.portal!=='admin')return;const exam=classroomExamById(id);if(!exam)return;if(!confirm(`PERMANENTLY DELETE “${exam.title}” and all its submissions? This cannot be undone.`)||!confirm('Final warning: permanently erase this classroom exam and its records?'))return;try{await window.cloud.deleteClassroomExam(id);state.classroomExams=state.classroomExams.filter(x=>x.id!==id);state.classroomSubmissions=state.classroomSubmissions.filter(x=>x.examId!==id);state.classroomAnswerKeys=state.classroomAnswerKeys||{};delete state.classroomAnswerKeys[id];state.publishedClassroomLeaderboards=(state.publishedClassroomLeaderboards||[]).filter(x=>x.examId!==id);state.deletedClassroomLeaderboards=(state.deletedClassroomLeaderboards||[]).filter(x=>x.examId!==id);window.cloud?.saveClassroomLeaderboards?.(state.publishedClassroomLeaderboards,state.deletedClassroomLeaderboards).catch(console.warn);saveState();render();showToast('Classroom exam and submissions permanently deleted.');}catch(e){console.error(e);showToast('Permanent deletion failed. The records have been retained.');}}
     function finalizeExpiredClassroomSubmissions(){if(state.portal!=='admin'||!window.cloud?.updateClassroomSubmission)return;(state.classroomSubmissions||[]).filter(s=>s.status==='in_progress'&&!s._finalizing&&Number(s.endsAt)>0&&Number(s.endsAt)<=Date.now()).forEach(s=>{s._finalizing=true;const ex=classroomExamById(s.examId);if(!ex){s._finalizing=false;return;}const key=state.classroomAnswerKeys?.[ex.id]||{};queueClassroomSubmissionUpdate(s.examId,s.studentName,{status:'submitted',attempted:Object.keys(s.answers||{}).length,submittedAt:Date.now(),autoSubmitted:true}).then(()=>{s.status='submitted';s.attempted=Object.keys(s.answers||{}).length;s.submittedAt=Date.now();saveState();renderSoon();}).catch(e=>{s._finalizing=false;console.warn('Expired classroom exam finalization failed',e);});});}
     function deleteClassroomLeaderboard(id){if(state.portal!=='admin')return;const p=(state.publishedClassroomLeaderboards||[]).find(x=>x.id===id);if(!p)return;if(!confirm(`Move “${p.examLabel}” classroom leaderboard to Deleted?`))return;state.publishedClassroomLeaderboards=state.publishedClassroomLeaderboards.filter(x=>x.id!==id);state.deletedClassroomLeaderboards=state.deletedClassroomLeaderboards||[];state.deletedClassroomLeaderboards.unshift({...p,deletedAt:Date.now(),deletedLabel:new Date().toLocaleString()});const ex=classroomExamById(p.examId);if(ex){ex.publishedLeaderboard=null;ex.leaderboardDeletedAt=Date.now();window.cloud?.updateClassroomExam?.(ex.id,{publishedLeaderboard:null,leaderboardDeletedAt:ex.leaderboardDeletedAt}).catch(console.warn);}saveState();window.cloud?.saveClassroomLeaderboards?.(state.publishedClassroomLeaderboards,state.deletedClassroomLeaderboards).catch(console.warn);render();showToast('Classroom leaderboard moved to Deleted.');}
     function restoreClassroomLeaderboard(id){if(state.portal!=='admin')return;const p=(state.deletedClassroomLeaderboards||[]).find(x=>x.id===id);if(!p)return;state.deletedClassroomLeaderboards=(state.deletedClassroomLeaderboards||[]).filter(x=>x.id!==id);const {deletedAt,deletedLabel,...rest}=p;state.publishedClassroomLeaderboards=state.publishedClassroomLeaderboards||[];state.publishedClassroomLeaderboards=state.publishedClassroomLeaderboards.filter(x=>x.id!==rest.id);state.publishedClassroomLeaderboards.unshift(rest);const ex=classroomExamById(p.examId);if(ex){ex.publishedLeaderboard=rest;ex.leaderboardDeletedAt=null;window.cloud?.updateClassroomExam?.(ex.id,{publishedLeaderboard:rest,leaderboardDeletedAt:null,status:'published'}).catch(console.warn);}saveState();window.cloud?.saveClassroomLeaderboards?.(state.publishedClassroomLeaderboards,state.deletedClassroomLeaderboards).catch(console.warn);render();showToast('Classroom leaderboard restored.');}
     function permanentlyDeleteClassroomLeaderboard(id){if(state.portal!=='admin')return;const p=(state.deletedClassroomLeaderboards||[]).find(x=>x.id===id);if(!p)return;if(!confirm(`PERMANENTLY DELETE the “${p.examLabel}” leaderboard?` )||!confirm('Final warning: this leaderboard cannot be restored. Continue?'))return;state.deletedClassroomLeaderboards=state.deletedClassroomLeaderboards.filter(x=>x.id!==id);saveState();window.cloud?.saveClassroomLeaderboards?.(state.publishedClassroomLeaderboards||[],state.deletedClassroomLeaderboards).catch(console.warn);render();showToast('Classroom leaderboard permanently deleted.');}
-    function renderClassroomExamPanel(){finalizeExpiredClassroomSubmissions();const active=(state.classroomExams||[]).filter(e=>!e.deletedAt),deleted=(state.classroomExams||[]).filter(e=>!!e.deletedAt);const initialSubject=state.subjects.find(s=>s.id===(state.classroomDraft?.subjectId||state.subjects[0]?.id))||state.subjects[0];if(initialSubject&&!state.classroomDraft.subjectId)state.classroomDraft.subjectId=initialSubject.id;state.classroomSelectedStudents=state.classroomSelectedStudents||[];const checks=(state.registeredStudents||[]).map(st=>{const on=state.classroomSelectedStudents.includes(st.name);return `<button type="button" class="classroom-student-option ${on?'selected':''}" data-student-name="${escapeHtml(st.name)}" aria-pressed="${on}" onclick="classroomToggleStudent('${String(st.name).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')"><span class="student-name">${escapeHtml(st.name)}</span><span class="student-select-dot">${on?'✓':''}</span></button>`;}).join('');return `<div class="card"><div class="qa-top"><div><h2>🏫 Classroom CBT — Create &amp; Assign</h2><p class="muted">One shared question set for selected students. Each student's timer starts only when they press Start Examination.</p></div><span class="badge">${active.length} active exam(s)</span></div><div class="form-group"><label>Assign to students</label><div class="btn-row"><button type="button" class="btn btn-outline btn-sm" onclick="classroomSelectStudents(true)">Select all</button><button type="button" class="btn btn-outline btn-sm" onclick="classroomSelectStudents(false)">Clear selection</button><span class="badge" id="classroomSelectedCount">${state.classroomSelectedStudents.length} selected</span></div><div class="classroom-student-list">${checks||'<p class="muted">No registered students.</p>'}</div></div><div class="form-group"><label for="classroomSubject">Subject</label><select id="classroomSubject" class="input" onchange="classroomAdminSubjectChanged()">${state.subjects.map(s=>`<option value="${escapeHtml(s.id)}" ${s.id===initialSubject?.id?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select></div><div id="classroomTopicWrap">${classroomTopicMarkup(initialSubject)}</div><div class="grid-2"><div class="form-group"><label for="classroomCount">Question count</label><select id="classroomCount" class="input">${[5,10,20,30,40,50,60].map(n=>`<option value="${n}" ${n===20?'selected':''}>${n} questions</option>`).join('')}</select></div><div class="form-group"><label for="classroomDuration">Duration</label><select id="classroomDuration" class="input">${[10,20,30,45,60,90,120].map(n=>`<option value="${n}" ${n===30?'selected':''}>${n} minutes</option>`).join('')}</select></div></div><button class="btn btn-admin" onclick="assignClassroomExam()">Assign Classroom CBT →</button></div><div class="card"><div class="qa-top"><h2>📋 Assigned Exams &amp; Monitoring</h2><span class="badge">${active.length} exam(s)</span></div>${active.length?dhLimited('clsexams','Assigned classroom exams',active,ex=>{const subs=ex.assignedStudentNames.map(n=>classroomSubmission(ex.id,n));const done=subs.filter(x=>x?.status==='submitted').length,allDone=subs.length===ex.assignedStudentNames.length&&done===subs.length;return `<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(ex.title)}</b><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · Assigned ${escapeHtml(ex.createdLabel||'')}</p></div><span class="badge">${done}/${subs.length} submitted</span></div><div class="classroom-monitor-wrap"><table class="classroom-monitor"><thead><tr><th>Student</th><th>Progress</th><th>Status</th><th>Score</th><th>Accuracy</th></tr></thead><tbody>${ex.assignedStudentNames.map((n,i)=>{const sub=subs[i],status=sub?.status||'assigned',submitted=status==='submitted',correct=submitted?Number(classroomSubmission(ex.id,n)?.correct||0):0,pct=submitted?Math.round(correct/Math.max(1,ex.questionCount)*100):0,progress=submitted?100:status==='in_progress'?Math.min(95,Math.round(Object.keys(sub?.answers||{}).length/Math.max(1,ex.questionCount)*100)):0;return `<tr><td><b>${escapeHtml(n)}</b></td><td><span>${progress}%</span><div class="classroom-progress"><span style="width:${progress}%"></span></div></td><td><span class="classroom-status ${submitted?'submitted':status==='in_progress'?'progress':'waiting'}">${submitted?'✓ Submitted':status==='in_progress'?'● In progress':'○ Not started'}</span></td><td>${submitted?`${correct}/${ex.questionCount}`:'—'}</td><td>${submitted?pct+'%':'—'}</td></tr>`;}).join('')}</tbody></table></div><div class="btn-row mt-1">${!ex.publishedLeaderboard?`<button class="btn btn-admin btn-sm" onclick="publishAssignedClassroomLeaderboard('${ex.id}')">Publish leaderboard</button>`:`<button class="btn btn-outline btn-sm" onclick="publishAssignedClassroomLeaderboard('${ex.id}')">Update leaderboard</button>`}${ex.publishedLeaderboard?'<span class="badge">Leaderboard published</span>':''}<button class="btn btn-outline btn-sm" onclick="softDeleteClassroomExam('${ex.id}')">Move to Deleted</button></div>${ex.publishedLeaderboard?`<div class="hist-scroll"><table style="width:100%"><thead><tr><th>Rank</th><th>Student</th><th>Score</th><th>%</th></tr></thead><tbody>${classroomRankRows(ex).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.status==='submitted'?`${r.correct}/${r.total}`:'—'}</td><td>${r.status==='submitted'?r.percentage+'%':'Not submitted'}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`},{limit:5}):'<p class="muted">No classroom exams have been assigned yet.</p>'}</div>${deleted.length?`<div class="card"><h3>🗑 Deleted Classroom Exams</h3>${dhLimited('clsdel','Deleted classroom exams',deleted,ex=>`<div class="note-item"><b>${escapeHtml(ex.title)}</b><p class="muted">${ex.assignedStudentNames.length} assigned student(s)</p><div class="btn-row"><button class="btn btn-primary btn-sm" onclick="restoreClassroomExam('${ex.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteClassroomExam('${ex.id}')">Delete permanently</button></div></div>`,{limit:5})}</div>`:''}<div class="card"><h3>🏆 Published Classroom Leaderboards</h3>${dhLimited('clslb','Published classroom leaderboards',(state.publishedClassroomLeaderboards||[]),p=>`<div class="note-item"><b>${escapeHtml(p.examLabel)}</b><p class="muted">Published ${escapeHtml(p.publishedLabel||'')} · ${(p.rows||[]).length} students</p><div class="hist-scroll"><table style="width:100%"><thead><tr><th>Rank</th><th>Student</th><th>Score</th><th>%</th></tr></thead><tbody>${(p.rows||[]).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.status==='submitted'?`${r.correct}/${r.total}`:'—'}</td><td>${r.status==='submitted'?r.percentage+'%':'Not submitted'}</td></tr>`).join('')}</tbody></table></div><button class="btn btn-danger btn-sm mt-1" onclick="deleteClassroomLeaderboard('${p.id}')">Move to Deleted</button></div>`,{limit:5})||'<p class="muted">No classroom leaderboards published yet.</p>'}</div>${(state.deletedClassroomLeaderboards||[]).length?`<div class="card"><h3>🗑 Deleted Classroom Leaderboards</h3>${state.deletedClassroomLeaderboards.map(p=>`<div class="note-item"><b>${escapeHtml(p.examLabel)}</b><p class="muted">Deleted ${escapeHtml(p.deletedLabel||'')}</p><div class="btn-row"><button class="btn btn-primary btn-sm" onclick="restoreClassroomLeaderboard('${p.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteClassroomLeaderboard('${p.id}')">Delete permanently</button></div></div>`).join('')}</div>`:''}`;}
+    function renderClassroomExamPanel(){finalizeExpiredClassroomSubmissions();const active=(state.classroomExams||[]).filter(e=>!e.deletedAt),deleted=(state.classroomExams||[]).filter(e=>!!e.deletedAt);const initialSubject=state.subjects.find(s=>s.id===(state.classroomDraft?.subjectId||state.subjects[0]?.id))||state.subjects[0];if(initialSubject&&!state.classroomDraft.subjectId)state.classroomDraft.subjectId=initialSubject.id;state.classroomSelectedStudents=state.classroomSelectedStudents||[];const checks=(state.registeredStudents||[]).map(st=>{const on=state.classroomSelectedStudents.includes(st.name);return `<button type="button" class="classroom-student-option ${on?'selected':''}" data-student-name="${escapeHtml(st.name)}" aria-pressed="${on}" onclick="classroomToggleStudent('${String(st.name).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')"><span class="student-name">${escapeHtml(st.name)}</span><span class="student-select-dot">${on?'✓':''}</span></button>`;}).join('');return `<div class="card"><div class="qa-top"><div><h2>🏫 Classroom CBT — Create &amp; Assign</h2><p class="muted">One shared question set for selected students. Each student's timer starts only when they press Start Examination.</p></div><span class="badge">${active.length} active exam(s)</span></div><div class="form-group"><label>Assign to students</label><div class="btn-row"><button type="button" class="btn btn-outline btn-sm" onclick="classroomSelectStudents(true)">Select all</button><button type="button" class="btn btn-outline btn-sm" onclick="classroomSelectStudents(false)">Clear selection</button><span class="badge" id="classroomSelectedCount">${state.classroomSelectedStudents.length} selected</span></div><div class="classroom-student-list">${checks||'<p class="muted">No registered students.</p>'}</div></div><div class="form-group"><label for="classroomSubject">Subject</label><select id="classroomSubject" class="input" onchange="classroomAdminSubjectChanged()">${state.subjects.map(s=>`<option value="${escapeHtml(s.id)}" ${s.id===initialSubject?.id?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select></div><div id="classroomTopicWrap">${classroomTopicMarkup(initialSubject)}</div><div class="grid-2"><div class="form-group"><label for="classroomCount">Question count</label><select id="classroomCount" class="input">${[5,10,20,30,40,50,60].map(n=>`<option value="${n}" ${n===20?'selected':''}>${n} questions</option>`).join('')}</select></div><div class="form-group"><label for="classroomDuration">Duration</label><select id="classroomDuration" class="input">${[10,20,30,45,60,90,120].map(n=>`<option value="${n}" ${n===30?'selected':''}>${n} minutes</option>`).join('')}</select></div></div><button class="btn btn-admin" onclick="assignClassroomExam()">Assign Classroom CBT →</button></div><div class="card"><div class="qa-top"><h2>📋 Assigned Exams &amp; Monitoring</h2><span class="badge">${active.length} exam(s)</span></div>${active.length?active.map(ex=>{const subs=ex.assignedStudentNames.map(n=>classroomSubmission(ex.id,n));const done=subs.filter(x=>x?.status==='submitted').length,allDone=subs.length===ex.assignedStudentNames.length&&done===subs.length;return `<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(ex.title)}</b><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · Assigned ${escapeHtml(ex.createdLabel||'')}</p></div><span class="badge">${done}/${subs.length} submitted</span></div><div class="classroom-monitor-wrap"><table class="classroom-monitor"><thead><tr><th>Student</th><th>Progress</th><th>Status</th><th>Score</th><th>Accuracy</th></tr></thead><tbody>${ex.assignedStudentNames.map((n,i)=>{const sub=subs[i],status=sub?.status||'assigned',submitted=status==='submitted',correct=submitted?Number(classroomSubmission(ex.id,n)?.correct||0):0,pct=submitted?Math.round(correct/Math.max(1,ex.questionCount)*100):0,progress=submitted?100:status==='in_progress'?Math.min(95,Math.round(Object.keys(sub?.answers||{}).length/Math.max(1,ex.questionCount)*100)):0;return `<tr><td><b>${escapeHtml(n)}</b></td><td><span>${progress}%</span><div class="classroom-progress"><span style="width:${progress}%"></span></div></td><td><span class="classroom-status ${submitted?'submitted':status==='in_progress'?'progress':'waiting'}">${submitted?'✓ Submitted':status==='in_progress'?'● In progress':'○ Not started'}</span></td><td>${submitted?`${correct}/${ex.questionCount}`:'—'}</td><td>${submitted?pct+'%':'—'}</td></tr>`;}).join('')}</tbody></table></div><div class="btn-row mt-1">${!ex.publishedLeaderboard?`<button class="btn btn-admin btn-sm" onclick="publishAssignedClassroomLeaderboard('${ex.id}')">Publish leaderboard</button>`:`<button class="btn btn-outline btn-sm" onclick="publishAssignedClassroomLeaderboard('${ex.id}')">Update leaderboard</button>`}${ex.publishedLeaderboard?'<span class="badge">Leaderboard published</span>':''}<button class="btn btn-outline btn-sm" onclick="softDeleteClassroomExam('${ex.id}')">Move to Deleted</button></div>${ex.publishedLeaderboard?`<div class="hist-scroll"><table style="width:100%"><thead><tr><th>Rank</th><th>Student</th><th>Score</th><th>%</th></tr></thead><tbody>${classroomRankRows(ex).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.status==='submitted'?`${r.correct}/${r.total}`:'—'}</td><td>${r.status==='submitted'?r.percentage+'%':'Not submitted'}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`}).join(''):'<p class="muted">No classroom exams have been assigned yet.</p>'}</div>${deleted.length?`<div class="card"><h3>🗑 Deleted Classroom Exams</h3>${deleted.map(ex=>`<div class="note-item"><b>${escapeHtml(ex.title)}</b><p class="muted">${ex.assignedStudentNames.length} assigned student(s)</p><div class="btn-row"><button class="btn btn-primary btn-sm" onclick="restoreClassroomExam('${ex.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteClassroomExam('${ex.id}')">Delete permanently</button></div></div>`).join('')}</div>`:''}<div class="card"><h3>🏆 Published Classroom Leaderboards</h3>${(state.publishedClassroomLeaderboards||[]).map(p=>`<div class="note-item"><b>${escapeHtml(p.examLabel)}</b><p class="muted">Published ${escapeHtml(p.publishedLabel||'')} · ${(p.rows||[]).length} students</p><div class="hist-scroll"><table style="width:100%"><thead><tr><th>Rank</th><th>Student</th><th>Score</th><th>%</th></tr></thead><tbody>${(p.rows||[]).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.status==='submitted'?`${r.correct}/${r.total}`:'—'}</td><td>${r.status==='submitted'?r.percentage+'%':'Not submitted'}</td></tr>`).join('')}</tbody></table></div><button class="btn btn-danger btn-sm mt-1" onclick="deleteClassroomLeaderboard('${p.id}')">Move to Deleted</button></div>`).join('')||'<p class="muted">No classroom leaderboards published yet.</p>'}</div>${(state.deletedClassroomLeaderboards||[]).length?`<div class="card"><h3>🗑 Deleted Classroom Leaderboards</h3>${state.deletedClassroomLeaderboards.map(p=>`<div class="note-item"><b>${escapeHtml(p.examLabel)}</b><p class="muted">Deleted ${escapeHtml(p.deletedLabel||'')}</p><div class="btn-row"><button class="btn btn-primary btn-sm" onclick="restoreClassroomLeaderboard('${p.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteClassroomLeaderboard('${p.id}')">Delete permanently</button></div></div>`).join('')}</div>`:''}`;}
 
     let classroomTicker = null;
     function queueClassroomSubmissionUpdate(examId, studentName, patch) {
@@ -4617,9 +4394,8 @@
       if (!sub) { sub = { examId, studentName, status:'assigned', answers:{}, index:0 }; all.push(sub); }
       Object.assign(sub, patch);
       saveState();
-      // Progress is already saved on the device. The cloud copy is queued by Firestore and sent when online.
-      if (window.cloud?.updateClassroomSubmission) cloudFire(() => window.cloud.updateClassroomSubmission(examId, studentName, patch));
-      return Promise.resolve(true);
+      if (window.cloud?.updateClassroomSubmission) return window.cloud.updateClassroomSubmission(examId, studentName, patch);
+      return Promise.reject(new Error('Classroom submission sync is unavailable.'));
     }
     function resumeAssignedClassroomExam() {
       if (state.portal !== 'student' || !state.currentStudent || state.activeClassroomCbt) return;
@@ -4697,7 +4473,7 @@
     function renderWeeklyAdminPanel(){
       const w=weekBounds(), rows=weeklyRows(), pubs=(state.publishedLeaderboards||[]).slice().sort((a,b)=>(b.publishedAt||0)-(a.publishedAt||0));
       return `<div class="card"><div class="qa-top"><div><h2>🏆 Weekly Leaderboard</h2><p class="muted">Week: ${escapeHtml(w.label)} · Scores remain private until published.</p></div><span class="badge">${rows.length} participants</span></div><p class="muted">Ranking uses average accuracy (65%), completion of up to four subjects (20%), question volume (10%) and topic coverage (5%).</p><div class="btn-row mt-1"><button class="btn btn-admin" onclick="publishWeeklyLeaderboard()">Publish this week's results &amp; explanations</button></div></div>
-      <div class="card"><div class="qa-top"><h3>📚 All Published Leaderboards</h3><span class="badge">${pubs.length} published</span></div>${pubs.length?dhLimited('pubs','Published leaderboards',pubs,p=>`<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Published ${escapeHtml(p.publishedLabel||'')} · ${(p.rows||[]).length} students</p></div><span class="badge">${p.id===state.weeklyLeaderboardPublished?.id?'Selected':'Published'}</span></div><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewPublishedLeaderboard('${p.id}')">View details</button><button class="btn btn-danger btn-sm" onclick="deletePublishedLeaderboard('${p.id}')">Delete</button></div></div>`,{limit:5}):'<p class="muted">No leaderboard has been published yet.</p>'}</div><div class="card"><h3>🗑 Deleted Leaderboards</h3>${(state.deletedLeaderboards||[]).length?dhLimited('dellb','Deleted leaderboards',(state.deletedLeaderboards||[]),p=>`<div class="note-item"><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Deleted ${escapeHtml(p.deletedLabel||'')} · ${(p.rows||[]).length} students</p><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewDeletedLeaderboard('${p.id}')">View details</button><button class="btn btn-primary btn-sm" onclick="restoreDeletedLeaderboard('${p.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteLeaderboard('${p.id}')">Delete permanently</button></div></div>`,{limit:5}):'<p class="muted">No deleted leaderboards.</p>'}</div>${state.adminViewingLeaderboard&&state.weeklyLeaderboardPublished?`<div class="card"><div class="qa-top"><h3>📋 Selected leaderboard details</h3><button class="btn btn-outline btn-sm" onclick="state.adminViewingLeaderboard=false;render()">Close</button></div><p class="muted">${escapeHtml(state.weeklyLeaderboardPublished.weekLabel||'')} · ${escapeHtml(state.weeklyLeaderboardPublished.publishedLabel||'')}</p><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Rank</th><th align="left">Student</th><th>Score</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${(state.weeklyLeaderboardPublished.rows||[]).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.score}</td><td>${r.avg}%</td><td>${r.total}</td></tr>`).join('')}</tbody></table></div></div>`:''}`;
+      <div class="card"><div class="qa-top"><h3>📚 All Published Leaderboards</h3><span class="badge">${pubs.length} published</span></div>${pubs.length?pubs.map(p=>`<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Published ${escapeHtml(p.publishedLabel||'')} · ${(p.rows||[]).length} students</p></div><span class="badge">${p.id===state.weeklyLeaderboardPublished?.id?'Selected':'Published'}</span></div><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewPublishedLeaderboard('${p.id}')">View details</button><button class="btn btn-danger btn-sm" onclick="deletePublishedLeaderboard('${p.id}')">Delete</button></div></div>`).join(''):'<p class="muted">No leaderboard has been published yet.</p>'}</div><div class="card"><h3>🗑 Deleted Leaderboards</h3>${(state.deletedLeaderboards||[]).length?(state.deletedLeaderboards||[]).map(p=>`<div class="note-item"><b>${escapeHtml(p.weekLabel||'Weekly results')}</b><p class="muted">Deleted ${escapeHtml(p.deletedLabel||'')} · ${(p.rows||[]).length} students</p><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewDeletedLeaderboard('${p.id}')">View details</button><button class="btn btn-primary btn-sm" onclick="restoreDeletedLeaderboard('${p.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteLeaderboard('${p.id}')">Delete permanently</button></div></div>`).join(''):'<p class="muted">No deleted leaderboards.</p>'}</div>${state.adminViewingLeaderboard&&state.weeklyLeaderboardPublished?`<div class="card"><div class="qa-top"><h3>📋 Selected leaderboard details</h3><button class="btn btn-outline btn-sm" onclick="state.adminViewingLeaderboard=false;render()">Close</button></div><p class="muted">${escapeHtml(state.weeklyLeaderboardPublished.weekLabel||'')} · ${escapeHtml(state.weeklyLeaderboardPublished.publishedLabel||'')}</p><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Rank</th><th align="left">Student</th><th>Score</th><th>Accuracy</th><th>Questions</th></tr></thead><tbody>${(state.weeklyLeaderboardPublished.rows||[]).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.score}</td><td>${r.avg}%</td><td>${r.total}</td></tr>`).join('')}</tbody></table></div></div>`:''}`;
     }
     function publishWeeklyLeaderboard(){ if(state.portal!=='admin')return; const w=weekBounds(),rows=weeklyRows(); if(!rows.length)return showToast('There are no CBT submissions for this week yet.'); if(!confirm(`Publish the weekly leaderboard for ${rows.length} student(s)? Their scores and personalised reports will become visible.`))return;
       const reports={}; rows.forEach(r=>{const tests=(state.studentCbtResults?.[r.name]||[]).filter(x=>(x.ts||0)>=w.start&&(x.ts||0)<w.end); reports[r.name]={...r,tests:tests.map(t=>({id:t.id,subjectName:t.subjectName,score:t.score,correct:t.correct,total:t.total,answers:t.answers||[]}))};});
@@ -4765,40 +4541,6 @@
     // =========================================================================
     // 5. ADMIN DASHBOARD (STUDENT SELECTOR, PERFORMANCE, COMMENTS, COMMENDATIONS, DISCUSSIONS)
     // =========================================================================
-    // =========================================================================
-    // LISTS: short preview (5) + "View all" window, so pages stay short and steady
-    // =========================================================================
-    window.__dhViewAll = {};
-    function dhLimited(key, title, items, rowFn, opts = {}) {
-      const limit = opts.limit || 5, max = opts.max || 1e9;
-      const all = (items || []).slice(0, max);
-      if (!all.length) return '';
-      const shown = all.slice(0, limit);
-      window.__dhViewAll[key] = { title, count: all.length, html: () => all.map((x, i) => rowFn(x, i)).join('') };
-      return `<div class="list-box">${shown.map((x, i) => rowFn(x, i)).join('')}</div>` +
-        (all.length > limit ? `<button type="button" class="btn btn-outline btn-sm view-all-btn" onclick="openViewAll('${key}')">View all (${all.length})</button>` : '');
-    }
-    function openViewAll(key) {
-      const v = window.__dhViewAll[key];
-      const root = document.getElementById('modalRoot');
-      if (!v || !root) return;
-      root.innerHTML = `<div class="modal-backdrop" onclick="closeModal()"><div class="modal wide" role="dialog" aria-modal="true" aria-label="${escapeHtml(v.title)}" onclick="event.stopPropagation();dhViewAllClick(event,this)"><div class="sheet-head"><h2>${escapeHtml(v.title)} <span class="badge">${v.count}</span></h2><button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕ Close</button></div><div class="modal-body"><div class="list-box">${v.html()}</div></div><div class="btn-row modal-actions"><button type="button" class="btn btn-outline" onclick="closeModal()">Close</button></div></div></div>`;
-    }
-    // After an action button inside the window is used, close it so it never shows stale rows.
-    function dhViewAllClick(e, el) {
-      const b = e.target.closest && e.target.closest('button');
-      if (!b || /✕ Close|^Close$/.test((b.textContent || '').trim())) return;
-      setTimeout(() => { if (el.isConnected) closeModal(); }, 0);
-    }
-    function openCbtResultAdmin(studentName, resultId) {
-      const r = (state.studentCbtResults?.[studentName] || []).find((x) => x.id === resultId);
-      const root = document.getElementById('modalRoot');
-      if (!r || !root) return;
-      const answers = (r.answers || []).map((a, i) => `<div class="note-item"><b>${i + 1}. ${escapeHtml(a.question || '')}</b><p>${a.chosenIndex === null ? 'Not answered' : `Selected: ${String.fromCharCode(65 + a.chosenIndex)}`} · Correct: ${String.fromCharCode(65 + a.correctIndex)} · ${a.isCorrect ? 'Correct' : 'Incorrect'}</p><p class="muted">${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : escapeHtml(a.explanation || ''))}</p></div>`);
-      const fb = (r.feedback || []).map((f) => `<div class="lb lb-tip mt-1"><b>Feedback sent · ${escapeHtml(f.time || '')}</b><p>${escapeHtml(f.text || '')}</p></div>`).join('');
-      root.innerHTML = `<div class="modal-backdrop" onclick="closeModal()"><div class="modal wide" role="dialog" aria-modal="true" aria-label="CBT result" onclick="event.stopPropagation()"><div class="sheet-head"><div><h2>${escapeHtml(r.subjectName)} CBT — ${escapeHtml(studentName)}</h2><p class="muted">${r.correct}/${r.total} correct · ${r.score}% · ${escapeHtml(r.dateLabel || '')} · ${r.autoSubmitted ? 'Auto-submitted' : 'Submitted by student'}</p></div><button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕ Close</button></div><div class="modal-body">${fb}<div class="form-group mt-1"><label for="cbt-feedback-${escapeHtml(r.id)}">Comment on this examination</label><textarea id="cbt-feedback-${escapeHtml(r.id)}" placeholder="Give specific feedback on this student's performance..."></textarea></div><button type="button" class="btn btn-admin btn-sm" data-name="${escapeHtml(studentName)}" data-result="${escapeHtml(r.id)}" onclick="commentOnCbtResult(this.dataset.name,this.dataset.result)">Send feedback to student</button><h3 class="mt-2">Answers (${answers.length})</h3><div class="list-box">${answers.join('') || '<p class="muted">No answers were saved for this examination.</p>'}</div></div><div class="btn-row modal-actions"><button type="button" class="btn btn-outline" onclick="closeModal()">Close</button></div></div></div>`;
-    }
-
     function renderAdminDashboard() {
       const students = state.registeredStudents || [];
       if (!state.selectedStudentForAdmin || !students.some((s) => s.name === state.selectedStudentForAdmin)) {
@@ -4820,38 +4562,67 @@
       const attemptList = Object.entries(attemptMap)
         .map(([qId, att], i) => ({ qId, att, i }))
         .sort((x, y) => (y.att.ts || 0) - (x.att.ts || 0) || y.i - x.i);
-      const attemptRow = ({ qId, att }) => {
-        const qObj = findQuestion(qId);
-        const promptTxt = stripMarks(qObj?.prompt || qId).replace(/\s*\n\s*/g, " ");
-        const call = escapeHtml(`viewStudentAttempt(${JSON.stringify(sName)}, ${JSON.stringify(qId)})`);
-        return `<button type="button" class="hist-row" onclick="${call}"><span class="hist-mark ${att.isCorrect ? "ok" : "no"}">${att.isCorrect ? "✓ Right" : "✕ Wrong"}</span><span class="hist-text">${escapeHtml(promptTxt)}</span><span class="hist-go" aria-hidden="true">›</span></button>`;
-      };
       const detailedAttemptsHtml = attemptList.length
-        ? `<p class="muted hist-meta">Latest first · tap a question to see what ${escapeHtml(sName)} answered · showing the ${Math.min(10, attemptList.length)} most recent</p>${dhLimited('attempts', `${sName} — recent question attempts`, attemptList, attemptRow, { limit: 5, max: 10 })}`
+        ? `<p class="muted hist-meta">Latest first · tap a question to see what ${escapeHtml(sName)} answered · ${attemptList.length} in total</p>
+           <div class="hist-scroll">${attemptList
+            .map(({ qId, att }) => {
+              const qObj = findQuestion(qId);
+              const promptTxt = stripMarks(qObj?.prompt || qId).replace(/\s*\n\s*/g, " ");
+              const call = escapeHtml(`viewStudentAttempt(${JSON.stringify(sName)}, ${JSON.stringify(qId)})`);
+              return `
+                <button type="button" class="hist-row" onclick="${call}">
+                  <span class="hist-mark ${att.isCorrect ? "ok" : "no"}">${att.isCorrect ? "✓ Right" : "✕ Wrong"}</span>
+                  <span class="hist-text">${escapeHtml(promptTxt)}</span>
+                  <span class="hist-go" aria-hidden="true">›</span>
+                </button>
+              `;
+            })
+            .join("")}</div>`
         : `<p class="muted" style="font-size:0.86rem;">No question attempts recorded yet for ${escapeHtml(sName)}.</p>`;
 
 
       const cbtResults = state.studentCbtResults?.[sName] || [];
-      const cbtRow = (r) => {
-        const acc = r.accuracy ?? Math.round((r.correct / Math.max(1, (r.answers || []).filter((a) => a.chosenIndex !== null).length)) * 100);
-        const fbn = (r.feedback || []).length;
-        return `<div class="note-item" id="admin-cbt-${escapeHtml(r.id)}"><div class="qa-top"><strong>${escapeHtml(r.subjectName)} CBT</strong><span class="badge">${r.score}%</span></div><p class="muted">${r.correct}/${r.total} correct · ${acc}% accuracy · ${escapeHtml(r.dateLabel || '')} · ${r.autoSubmitted ? 'Auto-submitted' : 'Submitted by student'}${fbn ? ' · ' + fbn + ' feedback sent' : ''}</p><button type="button" class="btn btn-admin btn-sm mt-1" data-name="${escapeHtml(sName)}" data-result="${escapeHtml(r.id)}" onclick="openCbtResultAdmin(this.dataset.name,this.dataset.result)">Review &amp; give feedback</button></div>`;
-      };
-      const cbtResultsHtml = cbtResults.length
-        ? `<p class="muted hist-meta">Latest first · showing the ${Math.min(10, cbtResults.length)} most recent</p>${dhLimited('cbtresults', `${sName} — timed CBT results`, cbtResults.slice().reverse(), cbtRow, { limit: 5, max: 10 })}`
-        : `<p class="muted">No completed CBT examinations yet.</p>`;
+      const cbtResultsHtml = cbtResults.length ? `<div class="hist-scroll">${cbtResults.slice().reverse().map(r => `
+        <div class="note-item" id="admin-cbt-${escapeHtml(r.id)}">
+          <div class="qa-top"><strong>${escapeHtml(r.subjectName)} CBT</strong><span class="badge">${r.score}%</span></div>
+          <p class="muted">${r.correct}/${r.total} correct · ${r.accuracy??Math.round((r.correct/Math.max(1,(r.answers||[]).filter(a=>a.chosenIndex!==null).length))*100)}% accuracy · ${escapeHtml(r.dateLabel || '')} · ${r.autoSubmitted ? 'Auto-submitted' : 'Submitted by student'}</p>
+          ${(r.feedback||[]).map(f=>`<div class="lb lb-tip mt-1"><b>Feedback sent · ${escapeHtml(f.time||'')}</b><p>${escapeHtml(f.text||'')}</p></div>`).join('')}
+          <div class="form-group mt-1"><label for="cbt-feedback-${escapeHtml(r.id)}">Comment on this examination</label><textarea id="cbt-feedback-${escapeHtml(r.id)}" placeholder="Give specific feedback on this student's performance..."></textarea></div>
+          <button type="button" class="btn btn-admin btn-sm" data-name="${escapeHtml(sName)}" data-result="${escapeHtml(r.id)}" onclick="commentOnCbtResult(this.dataset.name,this.dataset.result)">Send feedback to student</button>
+          <details class="mt-1"><summary>Review answers</summary>${(r.answers||[]).map((a,i)=>`<div class="note-item"><b>${i+1}. ${escapeHtml(a.question||'')}</b><p>${a.chosenIndex===null?'Not answered':`Selected: ${String.fromCharCode(65+a.chosenIndex)}`} · Correct: ${String.fromCharCode(65+a.correctIndex)} · ${a.isCorrect?'Correct':'Incorrect'}</p><p class="muted">${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : escapeHtml(a.explanation||''))}</p></div>`).join('')}</details>
+        </div>`).join('')}</div>` : `<p class="muted">No completed CBT examinations yet.</p>`;
 
       const notes = state.studentNotes?.[sName] || [];
-      const noteRow = (n) => `<div class="note-item"><span class="badge ${n.type === "commendation" ? "badge-commend" : "badge-comment"}">${escapeHtml(String(n.type || '').toUpperCase())}</span><span class="muted" style="font-size:0.78rem;margin-left:0.4rem;">${escapeHtml(n.time || '')}</span><p class="mt-1" style="font-size:0.88rem;">${escapeHtml(n.text)}</p></div>`;
       const notesHtml = notes.length
-        ? dhLimited('notes', `Notes for ${sName}`, notes.slice().reverse(), noteRow, { limit: 5 })
+        ? notes
+            .map(
+              (n) => `
+              <div class="note-item">
+                <span class="badge ${n.type === "commendation" ? "badge-commend" : "badge-comment"}">${escapeHtml(n.type.toUpperCase())}</span>
+                <span class="muted" style="font-size:0.78rem;margin-left:0.4rem;">${escapeHtml(n.time)}</span>
+                <p class="mt-1" style="font-size:0.88rem;">${escapeHtml(n.text)}</p>
+              </div>
+            `
+            )
+            .join("")
         : `<p class="muted" style="font-size:0.86rem;">No comments, commendations, or discussion notes recorded yet.</p>`;
 
 
       const privateThread = state.privateChats?.[sName] || [];
-      const chatRow = (m) => `<div class="note-item"><div class="qa-top" style="margin-bottom:0.2rem;"><strong>${escapeHtml(m.sender)}</strong><span>${escapeHtml(fmtStamp(m.ts, m.time))} ${m.senderRole === "Admin" ? "· " + (m.read ? '<span class="tick-read">✓✓ Read</span>' : '<span class="tick-unread">✓ Sent</span>') : ""}</span></div><div style="font-size:0.88rem;white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(m.text)}${m.edited ? ' <em class="muted">(edited)</em>' : ""}</div></div>`;
       const privateHistoryHtml = privateThread.length
-        ? `<p class="muted hist-meta">Latest first</p>${dhLimited('privatehist', `Private chat with ${sName}`, privateThread.slice().reverse(), chatRow, { limit: 5 })}`
+        ? privateThread
+            .map(
+              (m) => `
+              <div class="note-item">
+                <div class="qa-top" style="margin-bottom:0.2rem;">
+                  <strong>${escapeHtml(m.sender)}</strong>
+                  <span>${escapeHtml(m.time)} ${m.senderRole === "Admin" ? "· " + (m.read ? '<span class="tick-read">✓✓ Read</span>' : '<span class="tick-unread">✓ Sent</span>') : ""}</span>
+                </div>
+                <div style="font-size:0.88rem;white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(m.text)}${m.edited ? ' <em class="muted">(edited)</em>' : ""}</div>
+              </div>
+            `
+            )
+            .join("")
         : `<p class="muted" style="font-size:0.86rem;">No private chat history with ${escapeHtml(sName)}.</p>`;
 
 
@@ -4859,7 +4630,7 @@
         ? `<div class="card">
             <div class="qa-top"><h2>Students <span class="badge">${students.length}</span></h2></div>
             <input type="search" id="rosterSearch" placeholder="Search by name, course or department" oninput="filterRoster(this.value)" />
-            <div class="roster" id="rosterList" data-keepscroll>${students.map((st) => rosterRowHtml(st, st.name === sName)).join("")}</div>
+            <div class="roster" id="rosterList">${students.map((st) => rosterRowHtml(st, st.name === sName)).join("")}</div>
             <p class="count-note">Tap a student to view their performance. Use the ⋮ menu for chat, edit, reset or delete.</p>
           </div>`
         : `<div class="card"><h2>No students yet</h2><p class="muted">Students appear here after they register.</p></div>`;
@@ -4947,7 +4718,7 @@
             <div class="card">
               <h2>Past Private Discussion with ${escapeHtml(student.name)}</h2>
               <p class="muted mb-1" style="font-size:0.84rem;">Everything exchanged in your private chat with ${escapeHtml(student.name)}.</p>
-              <div>
+              <div style="max-height:360px;overflow-y:auto;">
                 ${privateHistoryHtml}
               </div>
             </div>
@@ -5139,24 +4910,26 @@
       });
     }
 
-    function deleteStudent(name) {
+    async function deleteStudent(name) {
       const rec = state.registeredStudents.find(s => s.name === name);
       if (!rec) return;
       const archived = { name, profile: { ...rec }, attempts: state.studentAttempts[name] || {}, cbtResults: state.studentCbtResults?.[name] || [], notes: state.studentNotes[name] || [], privateChat: state.privateChats[name] || [], deletedAt: Date.now() };
+      if (window.cloud?.ready) {
+        try { await window.cloud.softDeleteStudent(name, archived); }
+        catch (e) { console.error(e); return showToast('Could not archive this account on the server. Nothing was deleted. Check your connection and try again.'); }
+      }
       state.deletedStudents = (state.deletedStudents || []).filter(x => x.name !== name);
       state.deletedStudents.unshift(archived);
       state.registeredStudents = state.registeredStudents.filter(s => s.name !== name);
       if (state.selectedStudentForAdmin === name) state.selectedStudentForAdmin = "";
       if (state.activePrivateChatStudent === name) state.activePrivateChatStudent = "";
       if (state.currentStudent?.name === name) { state.currentStudent = null; state.portal = "form"; state.view = "form"; }
-      saveState(); render();
-      cloudFire(() => window.cloud?.ready && window.cloud.softDeleteStudent(name, archived), 'Deleted on this device. It will reach the server when the connection is back.');
-      showToast(`${name}'s login has been disabled. You can restore the account from Deleted Students.`);
+      saveState(); render(); showToast(`${name}'s login has been disabled. You can restore the account from Deleted Students.`);
     }
 
     function renderDeletedStudentsPanel() {
       const rows = state.deletedStudents || [];
-      return `<div class="card"><div class="qa-top"><div><h2>🗑 Deleted Students</h2><p class="muted">Deleted accounts cannot log in. Restore an account to allow access again.</p></div><span class="badge">${rows.length}</span></div>${rows.length ? dhLimited('deletedstudents', 'Deleted students', rows, x => `<div class="roster-row"><div class="roster-main"><span class="avatar">${escapeHtml(initials(x.name))}</span><span class="roster-text"><strong>${escapeHtml(x.name)}</strong><small>Deleted ${new Date(x.deletedAt || Date.now()).toLocaleDateString()}</small></span></div><div class="btn-row"><button class="btn btn-outline btn-sm" data-name="${escapeHtml(x.name)}" onclick="viewDeletedStudent(this.dataset.name)">View details</button><button class="btn btn-admin btn-sm" data-name="${escapeHtml(x.name)}" onclick="restoreDeletedStudent(this.dataset.name)">Restore</button><button class="btn btn-danger btn-sm" data-name="${escapeHtml(x.name)}" onclick="confirmPermanentlyDeleteStudent(this.dataset.name)">Delete permanently</button></div></div>`, { limit: 5 }) : '<p class="muted">No deleted student accounts.</p>'}</div>`;
+      return `<div class="card"><div class="qa-top"><div><h2>🗑 Deleted Students</h2><p class="muted">Deleted accounts cannot log in. Restore an account to allow access again.</p></div><span class="badge">${rows.length}</span></div>${rows.length ? rows.map(x => `<div class="roster-row"><div class="roster-main"><span class="avatar">${escapeHtml(initials(x.name))}</span><span class="roster-text"><strong>${escapeHtml(x.name)}</strong><small>Deleted ${new Date(x.deletedAt || Date.now()).toLocaleDateString()}</small></span></div><div class="btn-row"><button class="btn btn-outline btn-sm" data-name="${escapeHtml(x.name)}" onclick="viewDeletedStudent(this.dataset.name)">View details</button><button class="btn btn-admin btn-sm" data-name="${escapeHtml(x.name)}" onclick="restoreDeletedStudent(this.dataset.name)">Restore</button><button class="btn btn-danger btn-sm" data-name="${escapeHtml(x.name)}" onclick="confirmPermanentlyDeleteStudent(this.dataset.name)">Delete permanently</button></div></div>`).join('') : '<p class="muted">No deleted student accounts.</p>'}</div>`;
     }
 
     function viewDeletedStudent(name) {
@@ -5172,27 +4945,27 @@
       permanentlyDeleteStudent(name);
     }
 
-    function permanentlyDeleteStudent(name) {
+    async function permanentlyDeleteStudent(name) {
+      if(window.cloud?.ready){try{await window.cloud.hardDeleteStudent(name);}catch(e){console.error(e);return showToast('Permanent deletion failed on the server. The archived record has been kept.');}}
       state.deletedStudents=(state.deletedStudents||[]).filter(x=>x.name!==name);
-      state.registeredStudents=(state.registeredStudents||[]).filter(x=>x.name!==name);
       delete state.studentAttempts[name]; if(state.studentCbtResults)delete state.studentCbtResults[name];
       if(state.studentNotes)delete state.studentNotes[name]; if(state.privateChats)delete state.privateChats[name];
-      saveState(); render(); closeModal();
-      cloudFire(() => window.cloud?.ready && window.cloud.hardDeleteStudent(name), 'Deleted on this device. The server copy will be removed when the connection is back.');
-      showToast(`${name} and the archived account have been permanently deleted.`);
+      saveState(); render(); showToast(`${name} and the archived account have been permanently deleted.`);
     }
 
-    function restoreDeletedStudent(name) {
+    async function restoreDeletedStudent(name) {
       const archived = (state.deletedStudents || []).find(x => x.name === name);
       if (!archived) return showToast('Deleted account not found.');
+      if (window.cloud?.ready) {
+        try { await window.cloud.restoreStudent(name); }
+        catch (e) { console.error(e); return showToast('Could not restore from cloud. Check your connection and try again.'); }
+      }
       state.deletedStudents = state.deletedStudents.filter(x => x.name !== name);
       if (!state.registeredStudents.some(s => s.name === name)) state.registeredStudents.push(archived.profile || { name });
       state.studentAttempts[name] = archived.attempts || {};
       state.studentCbtResults = state.studentCbtResults || {}; state.studentCbtResults[name] = archived.cbtResults || [];
-      state.studentNotes[name] = archived.notes || []; state.privateChats[name] = archived.privateChat || state.privateChats[name] || [];
-      saveState(); render();
-      cloudFire(() => window.cloud?.ready && window.cloud.restoreStudent(name, archived), 'Restored on this device. The server will update when the connection is back.');
-      showToast(`${name} has been restored and can log in again.`);
+      state.studentNotes[name] = archived.notes || []; state.privateChats[name] = archived.privateChat || [];
+      saveState(); render(); showToast(`${name} has been restored and can log in again.`);
     }
 
     async function triggerAppUpdate(required) {
@@ -5390,20 +5163,7 @@
       return { added, errors };
     }
 
-    function viewQuestionImport(id) {
-      const b=[...(state.questionImports||[]),...(state.deletedQuestionImports||[])].find(x=>x.id===id);
-      const root=document.getElementById('modalRoot'); if(!root) return;
-      if(!b) return showToast('That upload could not be found.');
-      const items=b.questions || (state.customQuestions||[]).filter(x=>x.importBatchId===b.id || (b.questionIds||[]).includes(x.question?.id));
-      const MAX_ROWS=500, shown=items.slice(0,MAX_ROWS), letters='ABCD';
-      const subjName=x=>(state.subjects.find(sj=>sj.id===x.subjectId)||{}).name||x.subjectId||'';
-      const cell=v=>escapeHtml(stripMarks(v==null?'':v));
-      const rows=shown.map((x,i)=>{const q=x.question||{},o=q.options||[];return `<tr><td class="rn">${i+1}</td><td>${cell(subjName(x))}</td><td>${cell(x.topicTitle)}</td><td>${cell(x.subtopicTitle)}</td><td class="wq">${cell(q.prompt)}</td><td>${cell(o[0])}</td><td>${cell(o[1])}</td><td>${cell(o[2])}</td><td>${cell(o[3])}</td><td style="text-align:center;font-weight:700">${letters[q.correctIndex]||''}</td><td class="wq">${cell(q.explanation)}</td></tr>`;}).join('');
-      const table=items.length
-        ? `<div class="sheet-wrap" id="sheetWrap"><table class="sheet"><thead><tr><th class="rn">#</th><th>Subject</th><th>Topic</th><th>Subtopic</th><th>Question</th><th>Option A</th><th>Option B</th><th>Option C</th><th>Option D</th><th>Correct</th><th>Explanation</th></tr></thead><tbody>${rows}</tbody></table></div>${items.length>MAX_ROWS?`<p class="muted mt-1">Showing the first ${MAX_ROWS} of ${items.length} rows.</p>`:''}`
-        : '<p class="muted">The question rows for this upload are not stored on this device. If it is in Deleted uploads, restore it to see its rows.</p>';
-      root.innerHTML=`<div class="modal-backdrop" onclick="closeModal()"><div class="modal sheet-modal" role="dialog" aria-modal="true" aria-label="Uploaded questions spreadsheet" onclick="event.stopPropagation()"><div class="sheet-head"><div><h2>📊 ${escapeHtml(b.fileName||'Uploaded file')}</h2><p class="muted">${items.length||b.questionCount||0} questions · Imported ${escapeHtml(new Date(b.importedAt||Date.now()).toLocaleString())}</p></div><button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕ Close</button></div>${table}<div class="btn-row modal-actions"><button type="button" class="btn btn-admin" onclick="closeModal()">Close</button></div></div></div>`;
-    }
+    function viewQuestionImport(id) { state.selectedQuestionImportId=id; render(); }
     async function deleteQuestionImport(id) {
       const batch=(state.questionImports||[]).find(x=>x.id===id); if(!batch)return;
       const items=(state.customQuestions||[]).filter(x=>x.importBatchId===id || (batch.questionIds||[]).includes(x.question?.id));
@@ -5413,8 +5173,8 @@
       state.deletedQuestionImports=state.deletedQuestionImports||[];
       state.deletedQuestionImports.unshift({...batch, deletedAt:Date.now(), questions:items});
       state.selectedQuestionImportId=null; QINDEX=null; state.subjects=buildSubjects(state.customQuestions); saveState();
+      try { if(window.cloud?.saveQuestionImportBatches) await window.cloud.saveQuestionImportBatches(state.questionImports,state.deletedQuestionImports); } catch(e) { showToast('Upload was deleted on this device but cloud archive sync failed.'); }
       render(); showToast('Uploaded question file moved to Deleted uploads.');
-      cloudFire(()=>window.cloud?.saveQuestionImportBatches?.(state.questionImports,state.deletedQuestionImports),'Saved on this device; cloud sync will retry.');
     }
     async function restoreQuestionImport(id) {
       const batch=(state.deletedQuestionImports||[]).find(x=>x.id===id); if(!batch)return;
@@ -5424,8 +5184,8 @@
       state.deletedQuestionImports=state.deletedQuestionImports.filter(x=>x.id!==id);
       const {questions,deletedAt,...active}=batch; state.questionImports=state.questionImports||[]; state.questionImports.unshift(active);
       state.selectedQuestionImportId=id; QINDEX=null; state.subjects=buildSubjects(state.customQuestions); saveState();
+      try { if(window.cloud?.saveQuestionImportBatches) await window.cloud.saveQuestionImportBatches(state.questionImports,state.deletedQuestionImports); } catch(e) { showToast('Questions restored on this device but cloud archive sync failed.'); }
       render(); showToast(`Restored ${restored.length} question(s) from ${batch.fileName}.`);
-      cloudFire(()=>window.cloud?.saveQuestionImportBatches?.(state.questionImports,state.deletedQuestionImports),'Saved on this device; cloud sync will retry.');
     }
     async function permanentlyDeleteQuestionImport(id) {
       const batch=(state.deletedQuestionImports||[]).find(x=>x.id===id); if(!batch)return;
@@ -5433,8 +5193,9 @@
       if(!confirm('Final confirmation: permanently erase this deleted bulk upload?')) return;
       state.deletedQuestionImports=state.deletedQuestionImports.filter(x=>x.id!==id);
       state.selectedQuestionImportId=null; saveState();
+      try { await window.cloud?.saveQuestionImportBatches?.(state.questionImports||[],state.deletedQuestionImports||[]); }
+      catch(e) { console.error('Permanent upload archive deletion failed:',e); showToast('Deleted locally, but cloud archive sync failed.'); }
       render(); showToast('Bulk upload permanently deleted.');
-      cloudFire(()=>window.cloud?.saveQuestionImportBatches?.(state.questionImports||[],state.deletedQuestionImports||[]),'Deleted on this device; cloud sync will retry.');
     }
 
     async function removeAllNon2015Questions() {
@@ -5442,16 +5203,26 @@
       const count=(state.customQuestions||[]).length;
       if(!confirm(`REMOVE ALL NON-2015 QUESTIONS?\n\nThis will permanently remove ${count} admin-uploaded question(s) and every uploaded-question archive from the portal. The built-in question bank will be limited to JAMB 2015 past questions. Student accounts and results will not be deleted.`)) return;
       if(!confirm('Final warning: this action cannot be undone. Continue with deleting all non-2015 questions?')) return;
-      state.customQuestions=[]; state.questionImports=[]; state.deletedQuestionImports=[]; state.selectedQuestionImportId=null;
-      QINDEX=null; state.subjects=buildSubjects([]); saveState(); render();
-      cloudFire(()=>window.cloud?.deleteAllUploadedQuestions?.(),'Removed on this device; the server copy will be cleared when the connection is back.');
-      showToast('All non-2015 questions and bulk-upload archives have been permanently removed.');
+      const btn=document.getElementById('purgeNon2015Btn'); if(btn){btn.disabled=true;btn.textContent='Deleting questions…';}
+      try {
+        if(window.cloud?.deleteAllUploadedQuestions) await window.cloud.deleteAllUploadedQuestions();
+        state.customQuestions=[]; state.questionImports=[]; state.deletedQuestionImports=[]; state.selectedQuestionImportId=null;
+        QINDEX=null; state.subjects=buildSubjects([]); saveState(); render();
+        showToast('All non-2015 questions and bulk-upload archives have been permanently removed.');
+      } catch(e) {
+        console.error('Question-bank cleanup failed:',e);
+        if(btn){btn.disabled=false;btn.textContent='Delete all non-2015 questions';}
+        showToast('Could not complete the cloud deletion. No local question-bank cleanup was applied. Check Firebase connection and try again.');
+      }
     }
 
     function questionImportManagerHtml() {
       const active=state.questionImports||[], deleted=state.deletedQuestionImports||[];
+      const selected=[...active,...deleted].find(x=>x.id===state.selectedQuestionImportId);
       const row=(b,isDeleted)=>`<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(b.fileName||'Uploaded file')}</b><p class="muted">${Number(b.questionCount||b.questions?.length||0)} questions · ${escapeHtml(new Date(b.importedAt||b.deletedAt||Date.now()).toLocaleString())}</p></div><span class="badge">${isDeleted?'Deleted':'Uploaded'}</span></div><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewQuestionImport('${b.id}')">View details</button>${isDeleted?`<button class="btn btn-primary btn-sm" onclick="restoreQuestionImport('${b.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteQuestionImport('${b.id}')">Delete permanently</button>`:`<button class="btn btn-danger btn-sm" onclick="deleteQuestionImport('${b.id}')">Delete</button>`}</div></div>`;
-      return `<div class="card"><h2>Uploaded question files</h2>${active.length?dhLimited('qimports','Uploaded question files',active,b=>row(b,false),{limit:5}):'<p class="muted">No uploaded question files yet.</p>'}</div><div class="card"><h2>Deleted uploads</h2>${deleted.length?dhLimited('qimportsdel','Deleted uploads',deleted,b=>row(b,true),{limit:5}):'<p class="muted">No deleted uploads.</p>'}</div>`;
+      let detail='';
+      if(selected){ const items=selected.questions || (state.customQuestions||[]).filter(x=>x.importBatchId===selected.id || (selected.questionIds||[]).includes(x.question?.id)); detail=`<div class="card"><div class="qa-top"><h3>File details: ${escapeHtml(selected.fileName||'Uploaded file')}</h3><button class="btn btn-outline btn-sm" onclick="state.selectedQuestionImportId=null;render()">Close</button></div><p class="muted">${items.length || selected.questionCount || 0} questions · Imported ${escapeHtml(new Date(selected.importedAt||Date.now()).toLocaleString())}</p>${items.length?items.map((x,i)=>`<div class="note-item"><b>${i+1}. ${escapeHtml(x.question?.prompt||'Question')}</b><p class="muted">${escapeHtml(x.topicTitle||'')} · ${escapeHtml(x.subtopicTitle||'')}</p></div>`).join(''):'<p class="muted">Question details are stored in the deleted archive and can be restored.</p>'}</div>`; }
+      return `<div class="card"><h2>Uploaded question files</h2>${active.length?active.map(b=>row(b,false)).join(''):'<p class="muted">No uploaded question files yet.</p>'}</div><div class="card"><h2>Deleted uploads</h2>${deleted.length?deleted.map(b=>row(b,true)).join(''):'<p class="muted">No deleted uploads.</p>'}</div>${detail}`;
     }
 
     function importQuestionFile(input) {
@@ -5574,7 +5345,6 @@
       result.feedback.push(feedback);
       pushNotif(studentName, { kind:'comment', title:'New feedback on your CBT result', text:`${result.subjectName}: ${message.slice(0,140)}`, target:{ view:'student-cbt', anchor:'cbt-result-'+result.id, resultId:result.id } });
       saveState();
-      closeModal();
       render();
       showToast('Feedback sent to ' + studentName + '.');
     }
@@ -5856,19 +5626,11 @@
       }, 1000);
     }
     function lastUserActivity() {
-      let stored = 0;
-      try { stored = Number(localStorage.getItem(DH_IDLE_KEY) || Date.now()); } catch { stored = Date.now(); }
-      return Math.max(stored, window.__dhLastAct || 0);
+      try { return Number(localStorage.getItem(DH_IDLE_KEY) || Date.now()); } catch { return Date.now(); }
     }
-    let __dhActWrite = 0;
     function recordUserActivity() {
       if (state.portal !== 'student' && state.portal !== 'admin') return;
-      const now = Date.now();
-      window.__dhLastAct = now;
-      // Scrolling fires dozens of events per second. Writing to storage each time made the app feel stiff.
-      if (now - __dhActWrite < 5000) return;
-      __dhActWrite = now;
-      try { localStorage.setItem(DH_IDLE_KEY, String(now)); } catch {}
+      try { localStorage.setItem(DH_IDLE_KEY, String(Date.now())); } catch {}
     }
     ['pointerdown','keydown','touchstart','wheel','click'].forEach(type => document.addEventListener(type, recordUserActivity, { passive:true }));
     document.addEventListener('visibilitychange', () => {
@@ -5877,20 +5639,6 @@
       }
     });
 
-    // Send a change to the cloud without making the screen wait. Firestore keeps it on the device and sends it when online.
-    function cloudFire(fn, failMsg) {
-      const bad = (e) => {
-        console.warn('Cloud write failed:', e);
-        if (!failMsg) return;
-        if (navigator.onLine === false) { showToast(failMsg); return; }
-        let why = ''; try { why = (window.cloud && window.cloud.explain) ? window.cloud.explain(e) : ((e && e.message) || ''); } catch {}
-        showToast('Could not save to the server' + (why ? ': ' + why : '.'));
-      };
-      try { const r = fn(); if (r && r.catch) r.catch(bad); }
-      catch (e) { bad(e); }
-    }
-
-    window.showToast = (m) => showToast(m);
     function showToast(msg) {
       const el = document.getElementById("toast");
       if (!el) return;
@@ -5919,12 +5667,8 @@
     window.App = {
       st: () => state,
       render,
-      saveLocal: () => queueLocalSave(),
+      saveLocal: () => { try { const { subjects, ...persist } = state; localStorage.setItem(STORAGE_KEY, JSON.stringify(persist)); } catch {} },
       rebuild: () => { state.subjects = buildSubjects(state.customQuestions); QINDEX = null; },
-      incomingNotif: (n) => { try { showNotifBanner(n); refreshBell(); } catch (e) { console.warn(e); } },
-      refreshChrome: () => { renderHeader(); renderNotifPanel(); },
-      softChat: () => softChatRefresh(),
-      systemNotify: (n) => showSystemNotification(n),
       forceLogout: (msg) => { stopIdleSession(); state.currentStudent = null; state.portal = "form"; state.view = "form";
       if (!window.__handlingDhPop) history.replaceState({ dhApp:true, view:"form" }, "", location.pathname + location.search + "#form"); if (window.cloud) window.cloud.stop(); render(); showToast(msg); }
     };
@@ -5948,8 +5692,9 @@
   </script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, collection, collectionGroup, query, where, onSnapshot, writeBatch, getDocsFromCache } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, collection, collectionGroup, query, where, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
   import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 
   const firebaseConfig = {
     apiKey: "AIzaSyD4GUp44LdW3N-ujV98CaT1snp5DLB-uWw",
@@ -5965,15 +5710,9 @@
   const SUPABASE_URL = "https://clonwfhkdtrcblwfilpf.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_QYM2C0DblH9DSmykFzok5Q_EbLoOibz";
   const SUPABASE_BUCKET = "destiny-attachments";
-  // Loaded only when a file is uploaded, so the app (and its offline database) starts even with no internet.
-  let supabaseClient = null;
-  async function getSupabase() {
-    if (!supabaseClient) {
-      const mod = await import("https://esm.sh/@supabase/supabase-js@2.57.4");
-      supabaseClient = mod.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-    }
-    return supabaseClient;
-  }
+  const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+  });
 
   const App = window.App;
   const pill = (t, ok) => { const el = document.getElementById("syncPill"); if (el) { el.textContent = t; el.className = "sync-pill " + (ok ? "ok" : "bad"); } };
@@ -5985,44 +5724,6 @@
   let db = null, role = null, me = null, unsubs = [], pushTimer = null, renderTimer = null, lastSecs = {}, adminStudentsLoaded = false, adminStudentsSnapshotReady = false;
   const synced = { groups: {}, chat: {}, notifs: {}, qa: {}, questions: {}, questionImports: null };
   let deletedSnapshotReady = false, updateNoticeShown = false;
-
-  // Remember which student accounts this phone has seen on the server. If one later disappears from the
-  // server (deleted from another device), it is removed here too instead of being written back ("resurfacing").
-  const KNOWN_KEY = "dhKnownOnServer", STALE_KEY = "dhRemovedStudentsBackup";
-  let knownSet = null, knownTimer = null, ownDocChecked = false;
-  function known() { if (!knownSet) { try { knownSet = new Set(JSON.parse(localStorage.getItem(KNOWN_KEY) || "[]")); } catch { knownSet = new Set(); } } return knownSet; }
-  function isKnown(id) { return known().has(id); }
-  function saveKnown() { clearTimeout(knownTimer); knownTimer = setTimeout(() => { try { localStorage.setItem(KNOWN_KEY, JSON.stringify([...known()])); } catch {} }, 500); }
-  function markKnown(id) { const k = known(); if (!k.has(id)) { k.add(id); saveKnown(); } }
-  function forgetKnown(id) { if (known().delete(id)) saveKnown(); }
-  function backupStale(rec) {
-    try {
-      const arr = JSON.parse(localStorage.getItem(STALE_KEY) || "[]");
-      arr.unshift({ name: rec.name, profile: rec, removedAt: Date.now() });
-      localStorage.setItem(STALE_KEY, JSON.stringify(arr.slice(0, 50)));
-    } catch {}
-  }
-
-  // Same idea for posts and questions, plus a saved list of deletions that must still reach the server.
-  const kindKnown = {};
-  function kk(kind) { if (!kindKnown[kind]) { try { kindKnown[kind] = new Set(JSON.parse(localStorage.getItem("dhKnown_" + kind) || "[]")); } catch { kindKnown[kind] = new Set(); } } return kindKnown[kind]; }
-  let kkTimer = {};
-  function kkSave(kind) { clearTimeout(kkTimer[kind]); kkTimer[kind] = setTimeout(() => { try { localStorage.setItem("dhKnown_" + kind, JSON.stringify([...kk(kind)])); } catch {} }, 600); }
-  function kkAdd(kind, id) { const k = kk(kind); if (!k.has(id)) { k.add(id); kkSave(kind); } }
-  function kkDel(kind, id) { if (kk(kind).delete(id)) kkSave(kind); }
-  const PD_KEY = "dhPendingDeletes";
-  function pdList() { try { return JSON.parse(localStorage.getItem(PD_KEY) || "[]"); } catch { return []; } }
-  function pdWrite(a) { try { localStorage.setItem(PD_KEY, JSON.stringify(a.slice(-300))); } catch {} }
-  function pdAdd(c, id) { const a = pdList(); if (!a.some((x) => x.c === c && x.id === id)) { a.push({ c, id }); pdWrite(a); } }
-  function pdDone(c, id) { pdWrite(pdList().filter((x) => !(x.c === c && x.id === id))); }
-  function pdHas(c, id) { return pdList().some((x) => x.c === c && x.id === id); }
-  let serverSeen = {};
-  let lastSyncToast = 0;
-  function syncAlert(e) {
-    if (Date.now() - lastSyncToast < 60000) return;
-    lastSyncToast = Date.now();
-    try { window.showToast && window.showToast("Could not load live data: " + explain(e)); } catch {}
-  }
 
   let auth = null, authPromise = null, startToken = 0;
   try {
@@ -6040,14 +5741,12 @@
     if (!authPromise) authPromise = signInAnonymously(auth).catch((e) => { authPromise = null; console.warn("anon sign-in", e); throw e; });
     return authPromise;
   }
-  let lastAuthError = null, lastAuthAt = 0;
+  let lastAuthError = null;
   async function authSoft() {
-    if (auth && auth.currentUser) { lastAuthError = null; return; }
-    if (lastAuthError && Date.now() - lastAuthAt < 8000) return;
     try {
       await Promise.race([ensureAuth(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { code: "auth/timeout" })), 5000))]);
       lastAuthError = null;
-    } catch (e) { lastAuthError = e; lastAuthAt = Date.now(); }
+    } catch (e) { lastAuthError = e; }
   }
   function explain(e) {
     const c = (e && e.code) || "";
@@ -6061,27 +5760,29 @@
     if (c.includes("not-found") || c.includes("failed-precondition")) return "The Firestore database has not been created yet in the Firebase console.";
     return (c || (e && e.message) || "unknown error");
   }
-  window.__dhExplainCode = (e) => (e && e.code) || "";
 
   function renderSoon() {
     clearTimeout(renderTimer);
     renderTimer = setTimeout(() => {
       const st = App.st();
       if (st.view === "form") return;
-      const examLive = (st.activeCbt && !st.activeCbt.submitted) || (st.activeClassroomCbt && !st.activeClassroomCbt.submitted);
-      if (examLive) { App.refreshChrome(); return; }
-      if (st.view === "student-private-chat" || st.view === "admin-private-chat") {
-        App.refreshChrome();
-        if (!App.softChat()) { window.__dhSkipIfSame = true; App.render(); }
-        return;
-      }
       const a = document.activeElement;
-      const typing = a && ((/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(checkbox|radio|file|button|submit)$/.test(a.type || "")) || (a.closest && a.closest(".ms-dd")));
-      const modalOpen = !!document.querySelector("#modalRoot .modal-backdrop");
-      if (typing || modalOpen) { App.refreshChrome(); window.__dhRenderPending = true; return; }
-      window.__dhSkipIfSame = true;
+      // Realtime snapshots can arrive while a student is choosing CBT filters.
+      // Do not replace the whole form (which causes blinking and resets native selects).
+      if (st.view === "student-cbt" && !st.activeCbt && a && (a.id === "cbtSubject" || a.id === "cbtTopic" || a.id === "cbtSubtopicTrigger" || a.closest?.("#cbtSubtopicMenu"))) return;
+      const keep = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id
+        ? { id:a.id, value:a.value, start:a.selectionStart, end:a.selectionEnd, type:a.type }
+        : null;
       App.render();
-    }, 120);
+      // Preserve a message draft/cursor while refreshing the chat and notification bell.
+      if (keep) {
+        const next = document.getElementById(keep.id);
+        if (next) {
+          if (keep.type !== 'file' && keep.type !== 'checkbox' && keep.type !== 'radio') next.value = keep.value;
+          try { next.focus({preventScroll:true}); if (typeof keep.start === 'number' && next.setSelectionRange) next.setSelectionRange(keep.start, keep.end); } catch {}
+        }
+      }
+    }, 35);
   }
 
   function desired() {
@@ -6126,18 +5827,12 @@
     if (!db || !role) return;
     // Do not write an incomplete local student list while the initial server snapshot is loading.
     if (role === "admin" && !adminStudentsLoaded) return;
-    // A student's phone must first hear from the server whether the account still exists, otherwise a
-    // deleted student's old copy would be written back and the account would reappear.
-    if (role === "student" && !ownDocChecked) return;
     const d = desired();
-    const tomb = new Set(role === "admin" ? (App.st().deletedStudents || []).map((x) => slug(x.name || (x.profile && x.profile.name) || "")) : []);
     const jobs = [];
     // student groups: profile first so the document exists
     const keys = Object.keys(d.groups).sort((a, b) => (a.endsWith("|profile") ? -1 : 0) - (b.endsWith("|profile") ? -1 : 0));
     for (const k of keys) {
-      const g = d.groups[k];
-      if (tomb.has(g.id)) continue; // never write back an account that sits in Deleted Students
-      const j = sj(g.val);
+      const g = d.groups[k], j = sj(g.val);
       if (synced.groups[k] === j) continue;
       if (g.throttle && !force && Date.now() - (lastSecs[k] || 0) < 30000) continue;
       if (g.throttle) lastSecs[k] = Date.now();
@@ -6147,9 +5842,7 @@
     // Never infer remote account deletion from a temporarily incomplete local cache.
     // Student deletion is performed only by the explicit admin soft-delete workflow.
     const sets = [["chat", (k) => doc(db, "students", ...k.split("/").slice(0, 1), "chat", k.split("/")[1])], ["notifs", (k) => doc(db, "notifs", k)], ["qa", (k) => doc(db, "qa", k)], ["questions", (k) => doc(db, "questions", k)]];
-    window.__dhRefOf = Object.fromEntries(sets);
     for (const [name, refOf] of sets) {
-      if (name === "questions" && role !== "admin") continue; // only the admin publishes questions
       for (const [k, v] of Object.entries(d[name])) {
         const j = sj(v);
         if (synced[name][k] === j) continue;
@@ -6157,12 +5850,7 @@
         jobs.push(setDoc(refOf(k), clean(v)).catch((e) => { delete synced[name][k]; fail(name)(e); }));
       }
       for (const k of Object.keys(synced[name])) {
-        if (!(k in d[name])) {
-          delete synced[name][k]; kkDel(name, k);
-          // Remember the deletion on the phone until the server confirms it, so a quick refresh cannot bring the item back.
-          pdAdd(name, k);
-          jobs.push(deleteDoc(refOf(k)).then(() => pdDone(name, k)).catch(fail("delete " + name)));
-        }
+        if (!(k in d[name])) { delete synced[name][k]; jobs.push(deleteDoc(refOf(k)).catch(fail("delete " + name))); }
       }
     }
     if (jobs.length) { try { await Promise.all(jobs); pill("Synced ✓", true); } catch { pill("Sync problem", false); } }
@@ -6179,7 +5867,6 @@
 
   // ---------- incoming data ----------
   function removeStudentLocal(id) {
-    forgetKnown(id);
     const s = App.st();
     const rec = s.registeredStudents.find((r) => slug(r.name) === id);
     if (!rec) return;
@@ -6193,10 +5880,7 @@
 
   function applyStudentDoc(id, data) {
     if (!data || !data.name) return;
-    if (pdHas("student", id)) return;
-    markKnown(id);
     const s = App.st();
-    if (role === "admin" && (s.deletedStudents || []).some((x) => slug(x.name) === id) && !s.registeredStudents.some((r) => slug(r.name) === id)) return;
     let rec = s.registeredStudents.find((r) => slug(r.name) === id);
     const pv = profVal(data), pj = sj(pv);
     if (synced.groups[id + "|profile"] !== pj) {
@@ -6239,50 +5923,16 @@
     }
     const j = sj(data); if (synced.chat[key] === j) return;
     synced.chat[key] = j;
-    if (role === "admin" && (s.deletedStudents || []).some((x) => x.name === data.sname) && !s.registeredStudents.some((r) => r.name === data.sname)) return;
     const arr = s.privateChats[data.sname] || (s.privateChats[data.sname] = []);
     const i = arr.findIndex((m) => m.id === data.msg.id);
     if (i >= 0) arr[i] = data.msg; else arr.push(data.msg);
-    dirtyChats.add(data.sname);
-  }
-  const dirtyChats = new Set();
-  function sortDirtyChats() {
-    const s = App.st();
-    dirtyChats.forEach((n) => { const a = s.privateChats[n]; if (a) a.sort((x, y) => (x.ts || 0) - (y.ts || 0)); });
-    dirtyChats.clear();
-  }
-
-  // Questions: apply the whole batch, then rebuild the subject tree ONCE
-  // (it used to rebuild for every single question, which froze the app on large banks).
-  function applyQuestionSnap(snap) {
-    const s = App.st();
-    const map = new Map((s.customQuestions || []).filter((q) => q && q.question && q.question.id).map((q) => [q.question.id, q]));
-    let dirty = false;
-    snap.docChanges().forEach((c) => {
-      const id = c.doc.id;
-      if (c.type === "removed") { delete synced.questions[id]; kkDel("questions", id); if (map.delete(id)) dirty = true; return; }
-      if (pdHas("questions", id)) return;
-      kkAdd("questions", id);
-      const data = c.doc.data(), j = sj(data);
-      if (synced.questions[id] === j) return;
-      synced.questions[id] = j; map.set(id, data); dirty = true;
-    });
-    if (!snap.metadata.fromCache && !serverSeen.questions) {
-      serverSeen.questions = true;
-      const ids = new Set(snap.docs.map((d) => d.id));
-      for (const id of [...map.keys()]) if (!ids.has(id) && kk("questions").has(id)) { map.delete(id); delete synced.questions[id]; kkDel("questions", id); dirty = true; }
-    }
-    if (dirty) { s.customQuestions = Array.from(map.values()).filter((q) => q && q.question && q.question.id); App.rebuild(); }
+    arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   }
 
   function applyFlat(kind, id, data, removed) {
     const s = App.st();
-    if (removed) { delete synced[kind][id]; kkDel(kind, id); }
-    else {
-      if (pdHas(kind, id)) return false; // deleted here, server not confirmed yet: do not bring it back
-      kkAdd(kind, id);
-      const j = sj(data); if (synced[kind][id] === j) return false; synced[kind][id] = j;
-    }
+    if (removed) { delete synced[kind][id]; }
+    else { const j = sj(data); if (synced[kind][id] === j) return false; synced[kind][id] = j; }
     if (kind === "notifs") {
       const previous = (s.notifications || []).find(n => n.id === id);
       const existed = !!previous;
@@ -6291,7 +5941,7 @@
         const merged = previous?.read ? { ...data, read: true, readAt: previous.readAt || Date.now() } : data;
         s.notifications.push(merged);
         if (previous?.read && !data.read) schedulePush();
-        if (!existed && data.ts && Date.now() - data.ts < 120000 && !data.read) { App.incomingNotif(data); if (document.visibilityState !== "visible") App.systemNotify(data); }
+        if (!existed && data.ts && Date.now() - data.ts < 120000) showSystemNotification(data);
       }
       s.notifications.sort((a, b) => (b.ts || 0) - (a.ts || 0));
     } else if (kind === "qa") {
@@ -6319,23 +5969,12 @@
     }
   }
 
-  let reattachTries = 0, reattachTimer = null;
-  function scheduleReattach() {
-    if (reattachTimer || reattachTries >= 4 || !role) return;
-    reattachTries++;
-    const r = role, n = me;
-    reattachTimer = setTimeout(() => { reattachTimer = null; if (role === r && me === n) start(r, n); }, 3000 * reattachTries);
-  }
-  // meta=true only for the few listeners that must know when data has been confirmed by the server.
-  // Every other listener ignores metadata-only events, which used to double the work on every change.
-  function listen(q, handler, meta) {
-    const opts = meta ? { includeMetadataChanges: true } : {};
-    unsubs.push(onSnapshot(q, opts, (snap) => {
+  function listen(q, handler) {
+    unsubs.push(onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
       window.__applyingRemote = true;
       try { handler(snap); App.saveLocal(); } finally { window.__applyingRemote = false; }
-      reattachTries = 0;
       pill("Synced ✓", true); renderSoon();
-    }, (e) => { console.warn("Firestore realtime listener failed:", e); pill("Sync problem", false); syncAlert(e); scheduleReattach(); }));
+    }, (e) => { console.warn("Firestore realtime listener failed:", e); pill("Sync problem", false); }));
   }
   // Process local pending changes too. Firestore's own listener then reconciles
   // them with the server acknowledgement; ignoring pending snapshots could leave
@@ -6343,7 +5982,7 @@
   const changes = (snap, fn) => snap.docChanges().forEach((c) => fn(c, c.type === "removed"));
   const flat = (kind) => (snap) => changes(snap, (c, rm) => applyFlat(kind, c.doc.id, c.doc.data(), rm));
 
-  function stop() { ownDocChecked = false; clearTimeout(reattachTimer); reattachTimer = null; startToken++; unsubs.forEach((u) => { try { u(); } catch {} }); unsubs = []; role = null; me = null; adminStudentsLoaded = false; adminStudentsSnapshotReady = false; deletedSnapshotReady = false; }
+  function stop() { startToken++; unsubs.forEach((u) => { try { u(); } catch {} }); unsubs = []; role = null; me = null; adminStudentsLoaded = false; adminStudentsSnapshotReady = false; deletedSnapshotReady = false; }
 
   function start(r, name) {
     if (!db) return;
@@ -6357,24 +5996,7 @@
     });
   }
 
-  function replayPendingDeletes() {
-    pdList().forEach(({ c, id }) => {
-      try {
-        if (c === "student") {
-          const b = writeBatch(db); b.delete(doc(db, "students", id)); b.delete(doc(db, "deletedStudents", id));
-          b.commit().then(() => pdDone(c, id)).catch((e) => console.warn("pending delete", c, id, e && e.code));
-        } else if (window.__dhRefOf && window.__dhRefOf[c]) {
-          deleteDoc(window.__dhRefOf[c](id)).then(() => pdDone(c, id)).catch((e) => console.warn("pending delete", c, id, e && e.code));
-        } else if (c === "qa" || c === "questions" || c === "notifs") {
-          deleteDoc(doc(db, c, id)).then(() => pdDone(c, id)).catch((e) => console.warn("pending delete", c, id, e && e.code));
-        }
-      } catch (e) { console.warn("pending delete", e); }
-    });
-  }
-
   function attach(r, name) {
-    serverSeen = {};
-    replayPendingDeletes();
     if (r === "admin") {
       adminStudentsLoaded = false; adminStudentsSnapshotReady = false; deletedSnapshotReady = false;
       listen(collection(db, "students"), (snap) => {
@@ -6384,24 +6006,15 @@
             // Keep local-only records: a previous buggy sync may have deleted their cloud documents.
             // Merge server records into the local roster; tombstones are filtered by the next listener.
             snap.docs.forEach(d => applyStudentDoc(d.id, d.data()));
-            if (!snap.metadata.fromCache) {
-              // First confirmed server list: any student still on this device that the server no longer has
-              // was deleted from another device. Remove it here instead of writing it back to the server.
-              const serverIds = new Set(snap.docs.map(d => d.id));
-              for (const r of App.st().registeredStudents.slice()) {
-                const sid = slug(r.name);
-                if (!serverIds.has(sid)) { backupStale(r); removeStudentLocal(sid); }
-              }
-              adminStudentsSnapshotReady = true;
-            }
+            if (!snap.metadata.fromCache) adminStudentsSnapshotReady = true;
             if (adminStudentsSnapshotReady && deletedSnapshotReady) {
               adminStudentsLoaded = true; App.saveLocal(); schedulePush();
             }
           } else changes(snap, (c, rm) => rm ? removeStudentLocal(c.doc.id) : applyStudentDoc(c.doc.id, c.doc.data()));
         } finally { window.__applyingRemote = false; }
         renderSoon();
-      }, true);
-      listen(collectionGroup(db, "chat"), (snap) => { changes(snap, (c, rm) => applyChat(c.doc.id, c.doc.ref.parent.parent.id, c.doc.data(), rm)); sortDirtyChats(); });
+      });
+      listen(collectionGroup(db, "chat"), (snap) => changes(snap, (c, rm) => applyChat(c.doc.id, c.doc.ref.parent.parent.id, c.doc.data(), rm)));
       listen(query(collection(db, "notifs"), where("to", "==", "Admin")), flat("notifs"));
       listen(collection(db, 'deletedStudents'), snap => {
         const a=[]; snap.forEach(d => { const v=d.data(); a.push(v.localArchive || { name:v.name, profile:v.profile, deletedAt:v.deletedAt }); });
@@ -6413,28 +6026,19 @@
           if (adminStudentsSnapshotReady) { adminStudentsLoaded = true; App.saveLocal(); schedulePush(); }
         }
         renderSoon();
-      }, true);
+      });
     } else {
       const id = slug(name);
-      unsubs.push(onSnapshot(doc(db, "students", id), { includeMetadataChanges: true }, (snap) => {
+      unsubs.push(onSnapshot(doc(db, "students", id), (snap) => {
         window.__applyingRemote = true;
-        let firstCheck = false;
         try {
-          if (snap.exists()) {
-            if (!snap.metadata.fromCache && !ownDocChecked) { ownDocChecked = true; firstCheck = true; }
-            applyStudentDoc(id, snap.data());
-          } else if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
-            if (synced.groups[id + "|profile"] || isKnown(id)) removeStudentLocal(id);
-            else if (!ownDocChecked) { ownDocChecked = true; firstCheck = true; }
-          }
+          if (snap.exists()) applyStudentDoc(id, snap.data());
+          else if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites && synced.groups[id + "|profile"]) removeStudentLocal(id);
           App.saveLocal();
         } finally { window.__applyingRemote = false; }
-        reattachTries = 0;
-        pill("Synced ✓", true);
-        if (firstCheck) schedulePush();
-        if (firstCheck || snap.docChanges().length) renderSoon();
-      }, (e) => { console.warn(e); pill("Sync problem", false); scheduleReattach(); }));
-      listen(collection(db, "students", id, "chat"), (snap) => { changes(snap, (c, rm) => applyChat(c.doc.id, id, c.doc.data(), rm)); sortDirtyChats(); });
+        pill("Synced ✓", true); renderSoon();
+      }, (e) => { console.warn(e); pill("Sync problem", false); }));
+      listen(collection(db, "students", id, "chat"), (snap) => changes(snap, (c, rm) => applyChat(c.doc.id, id, c.doc.data(), rm)));
       listen(query(collection(db, "notifs"), where("to", "==", name)), flat("notifs"));
     }
     if (r === "admin") {
@@ -6446,17 +6050,8 @@
       listen(query(collection(db, "classroomExams"), where("assignedStudentNames", "array-contains", name)), snap => { App.st().classroomExams = snap.docs.map(d => ({ id:d.id, ...d.data() })); App.saveLocal(); });
       listen(query(collection(db, "classroomSubmissions"), where("studentName", "==", name)), snap => { App.st().classroomSubmissions = snap.docs.map(d => ({ id:d.id, ...d.data() })); App.saveLocal(); });
     }
-    listen(collection(db, "qa"), (snap) => {
-      flat("qa")(snap);
-      if (!snap.metadata.fromCache && !serverSeen.qa) {
-        serverSeen.qa = true;
-        const ids = new Set(snap.docs.map((d) => d.id)), s = App.st();
-        // Posts this phone had seen on the server that are gone now were deleted elsewhere: drop them instead of re-uploading.
-        const gone = (s.qaPosts || []).filter((p) => !ids.has(p.id) && kk("qa").has(p.id));
-        if (gone.length) { s.qaPosts = s.qaPosts.filter((p) => !gone.includes(p)); gone.forEach((p) => { delete synced.qa[p.id]; kkDel("qa", p.id); }); }
-      }
-    }, true);
-    listen(collection(db, "questions"), applyQuestionSnap, true);
+    listen(collection(db, "qa"), flat("qa"));
+    listen(collection(db, "questions"), flat("questions"));
     if (r === "admin") listen(doc(db, "adminData", "publishedLeaderboards"), snap => { if (snap.exists()) { const v=snap.data(); App.st().publishedLeaderboards = v.items || []; App.st().deletedLeaderboards = v.deletedItems || []; App.st().weeklyLeaderboardPublished = App.st().publishedLeaderboards[0] || null; if(Array.isArray(v.questionImports)) App.st().questionImports=v.questionImports; if(Array.isArray(v.deletedQuestionImports)) App.st().deletedQuestionImports=v.deletedQuestionImports; App.saveLocal(); renderSoon(); } });
     schedulePush();
   }
@@ -6470,131 +6065,68 @@
     explain,
     async studentExists(name) { return !!(await this.fetchStudent(name)); },
     async fetchStudent(name) {
-      const id = slug(name);
-      const work = (async () => {
-        await authSoft();
-        let snap;
-        try { snap = await getDocFromServer(doc(db, "students", id)); }
-        catch (e) {
-          // Server unreachable: try the on-device Firestore cache before giving up.
-          let cached = null;
-          try { cached = await getDoc(doc(db, "students", id)); } catch {}
-          if (cached && cached.exists()) return cached.data();
-          throw e;
-        }
-        if (snap.exists()) return snap.data();
-        // The deleted-accounts list is only a courtesy check. If the rules do not let a student read it, ignore the error.
-        try {
-          const gone = await getDocFromServer(doc(db, "deletedStudents", id));
-          if (gone.exists()) return { __deletedStudent: true, name: gone.data().name || name };
-        } catch (e) { console.warn("deletedStudents check skipped:", e && e.code); }
-        return null;
-      })();
-      return Promise.race([work, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { code: lastAuthError ? (lastAuthError.code || "auth/timeout") : "auth/timeout" })), 12000))]);
+      const work = (async () => { await authSoft(); const id = slug(name); const s = await getDocFromServer(doc(db, "students", id)); if (s.exists()) return s.data(); const gone = await getDocFromServer(doc(db, "deletedStudents", id)); return gone.exists() ? { __deletedStudent: true, name: gone.data().name || name } : null; })();
+      return Promise.race([work, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { code: lastAuthError ? (lastAuthError.code || "auth/timeout") : "auth/timeout" })), 6000))]);
     },
-    async softDeleteStudent(name, arch = {}) {
-      await authSoft(); if (!db) throw new Error('Firebase is not connected.');
-      const id = slug(name), prof = profVal(arch.profile || { name });
-      const studySeconds = (arch.profile && arch.profile.studySeconds) || 0;
-      const data = { attempts: arch.attempts || {}, cbtResults: arch.cbtResults || [], notes: arch.notes || [] };
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'deletedStudents', id), clean({ name, profile: prof, studentData: { ...prof, studySeconds, ...data }, localArchive: { name, profile: { ...prof, studySeconds }, ...data, deletedAt: arch.deletedAt || Date.now() }, deletedAt: Date.now(), disabled: true }));
-      batch.delete(doc(db, 'students', id));
-      return batch.commit();
+    async softDeleteStudent(name, localArchive) {
+      await authSoft(); const id = slug(name); const ref = doc(db, 'students', id); const snap = await getDocFromServer(ref);
+      const payload = snap.exists() ? snap.data() : {};
+      await setDoc(doc(db, 'deletedStudents', id), { name, profile: profVal(localArchive.profile || {}), studentData: clean(payload), localArchive: { name, profile: profVal(localArchive.profile || {}), deletedAt: localArchive.deletedAt || Date.now() }, deletedAt: Date.now(), disabled: true });
+      await deleteDoc(ref);
     },
-    async restoreStudent(name, arch = {}) {
-      await authSoft(); if (!db) throw new Error('Firebase is not connected.');
-      const id = slug(name), prof = profVal(arch.profile || { name });
-      let restored = { ...prof, studySeconds: (arch.profile && arch.profile.studySeconds) || 0 };
-      if (arch.attempts !== undefined) restored.attempts = arch.attempts;
-      if (arch.cbtResults !== undefined) restored.cbtResults = arch.cbtResults;
-      if (arch.notes !== undefined) restored.notes = arch.notes;
-      if (arch.attempts === undefined) {
-        // Older archive without saved records: use the server copy when it is reachable, otherwise restore the profile only.
-        try {
-          const snap = await Promise.race([getDocFromServer(doc(db, 'deletedStudents', id)), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))]);
-          if (snap.exists() && snap.data().studentData && snap.data().studentData.name) restored = snap.data().studentData;
-        } catch {}
-      }
-      if (!restored.pinHash) delete restored.pinHash;
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'students', id), clean(restored), { merge: true });
-      batch.delete(doc(db, 'deletedStudents', id));
-      return batch.commit();
+    async restoreStudent(name) {
+      await authSoft(); const id = slug(name); const ref = doc(db, 'deletedStudents', id); const snap = await getDocFromServer(ref);
+      if (!snap.exists()) throw new Error('Deleted student record not found.');
+      const a = snap.data(); const restored = a.studentData && a.studentData.name ? a.studentData : { ...(a.profile || {}), name };
+      await setDoc(doc(db, 'students', id), clean(restored), { merge: true });
+      await deleteDoc(ref);
     },
     async hardDeleteStudent(name) {
-      await authSoft(); if (!db) throw new Error('Firebase is not connected.');
-      const id = slug(name);
-      pdAdd("student", id);
-      // The account itself first, on its own: this must not depend on the chat messages.
-      const b = writeBatch(db);
-      b.delete(doc(db, 'students', id)); b.delete(doc(db, 'deletedStudents', id));
-      await b.commit();
-      pdDone("student", id); forgetKnown(id);
-      // Chat messages of that student: best effort, never blocks or fails the delete.
-      (async () => {
-        try {
-          let snap; try { snap = await getDocs(collection(db, 'students', id, 'chat')); } catch { snap = await getDocsFromCache(collection(db, 'students', id, 'chat')); }
-          const refs = []; snap.forEach((d) => refs.push(d.ref));
-          for (let i = 0; i < refs.length; i += 400) { const bt = writeBatch(db); refs.slice(i, i + 400).forEach((r) => bt.delete(r)); await bt.commit(); }
-        } catch (e) { console.warn('Chat cleanup skipped:', e && e.code); }
-      })();
-      return true;
+      await authSoft(); const id=slug(name);
+      // Remove chat subcollection documents before removing the archived account.
+      const chats=await getDocs(collection(db,'students',id,'chat'));
+      for(const chatDoc of chats.docs) await deleteDoc(chatDoc.ref);
+      await deleteDoc(doc(db,'students',id));
+      await deleteDoc(doc(db,'deletedStudents',id));
     },
     async updateStudentPin(name, pinHash) { await authSoft(); if (lastAuthError) throw lastAuthError; await setDoc(doc(db, 'students', slug(name)), { pinHash }, { merge:true }); },
     async setUpdateRequired(required) { await authSoft(); await setDoc(doc(db, 'appControl', 'updates'), { required: !!required, updatedAt: Date.now(), message: 'A new version of Destiny Helper is available. Please update before continuing.' }, { merge: true }); },
     async sendPrivateChatMessage(studentName, message) {
-      if (!db) throw new Error('Firebase is not connected.');
-      const st = App.st();
-      const r = role || (st.portal === 'admin' ? 'admin' : st.portal === 'student' ? 'student' : null);
-      if (!r) throw new Error('Your portal session is not ready.');
-      const who = me || (st.currentStudent && st.currentStudent.name);
-      if (r === 'student' && String(studentName) !== String(who)) throw new Error('Students can only send messages in their own private chat.');
+      await authSoft();
+      if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
+      if (!role || !['admin','student'].includes(role)) throw new Error('Your portal session is not ready.');
+      if (role === 'student' && String(studentName) !== String(me)) throw new Error('Students can only send messages in their own private chat.');
       const id = slug(studentName);
       const payload = { sname: studentName, msg: clean(message) };
       const key = id + '/' + message.id;
+      await setDoc(doc(db, 'students', id, 'chat', message.id), payload);
       synced.chat[key] = sj(payload);
-      let lastErr = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try { await authSoft(); await setDoc(doc(db, 'students', id, 'chat', message.id), payload); return true; }
-        catch (e) { lastErr = e; await new Promise((res) => setTimeout(res, 700 * (attempt + 1))); }
-      }
-      delete synced.chat[key]; // the regular background sync sends it again
-      throw lastErr;
+      return true;
     },
     async writeNotification(notification) {
-      if (!db) throw new Error('Firebase is not connected.');
+      await authSoft();
+      if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
       const value = clean(notification);
+      await setDoc(doc(db, 'notifs', value.id), value);
       synced.notifs[value.id] = sj(value);
-      // Wait for sign-in, then try up to 3 times. A single early attempt (before sign-in finished) was what
-      // triggered the false "cannot reach the server" warning even though the alert was delivered.
-      let lastErr = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try { await authSoft(); await setDoc(doc(db, 'notifs', value.id), value); return true; }
-        catch (e) { lastErr = e; await new Promise((r) => setTimeout(r, 700 * (attempt + 1))); }
-      }
-      delete synced.notifs[value.id]; // lets the regular background sync retry it
-      throw lastErr;
+      return true;
     },
     async saveQuestionImportBatches(active=[], deleted=[]) {
       await authSoft();
-      if (!db) throw new Error('Firebase is not connected.');
+      if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
       await setDoc(doc(db,'adminData','publishedLeaderboards'), { questionImports:clean(active||[]), deletedQuestionImports:clean(deleted||[]), questionImportsUpdatedAt:Date.now() }, { merge:true });
     },
     async deleteAllUploadedQuestions() {
       await authSoft();
-      if (!db) throw new Error('Firebase is not connected.');
-      const refs = [];
-      try { (await getDocsFromCache(collection(db, 'questions'))).forEach((d) => refs.push(d.ref)); } catch {}
-      const jobs = [];
-      for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach((r) => b.delete(r)); jobs.push(b.commit()); }
-      jobs.push(setDoc(doc(db,'adminData','publishedLeaderboards'), { questionImports:[], deletedQuestionImports:[], questionImportsUpdatedAt:Date.now() }, { merge:true }));
-      synced.questions = {}; synced.questionImports = null;
-      await Promise.all(jobs);
-      return refs.length;
+      if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
+      const snap=await getDocs(collection(db,'questions'));
+      for (const item of snap.docs) await deleteDoc(item.ref);
+      await setDoc(doc(db,'adminData','publishedLeaderboards'), { questionImports:[], deletedQuestionImports:[], questionImportsUpdatedAt:Date.now() }, { merge:true });
+      synced.questions={}; synced.questionImports=null;
+      return snap.size;
     },
     async createClassroomExam(exam, studentNames) {
-      await authSoft(); if (!db) throw new Error('Firebase is not connected.');
+      await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
       if (studentNames.length > 498) throw new Error('A single classroom exam can be assigned to a maximum of 498 students.');
       const batch = writeBatch(db);
       const key = {};
@@ -6610,25 +6142,16 @@
       await batch.commit();
       return true;
     },
-    async updateClassroomExam(examId, patch) { await authSoft(); if (!db) throw new Error('Firebase is not connected.'); await setDoc(doc(db,'classroomExams',examId), clean(patch), { merge:true }); },
-    async updateClassroomSubmission(examId, studentName, patch) { await authSoft(); if (!db) throw new Error('Firebase is not connected.'); const id=examId+'__'+classroomSlug(studentName); await setDoc(doc(db,'classroomSubmissions',id), clean({examId,studentName,...patch}), {merge:true}); },
-    async deleteClassroomExam(examId) {
-      await authSoft(); if (!db) throw new Error('Firebase is not connected.');
-      const refs = [];
-      try { (await getDocsFromCache(query(collection(db,'classroomSubmissions'),where('examId','==',examId)))).forEach((d) => refs.push(d.ref)); } catch {}
-      refs.push(doc(db,'classroomAnswerKeys',examId), doc(db,'classroomExams',examId));
-      const jobs = [];
-      for (let i = 0; i < refs.length; i += 400) { const bt = writeBatch(db); refs.slice(i, i + 400).forEach((r) => bt.delete(r)); jobs.push(bt.commit()); }
-      return Promise.all(jobs);
-    },
-    async saveClassroomLeaderboards(items, deletedItems=[]) { await authSoft(); if(!db) throw new Error('Firebase is not connected.'); await setDoc(doc(db,'adminData','classroomLeaderboards'), { items:clean(items||[]), deletedItems:clean(deletedItems||[]), updatedAt:Date.now() }, {merge:true}); },
-    async savePublishedLeaderboards(items, deletedItems=[]) { await authSoft(); if(!db) throw new Error('Firebase is not connected.'); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), deletedItems: clean(deletedItems || []), updatedAt: Date.now() }, { merge:true }); },
+    async updateClassroomExam(examId, patch) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); await setDoc(doc(db,'classroomExams',examId), clean(patch), { merge:true }); },
+    async updateClassroomSubmission(examId, studentName, patch) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); const id=examId+'__'+classroomSlug(studentName); await setDoc(doc(db,'classroomSubmissions',id), clean({examId,studentName,...patch}), {merge:true}); },
+    async deleteClassroomExam(examId) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); const snap=await getDocs(query(collection(db,'classroomSubmissions'),where('examId','==',examId))); for(const d of snap.docs) await deleteDoc(d.ref); await deleteDoc(doc(db,'classroomAnswerKeys',examId)); await deleteDoc(doc(db,'classroomExams',examId)); },
+    async saveClassroomLeaderboards(items, deletedItems=[]) { await authSoft(); if(!db||lastAuthError) throw (lastAuthError||new Error('Firebase is not connected.')); await setDoc(doc(db,'adminData','classroomLeaderboards'), { items:clean(items||[]), deletedItems:clean(deletedItems||[]), updatedAt:Date.now() }, {merge:true}); },
+    async savePublishedLeaderboards(items, deletedItems=[]) { await authSoft(); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), deletedItems: clean(deletedItems || []), updatedAt: Date.now() }, { merge:true }); },
     async uploadAttachments(files) {
       // Keep Firebase sign-in for the portal's existing identity/session flow.
       await authSoft();
       if (!auth?.currentUser) throw new Error('Your portal session is not ready. Please refresh and sign in again.');
       const uid = auth.currentUser.uid, out = [];
-      const supabase = await getSupabase();
       for (const file of files) {
         if (!(file instanceof File)) continue;
         if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name} is larger than the 50 MB per-file limit.`);
@@ -6651,10 +6174,7 @@
       }
       return out;
     },
-    wasOnServer(name) { return isKnown(slug(name)); },
-    forgetLocal(name) { removeStudentLocal(slug(name)); App.saveLocal(); },
     adopt(data) { applyStudentDoc(slug(data.name), data); App.saveLocal(); },
-    flush() { return push(true); },
     async savePushSubscription(subscription) {
       await authSoft();
       if (!db || !auth?.currentUser || !me) throw new Error('Sign in before registering push notifications.');
@@ -6682,11 +6202,6 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       // A newly installed worker takes control immediately (skipWaiting in sw.js).
       if (dhControllerReloading) return;
-      try {
-        const st = window.App && window.App.st && window.App.st();
-        const examLive = st && ((st.activeCbt && !st.activeCbt.submitted) || (st.activeClassroomCbt && !st.activeClassroomCbt.submitted));
-        if (examLive) return; // the update is applied the next time the app opens
-      } catch {}
       dhControllerReloading = true;
       location.reload();
     });
@@ -6699,271 +6214,6 @@ let dhInstallPrompt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dhInstallPrompt=e;const b=document.getElementById('installAppBtn');if(b)b.style.display='inline-flex';});
 window.addEventListener('appinstalled',()=>{dhInstallPrompt=null;const b=document.getElementById('installAppBtn');if(b)b.style.display='none';showToast('Destiny Helper installed successfully.');});
 async function installDestinyApp(){if(dhInstallPrompt){dhInstallPrompt.prompt();await dhInstallPrompt.userChoice;dhInstallPrompt=null;return;}alert(/iPhone|iPad|iPod/.test(navigator.userAgent)?'On iPhone: tap Share, then Add to Home Screen.':'Open the browser menu and choose Install app or Add to Home screen. Make sure the site is opened over HTTPS.');}
-</script>
-
-
-<script id="dh-reliability-fixes">
-(function () {
-  const TOMBSTONE_KEY = "destiny_helper_tombstones_v1";
-
-  function defaultTombstones() {
-    return {
-      deletedStudentNames: [],
-      deletedImportIds: [],
-      deletedLeaderboardIds: [],
-      deletedClassroomExamIds: [],
-      deletedClassroomLeaderboardIds: [],
-      deletedNotifIds: [],
-      readNotifMap: {}
-    };
-  }
-
-  function readTombstones() {
-    try {
-      const raw = localStorage.getItem(TOMBSTONE_KEY);
-      return Object.assign(defaultTombstones(), raw ? JSON.parse(raw) : {});
-    } catch {
-      return defaultTombstones();
-    }
-  }
-
-  function writeTombstones(t) {
-    try {
-      localStorage.setItem(TOMBSTONE_KEY, JSON.stringify(t));
-    } catch {}
-  }
-
-  function ensureTombstonesOnState(st) {
-    if (!st || typeof st !== "object") return;
-    const disk = readTombstones();
-    st.deletedStudentNames = Array.from(new Set([...(st.deletedStudentNames || []), ...(disk.deletedStudentNames || [])].map((x) => String(x).toLowerCase())));
-    st.deletedImportIds = Array.from(new Set([...(st.deletedImportIds || []), ...(disk.deletedImportIds || [])]));
-    st.deletedLeaderboardIds = Array.from(new Set([...(st.deletedLeaderboardIds || []), ...(disk.deletedLeaderboardIds || [])]));
-    st.deletedClassroomExamIds = Array.from(new Set([...(st.deletedClassroomExamIds || []), ...(disk.deletedClassroomExamIds || [])]));
-    st.deletedClassroomLeaderboardIds = Array.from(new Set([...(st.deletedClassroomLeaderboardIds || []), ...(disk.deletedClassroomLeaderboardIds || [])]));
-    st.deletedNotifIds = Array.from(new Set([...(st.deletedNotifIds || []), ...(disk.deletedNotifIds || [])]));
-    st.readNotifMap = Object.assign({}, disk.readNotifMap || {}, st.readNotifMap || {});
-    st.classroomExams = Array.isArray(st.classroomExams) ? st.classroomExams : [];
-    st.classroomSubmissions = Array.isArray(st.classroomSubmissions) ? st.classroomSubmissions : [];
-    st.classroomAnswerKeys = (st.classroomAnswerKeys && typeof st.classroomAnswerKeys === "object") ? st.classroomAnswerKeys : {};
-    st.publishedClassroomLeaderboards = Array.isArray(st.publishedClassroomLeaderboards) ? st.publishedClassroomLeaderboards : [];
-    st.activeClassroomCbt = st.activeClassroomCbt || null;
-  }
-
-  function persistTombstonesFromState(st) {
-    if (!st) return;
-    ensureTombstonesOnState(st);
-    writeTombstones({
-      deletedStudentNames: st.deletedStudentNames,
-      deletedImportIds: st.deletedImportIds,
-      deletedLeaderboardIds: st.deletedLeaderboardIds,
-      deletedClassroomExamIds: st.deletedClassroomExamIds,
-      deletedClassroomLeaderboardIds: st.deletedClassroomLeaderboardIds,
-      deletedNotifIds: st.deletedNotifIds,
-      readNotifMap: st.readNotifMap
-    });
-  }
-
-  function applyStateGuards(st) {
-    if (!st) return;
-    ensureTombstonesOnState(st);
-    const delStudents = new Set(st.deletedStudentNames.map((x) => String(x).toLowerCase()));
-    const delImports = new Set(st.deletedImportIds);
-    const delLbs = new Set(st.deletedLeaderboardIds);
-    const delExams = new Set(st.deletedClassroomExamIds);
-    const delClassLbs = new Set(st.deletedClassroomLeaderboardIds);
-    const delNotifs = new Set(st.deletedNotifIds);
-
-    if (Array.isArray(st.registeredStudents)) {
-      st.registeredStudents = st.registeredStudents.filter((s) => !delStudents.has(String(s?.name || "").toLowerCase()));
-    }
-    if (Array.isArray(st.questionImports)) {
-      st.questionImports = st.questionImports.filter((q) => !delImports.has(q?.id));
-    }
-    if (Array.isArray(st.publishedLeaderboards)) {
-      st.publishedLeaderboards = st.publishedLeaderboards.filter((l) => !delLbs.has(l?.id));
-    }
-    if (Array.isArray(st.classroomExams)) {
-      st.classroomExams = st.classroomExams.filter((ex) => !delExams.has(ex?.id));
-    }
-    if (Array.isArray(st.publishedClassroomLeaderboards)) {
-      st.publishedClassroomLeaderboards = st.publishedClassroomLeaderboards.filter((l) => !delClassLbs.has(l?.id));
-    }
-    if (Array.isArray(st.notifications)) {
-      st.notifications = st.notifications
-        .filter((n) => n && !delNotifs.has(n.id))
-        .map((n) => {
-          const readAt = st.readNotifMap[n.id] || n.readAt || null;
-          if (readAt || n.read) {
-            return Object.assign({}, n, { read: true, readAt: readAt || Date.now() });
-          }
-          return n;
-        });
-    }
-  }
-
-  window.dhReliability = {
-    recordDeletedStudent(name) {
-      if (!name || typeof state === "undefined") return;
-      ensureTombstonesOnState(state);
-      const k = String(name).toLowerCase();
-      if (!state.deletedStudentNames.includes(k)) state.deletedStudentNames.push(k);
-      state.registeredStudents = (state.registeredStudents || []).filter((s) => String(s?.name || "").toLowerCase() !== k);
-      persistTombstonesFromState(state);
-      if (window.cloud && typeof window.cloud.deleteStudent === "function") {
-        Promise.resolve(window.cloud.deleteStudent(name)).catch(() => {});
-      }
-    },
-    recordDeletedImport(id) {
-      if (!id || typeof state === "undefined") return;
-      ensureTombstonesOnState(state);
-      if (!state.deletedImportIds.includes(id)) state.deletedImportIds.push(id);
-      state.questionImports = (state.questionImports || []).filter((q) => q?.id !== id);
-      persistTombstonesFromState(state);
-    },
-    recordDeletedLeaderboard(id, isClassroom) {
-      if (!id || typeof state === "undefined") return;
-      ensureTombstonesOnState(state);
-      if (isClassroom) {
-        if (!state.deletedClassroomLeaderboardIds.includes(id)) state.deletedClassroomLeaderboardIds.push(id);
-        state.publishedClassroomLeaderboards = (state.publishedClassroomLeaderboards || []).filter((l) => l?.id !== id);
-      } else {
-        if (!state.deletedLeaderboardIds.includes(id)) state.deletedLeaderboardIds.push(id);
-        state.publishedLeaderboards = (state.publishedLeaderboards || []).filter((l) => l?.id !== id);
-      }
-      persistTombstonesFromState(state);
-    },
-    recordDeletedClassroomExam(id) {
-      if (!id || typeof state === "undefined") return;
-      ensureTombstonesOnState(state);
-      if (!state.deletedClassroomExamIds.includes(id)) state.deletedClassroomExamIds.push(id);
-      state.classroomExams = (state.classroomExams || []).filter((ex) => ex?.id !== id);
-      persistTombstonesFromState(state);
-    },
-    markNotifReadPersistent(id) {
-      if (!id || typeof state === "undefined") return;
-      ensureTombstonesOnState(state);
-      const ts = state.readNotifMap[id] || Date.now();
-      state.readNotifMap[id] = ts;
-      state.notifications = (state.notifications || []).map((n) => (n && n.id === id ? Object.assign({}, n, { read: true, readAt: ts }) : n));
-      persistTombstonesFromState(state);
-      if (window.cloud && typeof window.cloud.markNotificationRead === "function") {
-        Promise.resolve(window.cloud.markNotificationRead(id, ts)).catch(() => {});
-      }
-    },
-    markAllNotifsReadPersistent(recipient) {
-      if (!recipient || typeof state === "undefined") return;
-      ensureTombstonesOnState(state);
-      const now = Date.now();
-      state.notifications = (state.notifications || []).map((n) => {
-        if (n && n.to === recipient) {
-          state.readNotifMap[n.id] = n.readAt || now;
-          return Object.assign({}, n, { read: true, readAt: state.readNotifMap[n.id] });
-        }
-        return n;
-      });
-      persistTombstonesFromState(state);
-      if (window.cloud && typeof window.cloud.markAllNotificationsRead === "function") {
-        Promise.resolve(window.cloud.markAllNotificationsRead(recipient, now)).catch(() => {});
-      }
-    },
-    assignClassroomExam(exam) {
-      if (!exam || typeof state === "undefined") return null;
-      ensureTombstonesOnState(state);
-      const record = Object.assign({
-        id: "exam-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-        createdAt: Date.now(),
-        status: "active",
-        assignedStudents: []
-      }, exam);
-      state.classroomExams = [record, ...(state.classroomExams || []).filter((x) => x.id !== record.id)];
-      if (record.answerKey) {
-        state.classroomAnswerKeys[record.id] = record.answerKey;
-      }
-      const targets = Array.isArray(record.assignedStudents) && record.assignedStudents.length
-        ? record.assignedStudents
-        : (state.registeredStudents || []).map((s) => s.name);
-      targets.forEach((studentName) => {
-        if (typeof pushNotif === "function") {
-          pushNotif(studentName, {
-            kind: "info",
-            title: "New Assigned CBT: " + (record.title || "Classroom Exam"),
-            text: (record.subjectName || "JAMB") + " · " + (record.durationMinutes || 30) + " mins",
-            target: { view: "student-cbt", classroomExamId: record.id, anchor: "classroom-exam-" + record.id }
-          });
-        }
-      });
-      if (typeof saveState === "function") saveState();
-      if (typeof flushLocalState === "function") flushLocalState(true);
-      return record;
-    },
-    submitClassroomExamRecord(submission) {
-      if (!submission || typeof state === "undefined") return null;
-      ensureTombstonesOnState(state);
-      const rec = Object.assign({
-        id: "sub-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-        submittedAt: Date.now(),
-        status: "submitted"
-      }, submission);
-      state.classroomSubmissions = [
-        rec,
-        ...(state.classroomSubmissions || []).filter((s) => !(s.examId === rec.examId && s.studentName === rec.studentName))
-      ];
-      if (typeof pushNotif === "function") {
-        pushNotif("Admin", {
-          kind: "info",
-          title: "CBT Submitted: " + (rec.studentName || "Student"),
-          text: "Score: " + (rec.score ?? 0) + "/" + (rec.total ?? 0),
-          target: { view: "admin-panel", studentName: rec.studentName }
-        });
-      }
-      if (typeof saveState === "function") saveState();
-      if (typeof flushLocalState === "function") flushLocalState(true);
-      return rec;
-    },
-    guardIncomingCloudState(remote) {
-      if (!remote || typeof remote !== "object") return remote;
-      const copy = Object.assign({}, remote);
-      applyStateGuards(copy);
-      return copy;
-    },
-    applyGuards: applyStateGuards
-  };
-
-  if (typeof state !== "undefined") {
-    applyStateGuards(state);
-  }
-
-  const origSaveState = typeof saveState === "function" ? saveState : null;
-  if (origSaveState) {
-    window.saveState = function patchedSaveState() {
-      if (typeof state !== "undefined") {
-        applyStateGuards(state);
-        persistTombstonesFromState(state);
-      }
-      return origSaveState.apply(this, arguments);
-    };
-  }
-
-  const origMarkNotifRead = typeof markNotifRead === "function" ? markNotifRead : null;
-  if (origMarkNotifRead) {
-    window.markNotifRead = function patchedMarkNotifRead(id) {
-      origMarkNotifRead.apply(this, arguments);
-      window.dhReliability.markNotifReadPersistent(id);
-      if (typeof flushLocalState === "function") flushLocalState(true);
-    };
-  }
-
-  const origMarkAll = typeof markAllNotifsRead === "function" ? markAllNotifsRead : null;
-  if (origMarkAll) {
-    window.markAllNotifsRead = function patchedMarkAllNotifsRead() {
-      const me = typeof recipientName === "function" ? recipientName() : null;
-      origMarkAll.apply(this, arguments);
-      if (me) window.dhReliability.markAllNotifsReadPersistent(me);
-      if (typeof flushLocalState === "function") flushLocalState(true);
-    };
-  }
-})();
 </script>
 
 </body>
