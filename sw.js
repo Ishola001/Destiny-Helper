@@ -1,10 +1,11 @@
 // Destiny Helper offline support. Change VERSION whenever you upload a new index.html.
-const VERSION = "dh-v62-pagination-notifications-stability";
+const VERSION = "dh-v63-smooth-sync-fixes";
 const CORE = ["./", "./index.html", "./questions-2015.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
   // Cache each file on its own so one missing file can never stop the whole app from installing offline.
-  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(CORE.map((u) => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
+  // cache:"reload" makes sure a fresh copy is stored, never an old one from the browser's HTTP cache.
+  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(CORE.map((u) => c.add(new Request(u, { cache: "reload" })).catch(() => null)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -16,15 +17,27 @@ self.addEventListener("activate", (e) => {
 
 function timeout(ms) { return new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms)); }
 
-async function networkFirst(req) {
+// The page itself: try the network briefly, otherwise open instantly from the saved copy.
+// If the network is slow, it keeps downloading in the background and refreshes the saved copy for next time.
+async function networkFirst(e, req) {
   const cache = await caches.open(VERSION);
+  const net = fetch(req).then((res) => { if (res && res.ok) cache.put(req, res.clone()); return res; });
   try {
-    const res = await Promise.race([fetch(req), timeout(2500)]);
-    if (res && res.ok) cache.put(req, res.clone());
-    return res;
+    return await Promise.race([net, timeout(3500)]);
   } catch {
-    return (await cache.match(req, { ignoreSearch: true })) || (await cache.match("./index.html")) || Response.error();
+    const hit = (await cache.match(req, { ignoreSearch: true })) || (req.mode === "navigate" ? await cache.match("./index.html") : null);
+    if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+    return net.catch(() => Response.error());
   }
+}
+
+// Scripts, icons and the manifest: open instantly from the saved copy, refresh it quietly in the background.
+async function staleWhileRevalidate(e, req) {
+  const cache = await caches.open(VERSION);
+  const hit = await cache.match(req);
+  const net = fetch(req).then((res) => { if (res && res.ok) cache.put(req, res.clone()); return res; });
+  if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+  return net.catch(() => Response.error());
 }
 
 async function cacheFirst(req) {
@@ -48,8 +61,8 @@ self.addEventListener("fetch", (e) => {
   }
   // Live database / sign-in traffic: never touch (Firebase handles its own offline cache)
   if (url.origin !== location.origin) return;
-  // The app itself
-  e.respondWith(networkFirst(req));
+  const isPage = req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html");
+  e.respondWith(isPage ? networkFirst(e, req) : staleWhileRevalidate(e, req));
 });
 
 

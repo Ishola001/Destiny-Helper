@@ -1688,13 +1688,29 @@
     }
 
 
-    function saveState() {
+    // Writing the whole state to the phone is expensive (questions, exams, chats). Many parts of the app call
+    // saveState() back-to-back, so the write is batched into one, and always flushed when the app is hidden or closed.
+    let __saveTimer = null, __saveDirty = false;
+    function flushLocalState(force) {
+      if (!__saveDirty && !force) return;
+      __saveDirty = false;
+      clearTimeout(__saveTimer); __saveTimer = null;
       try {
         const { subjects, ...persist } = state;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(persist));
       } catch {}
+    }
+    function queueLocalSave() {
+      __saveDirty = true;
+      if (!__saveTimer) __saveTimer = setTimeout(() => { __saveTimer = null; flushLocalState(); }, 400);
+    }
+    function saveState() {
+      queueLocalSave();
       if (!window.__applyingRemote && window.cloud) window.cloud.schedulePush();
     }
+    window.addEventListener('pagehide', () => flushLocalState(true));
+    window.addEventListener('beforeunload', () => flushLocalState(true));
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushLocalState(true); });
 
     async function hashPin(name, pin) {
       const t = String(name).trim().toLowerCase() + ":" + pin;
@@ -1785,7 +1801,10 @@
             rec.studySeconds = (rec.studySeconds || 0) + 1;
           }
         }
-        saveState();
+        // Keep counting in memory every second; save to the phone / cloud only every 20 seconds
+        // (and always when the app is hidden or closed).
+        window.__dhStudyTick = (window.__dhStudyTick || 0) + 1;
+        if (window.__dhStudyTick % 20 === 0) saveState();
       }
       updateTimerDisplay();
     }, 1000);
@@ -2009,8 +2028,10 @@
       // 800 ms state-sync queue. The recipient's Firestore listener updates its bell.
       if (window.cloud?.writeNotification) {
         window.cloud.writeNotification(created).catch((e) => {
-          console.warn('Immediate notification write failed:', e);
-          showToast('Notification could not reach the other device. Check Firestore Rules and connection.');
+          // writeNotification already retried 3 times and the regular background sync keeps trying,
+          // so this is never shown to the user (the message and alert are delivered either way).
+          console.warn('Immediate notification write failed (background sync will retry):', e && (e.code || e.message));
+          window.__dhLastNotifError = e;
         });
       }
     }
@@ -2475,6 +2496,11 @@
       if (remoteErr && local) console.warn("Server check skipped, using this device's saved account:", remoteErr);
       if (remote && remote.__deletedStudent) {
         showToast("This student account has been deleted by the administrator. Login is disabled. Contact the administrator if you believe this is a mistake.");
+        return;
+      }
+      if (!remote && !remoteErr && local && window.cloud && window.cloud.wasOnServer && window.cloud.wasOnServer(clean)) {
+        window.cloud.forgetLocal(clean);
+        showToast("This student account no longer exists. Contact the administrator if you believe this is a mistake.");
         return;
       }
       const source = remote || local;
@@ -5818,11 +5844,19 @@
       }, 1000);
     }
     function lastUserActivity() {
-      try { return Number(localStorage.getItem(DH_IDLE_KEY) || Date.now()); } catch { return Date.now(); }
+      let stored = 0;
+      try { stored = Number(localStorage.getItem(DH_IDLE_KEY) || Date.now()); } catch { stored = Date.now(); }
+      return Math.max(stored, window.__dhLastAct || 0);
     }
+    let __dhActWrite = 0;
     function recordUserActivity() {
       if (state.portal !== 'student' && state.portal !== 'admin') return;
-      try { localStorage.setItem(DH_IDLE_KEY, String(Date.now())); } catch {}
+      const now = Date.now();
+      window.__dhLastAct = now;
+      // Scrolling fires dozens of events per second. Writing to storage each time made the app feel stiff.
+      if (now - __dhActWrite < 5000) return;
+      __dhActWrite = now;
+      try { localStorage.setItem(DH_IDLE_KEY, String(now)); } catch {}
     }
     ['pointerdown','keydown','touchstart','wheel','click'].forEach(type => document.addEventListener(type, recordUserActivity, { passive:true }));
     document.addEventListener('visibilitychange', () => {
@@ -5865,7 +5899,7 @@
     window.App = {
       st: () => state,
       render,
-      saveLocal: () => { try { const { subjects, ...persist } = state; localStorage.setItem(STORAGE_KEY, JSON.stringify(persist)); } catch {} },
+      saveLocal: () => queueLocalSave(),
       rebuild: () => { state.subjects = buildSubjects(state.customQuestions); QINDEX = null; },
       incomingNotif: (n) => { try { showNotifBanner(n); refreshBell(); } catch (e) { console.warn(e); } },
       refreshChrome: () => { renderHeader(); renderNotifPanel(); },
@@ -5932,6 +5966,23 @@
   const synced = { groups: {}, chat: {}, notifs: {}, qa: {}, questions: {}, questionImports: null };
   let deletedSnapshotReady = false, updateNoticeShown = false;
 
+  // Remember which student accounts this phone has seen on the server. If one later disappears from the
+  // server (deleted from another device), it is removed here too instead of being written back ("resurfacing").
+  const KNOWN_KEY = "dhKnownOnServer", STALE_KEY = "dhRemovedStudentsBackup";
+  let knownSet = null, knownTimer = null, ownDocChecked = false;
+  function known() { if (!knownSet) { try { knownSet = new Set(JSON.parse(localStorage.getItem(KNOWN_KEY) || "[]")); } catch { knownSet = new Set(); } } return knownSet; }
+  function isKnown(id) { return known().has(id); }
+  function saveKnown() { clearTimeout(knownTimer); knownTimer = setTimeout(() => { try { localStorage.setItem(KNOWN_KEY, JSON.stringify([...known()])); } catch {} }, 500); }
+  function markKnown(id) { const k = known(); if (!k.has(id)) { k.add(id); saveKnown(); } }
+  function forgetKnown(id) { if (known().delete(id)) saveKnown(); }
+  function backupStale(rec) {
+    try {
+      const arr = JSON.parse(localStorage.getItem(STALE_KEY) || "[]");
+      arr.unshift({ name: rec.name, profile: rec, removedAt: Date.now() });
+      localStorage.setItem(STALE_KEY, JSON.stringify(arr.slice(0, 50)));
+    } catch {}
+  }
+
   let auth = null, authPromise = null, startToken = 0;
   try {
     const app = initializeApp(firebaseConfig);
@@ -5948,12 +5999,14 @@
     if (!authPromise) authPromise = signInAnonymously(auth).catch((e) => { authPromise = null; console.warn("anon sign-in", e); throw e; });
     return authPromise;
   }
-  let lastAuthError = null;
+  let lastAuthError = null, lastAuthAt = 0;
   async function authSoft() {
+    if (auth && auth.currentUser) { lastAuthError = null; return; }
+    if (lastAuthError && Date.now() - lastAuthAt < 8000) return;
     try {
       await Promise.race([ensureAuth(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { code: "auth/timeout" })), 5000))]);
       lastAuthError = null;
-    } catch (e) { lastAuthError = e; }
+    } catch (e) { lastAuthError = e; lastAuthAt = Date.now(); }
   }
   function explain(e) {
     const c = (e && e.code) || "";
@@ -6031,12 +6084,18 @@
     if (!db || !role) return;
     // Do not write an incomplete local student list while the initial server snapshot is loading.
     if (role === "admin" && !adminStudentsLoaded) return;
+    // A student's phone must first hear from the server whether the account still exists, otherwise a
+    // deleted student's old copy would be written back and the account would reappear.
+    if (role === "student" && !ownDocChecked) return;
     const d = desired();
+    const tomb = new Set(role === "admin" ? (App.st().deletedStudents || []).map((x) => slug(x.name || (x.profile && x.profile.name) || "")) : []);
     const jobs = [];
     // student groups: profile first so the document exists
     const keys = Object.keys(d.groups).sort((a, b) => (a.endsWith("|profile") ? -1 : 0) - (b.endsWith("|profile") ? -1 : 0));
     for (const k of keys) {
-      const g = d.groups[k], j = sj(g.val);
+      const g = d.groups[k];
+      if (tomb.has(g.id)) continue; // never write back an account that sits in Deleted Students
+      const j = sj(g.val);
       if (synced.groups[k] === j) continue;
       if (g.throttle && !force && Date.now() - (lastSecs[k] || 0) < 30000) continue;
       if (g.throttle) lastSecs[k] = Date.now();
@@ -6047,6 +6106,7 @@
     // Student deletion is performed only by the explicit admin soft-delete workflow.
     const sets = [["chat", (k) => doc(db, "students", ...k.split("/").slice(0, 1), "chat", k.split("/")[1])], ["notifs", (k) => doc(db, "notifs", k)], ["qa", (k) => doc(db, "qa", k)], ["questions", (k) => doc(db, "questions", k)]];
     for (const [name, refOf] of sets) {
+      if (name === "questions" && role !== "admin") continue; // only the admin publishes questions
       for (const [k, v] of Object.entries(d[name])) {
         const j = sj(v);
         if (synced[name][k] === j) continue;
@@ -6071,6 +6131,7 @@
 
   // ---------- incoming data ----------
   function removeStudentLocal(id) {
+    forgetKnown(id);
     const s = App.st();
     const rec = s.registeredStudents.find((r) => slug(r.name) === id);
     if (!rec) return;
@@ -6084,6 +6145,7 @@
 
   function applyStudentDoc(id, data) {
     if (!data || !data.name) return;
+    markKnown(id);
     const s = App.st();
     if (role === "admin" && (s.deletedStudents || []).some((x) => slug(x.name) === id) && !s.registeredStudents.some((r) => slug(r.name) === id)) return;
     let rec = s.registeredStudents.find((r) => slug(r.name) === id);
@@ -6132,7 +6194,29 @@
     const arr = s.privateChats[data.sname] || (s.privateChats[data.sname] = []);
     const i = arr.findIndex((m) => m.id === data.msg.id);
     if (i >= 0) arr[i] = data.msg; else arr.push(data.msg);
-    arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    dirtyChats.add(data.sname);
+  }
+  const dirtyChats = new Set();
+  function sortDirtyChats() {
+    const s = App.st();
+    dirtyChats.forEach((n) => { const a = s.privateChats[n]; if (a) a.sort((x, y) => (x.ts || 0) - (y.ts || 0)); });
+    dirtyChats.clear();
+  }
+
+  // Questions: apply the whole batch, then rebuild the subject tree ONCE
+  // (it used to rebuild for every single question, which froze the app on large banks).
+  function applyQuestionSnap(snap) {
+    const s = App.st();
+    const map = new Map((s.customQuestions || []).filter((q) => q && q.question && q.question.id).map((q) => [q.question.id, q]));
+    let dirty = false;
+    snap.docChanges().forEach((c) => {
+      const id = c.doc.id;
+      if (c.type === "removed") { delete synced.questions[id]; if (map.delete(id)) dirty = true; return; }
+      const data = c.doc.data(), j = sj(data);
+      if (synced.questions[id] === j) return;
+      synced.questions[id] = j; map.set(id, data); dirty = true;
+    });
+    if (dirty) { s.customQuestions = Array.from(map.values()).filter((q) => q && q.question && q.question.id); App.rebuild(); }
   }
 
   function applyFlat(kind, id, data, removed) {
@@ -6175,12 +6259,23 @@
     }
   }
 
-  function listen(q, handler) {
-    unsubs.push(onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+  let reattachTries = 0, reattachTimer = null;
+  function scheduleReattach() {
+    if (reattachTimer || reattachTries >= 4 || !role) return;
+    reattachTries++;
+    const r = role, n = me;
+    reattachTimer = setTimeout(() => { reattachTimer = null; if (role === r && me === n) start(r, n); }, 3000 * reattachTries);
+  }
+  // meta=true only for the few listeners that must know when data has been confirmed by the server.
+  // Every other listener ignores metadata-only events, which used to double the work on every change.
+  function listen(q, handler, meta) {
+    const opts = meta ? { includeMetadataChanges: true } : {};
+    unsubs.push(onSnapshot(q, opts, (snap) => {
       window.__applyingRemote = true;
       try { handler(snap); App.saveLocal(); } finally { window.__applyingRemote = false; }
+      reattachTries = 0;
       pill("Synced ✓", true); renderSoon();
-    }, (e) => { console.warn("Firestore realtime listener failed:", e); pill("Sync problem", false); }));
+    }, (e) => { console.warn("Firestore realtime listener failed:", e); pill("Sync problem", false); scheduleReattach(); }));
   }
   // Process local pending changes too. Firestore's own listener then reconciles
   // them with the server acknowledgement; ignoring pending snapshots could leave
@@ -6188,7 +6283,7 @@
   const changes = (snap, fn) => snap.docChanges().forEach((c) => fn(c, c.type === "removed"));
   const flat = (kind) => (snap) => changes(snap, (c, rm) => applyFlat(kind, c.doc.id, c.doc.data(), rm));
 
-  function stop() { startToken++; unsubs.forEach((u) => { try { u(); } catch {} }); unsubs = []; role = null; me = null; adminStudentsLoaded = false; adminStudentsSnapshotReady = false; deletedSnapshotReady = false; }
+  function stop() { ownDocChecked = false; clearTimeout(reattachTimer); reattachTimer = null; startToken++; unsubs.forEach((u) => { try { u(); } catch {} }); unsubs = []; role = null; me = null; adminStudentsLoaded = false; adminStudentsSnapshotReady = false; deletedSnapshotReady = false; }
 
   function start(r, name) {
     if (!db) return;
@@ -6212,15 +6307,24 @@
             // Keep local-only records: a previous buggy sync may have deleted their cloud documents.
             // Merge server records into the local roster; tombstones are filtered by the next listener.
             snap.docs.forEach(d => applyStudentDoc(d.id, d.data()));
-            if (!snap.metadata.fromCache) adminStudentsSnapshotReady = true;
+            if (!snap.metadata.fromCache) {
+              // First confirmed server list: any student still on this device that the server no longer has
+              // was deleted from another device. Remove it here instead of writing it back to the server.
+              const serverIds = new Set(snap.docs.map(d => d.id));
+              for (const r of App.st().registeredStudents.slice()) {
+                const sid = slug(r.name);
+                if (!serverIds.has(sid)) { backupStale(r); removeStudentLocal(sid); }
+              }
+              adminStudentsSnapshotReady = true;
+            }
             if (adminStudentsSnapshotReady && deletedSnapshotReady) {
               adminStudentsLoaded = true; App.saveLocal(); schedulePush();
             }
           } else changes(snap, (c, rm) => rm ? removeStudentLocal(c.doc.id) : applyStudentDoc(c.doc.id, c.doc.data()));
         } finally { window.__applyingRemote = false; }
         renderSoon();
-      });
-      listen(collectionGroup(db, "chat"), (snap) => changes(snap, (c, rm) => applyChat(c.doc.id, c.doc.ref.parent.parent.id, c.doc.data(), rm)));
+      }, true);
+      listen(collectionGroup(db, "chat"), (snap) => { changes(snap, (c, rm) => applyChat(c.doc.id, c.doc.ref.parent.parent.id, c.doc.data(), rm)); sortDirtyChats(); });
       listen(query(collection(db, "notifs"), where("to", "==", "Admin")), flat("notifs"));
       listen(collection(db, 'deletedStudents'), snap => {
         const a=[]; snap.forEach(d => { const v=d.data(); a.push(v.localArchive || { name:v.name, profile:v.profile, deletedAt:v.deletedAt }); });
@@ -6232,19 +6336,28 @@
           if (adminStudentsSnapshotReady) { adminStudentsLoaded = true; App.saveLocal(); schedulePush(); }
         }
         renderSoon();
-      });
+      }, true);
     } else {
       const id = slug(name);
-      unsubs.push(onSnapshot(doc(db, "students", id), (snap) => {
+      unsubs.push(onSnapshot(doc(db, "students", id), { includeMetadataChanges: true }, (snap) => {
         window.__applyingRemote = true;
+        let firstCheck = false;
         try {
-          if (snap.exists()) applyStudentDoc(id, snap.data());
-          else if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites && synced.groups[id + "|profile"]) removeStudentLocal(id);
+          if (snap.exists()) {
+            if (!snap.metadata.fromCache && !ownDocChecked) { ownDocChecked = true; firstCheck = true; }
+            applyStudentDoc(id, snap.data());
+          } else if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
+            if (synced.groups[id + "|profile"] || isKnown(id)) removeStudentLocal(id);
+            else if (!ownDocChecked) { ownDocChecked = true; firstCheck = true; }
+          }
           App.saveLocal();
         } finally { window.__applyingRemote = false; }
-        pill("Synced ✓", true); renderSoon();
-      }, (e) => { console.warn(e); pill("Sync problem", false); }));
-      listen(collection(db, "students", id, "chat"), (snap) => changes(snap, (c, rm) => applyChat(c.doc.id, id, c.doc.data(), rm)));
+        reattachTries = 0;
+        pill("Synced ✓", true);
+        if (firstCheck) schedulePush();
+        if (firstCheck || snap.docChanges().length) renderSoon();
+      }, (e) => { console.warn(e); pill("Sync problem", false); scheduleReattach(); }));
+      listen(collection(db, "students", id, "chat"), (snap) => { changes(snap, (c, rm) => applyChat(c.doc.id, id, c.doc.data(), rm)); sortDirtyChats(); });
       listen(query(collection(db, "notifs"), where("to", "==", name)), flat("notifs"));
     }
     if (r === "admin") {
@@ -6257,7 +6370,7 @@
       listen(query(collection(db, "classroomSubmissions"), where("studentName", "==", name)), snap => { App.st().classroomSubmissions = snap.docs.map(d => ({ id:d.id, ...d.data() })); App.saveLocal(); });
     }
     listen(collection(db, "qa"), flat("qa"));
-    listen(collection(db, "questions"), flat("questions"));
+    listen(collection(db, "questions"), applyQuestionSnap);
     if (r === "admin") listen(doc(db, "adminData", "publishedLeaderboards"), snap => { if (snap.exists()) { const v=snap.data(); App.st().publishedLeaderboards = v.items || []; App.st().deletedLeaderboards = v.deletedItems || []; App.st().weeklyLeaderboardPublished = App.st().publishedLeaderboards[0] || null; if(Array.isArray(v.questionImports)) App.st().questionImports=v.questionImports; if(Array.isArray(v.deletedQuestionImports)) App.st().deletedQuestionImports=v.deletedQuestionImports; App.saveLocal(); renderSoon(); } });
     schedulePush();
   }
@@ -6294,7 +6407,7 @@
       return Promise.race([work, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { code: lastAuthError ? (lastAuthError.code || "auth/timeout") : "auth/timeout" })), 12000))]);
     },
     async softDeleteStudent(name, arch = {}) {
-      authSoft(); if (!db) throw new Error('Firebase is not connected.');
+      await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       const id = slug(name), prof = profVal(arch.profile || { name });
       const studySeconds = (arch.profile && arch.profile.studySeconds) || 0;
       const data = { attempts: arch.attempts || {}, cbtResults: arch.cbtResults || [], notes: arch.notes || [] };
@@ -6304,7 +6417,7 @@
       return batch.commit();
     },
     async restoreStudent(name, arch = {}) {
-      authSoft(); if (!db) throw new Error('Firebase is not connected.');
+      await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       const id = slug(name), prof = profVal(arch.profile || { name });
       let restored = { ...prof, studySeconds: (arch.profile && arch.profile.studySeconds) || 0 };
       if (arch.attempts !== undefined) restored.attempts = arch.attempts;
@@ -6324,7 +6437,7 @@
       return batch.commit();
     },
     async hardDeleteStudent(name) {
-      authSoft(); if (!db) throw new Error('Firebase is not connected.');
+      await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       const id = slug(name), refs = [];
       try { (await getDocsFromCache(collection(db, 'students', id, 'chat'))).forEach((d) => refs.push(d.ref)); } catch {}
       refs.push(doc(db, 'students', id), doc(db, 'deletedStudents', id));
@@ -6335,7 +6448,7 @@
     async updateStudentPin(name, pinHash) { await authSoft(); if (lastAuthError) throw lastAuthError; await setDoc(doc(db, 'students', slug(name)), { pinHash }, { merge:true }); },
     async setUpdateRequired(required) { await authSoft(); await setDoc(doc(db, 'appControl', 'updates'), { required: !!required, updatedAt: Date.now(), message: 'A new version of Destiny Helper is available. Please update before continuing.' }, { merge: true }); },
     async sendPrivateChatMessage(studentName, message) {
-      authSoft();
+      await authSoft();
       if (!db) throw new Error('Firebase is not connected.');
       if (!role || !['admin','student'].includes(role)) throw new Error('Your portal session is not ready.');
       if (role === 'student' && String(studentName) !== String(me)) throw new Error('Students can only send messages in their own private chat.');
@@ -6346,20 +6459,26 @@
       return true;
     },
     async writeNotification(notification) {
-      authSoft();
       if (!db) throw new Error('Firebase is not connected.');
       const value = clean(notification);
       synced.notifs[value.id] = sj(value);
-      await setDoc(doc(db, 'notifs', value.id), value);
-      return true;
+      // Wait for sign-in, then try up to 3 times. A single early attempt (before sign-in finished) was what
+      // triggered the false "cannot reach the server" warning even though the alert was delivered.
+      let lastErr = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try { await authSoft(); await setDoc(doc(db, 'notifs', value.id), value); return true; }
+        catch (e) { lastErr = e; await new Promise((r) => setTimeout(r, 700 * (attempt + 1))); }
+      }
+      delete synced.notifs[value.id]; // lets the regular background sync retry it
+      throw lastErr;
     },
     async saveQuestionImportBatches(active=[], deleted=[]) {
-      authSoft();
+      await authSoft();
       if (!db) throw new Error('Firebase is not connected.');
       await setDoc(doc(db,'adminData','publishedLeaderboards'), { questionImports:clean(active||[]), deletedQuestionImports:clean(deleted||[]), questionImportsUpdatedAt:Date.now() }, { merge:true });
     },
     async deleteAllUploadedQuestions() {
-      authSoft();
+      await authSoft();
       if (!db) throw new Error('Firebase is not connected.');
       const refs = [];
       try { (await getDocsFromCache(collection(db, 'questions'))).forEach((d) => refs.push(d.ref)); } catch {}
@@ -6371,7 +6490,7 @@
       return refs.length;
     },
     async createClassroomExam(exam, studentNames) {
-      authSoft(); if (!db) throw new Error('Firebase is not connected.');
+      await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       if (studentNames.length > 498) throw new Error('A single classroom exam can be assigned to a maximum of 498 students.');
       const batch = writeBatch(db);
       const key = {};
@@ -6387,10 +6506,10 @@
       await batch.commit();
       return true;
     },
-    async updateClassroomExam(examId, patch) { authSoft(); if (!db) throw new Error('Firebase is not connected.'); await setDoc(doc(db,'classroomExams',examId), clean(patch), { merge:true }); },
-    async updateClassroomSubmission(examId, studentName, patch) { authSoft(); if (!db) throw new Error('Firebase is not connected.'); const id=examId+'__'+classroomSlug(studentName); await setDoc(doc(db,'classroomSubmissions',id), clean({examId,studentName,...patch}), {merge:true}); },
+    async updateClassroomExam(examId, patch) { await authSoft(); if (!db) throw new Error('Firebase is not connected.'); await setDoc(doc(db,'classroomExams',examId), clean(patch), { merge:true }); },
+    async updateClassroomSubmission(examId, studentName, patch) { await authSoft(); if (!db) throw new Error('Firebase is not connected.'); const id=examId+'__'+classroomSlug(studentName); await setDoc(doc(db,'classroomSubmissions',id), clean({examId,studentName,...patch}), {merge:true}); },
     async deleteClassroomExam(examId) {
-      authSoft(); if (!db) throw new Error('Firebase is not connected.');
+      await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       const refs = [];
       try { (await getDocsFromCache(query(collection(db,'classroomSubmissions'),where('examId','==',examId)))).forEach((d) => refs.push(d.ref)); } catch {}
       refs.push(doc(db,'classroomAnswerKeys',examId), doc(db,'classroomExams',examId));
@@ -6398,8 +6517,8 @@
       for (let i = 0; i < refs.length; i += 400) { const bt = writeBatch(db); refs.slice(i, i + 400).forEach((r) => bt.delete(r)); jobs.push(bt.commit()); }
       return Promise.all(jobs);
     },
-    async saveClassroomLeaderboards(items, deletedItems=[]) { authSoft(); if(!db) throw new Error('Firebase is not connected.'); await setDoc(doc(db,'adminData','classroomLeaderboards'), { items:clean(items||[]), deletedItems:clean(deletedItems||[]), updatedAt:Date.now() }, {merge:true}); },
-    async savePublishedLeaderboards(items, deletedItems=[]) { authSoft(); if(!db) throw new Error('Firebase is not connected.'); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), deletedItems: clean(deletedItems || []), updatedAt: Date.now() }, { merge:true }); },
+    async saveClassroomLeaderboards(items, deletedItems=[]) { await authSoft(); if(!db) throw new Error('Firebase is not connected.'); await setDoc(doc(db,'adminData','classroomLeaderboards'), { items:clean(items||[]), deletedItems:clean(deletedItems||[]), updatedAt:Date.now() }, {merge:true}); },
+    async savePublishedLeaderboards(items, deletedItems=[]) { await authSoft(); if(!db) throw new Error('Firebase is not connected.'); await setDoc(doc(db,'adminData','publishedLeaderboards'), { items: clean(items || []), deletedItems: clean(deletedItems || []), updatedAt: Date.now() }, { merge:true }); },
     async uploadAttachments(files) {
       // Keep Firebase sign-in for the portal's existing identity/session flow.
       await authSoft();
@@ -6428,6 +6547,8 @@
       }
       return out;
     },
+    wasOnServer(name) { return isKnown(slug(name)); },
+    forgetLocal(name) { removeStudentLocal(slug(name)); App.saveLocal(); },
     adopt(data) { applyStudentDoc(slug(data.name), data); App.saveLocal(); },
     flush() { return push(true); },
     async savePushSubscription(subscription) {
@@ -6457,6 +6578,11 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       // A newly installed worker takes control immediately (skipWaiting in sw.js).
       if (dhControllerReloading) return;
+      try {
+        const st = window.App && window.App.st && window.App.st();
+        const examLive = st && ((st.activeCbt && !st.activeCbt.submitted) || (st.activeClassroomCbt && !st.activeClassroomCbt.submitted));
+        if (examLive) return; // the update is applied the next time the app opens
+      } catch {}
       dhControllerReloading = true;
       location.reload();
     });
