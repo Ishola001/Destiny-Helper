@@ -1884,6 +1884,7 @@
         if (!leave) return;
         if (state.activeClassroomCbt && !state.activeClassroomCbt.submitted) { submitClassroomExam(false); return; } else cbtSubmit(false);
       }
+      if (nextView === 'student-questions' && state.view !== 'student-questions') window.__qPage = {};
       if (state.view === 'student-questions' && nextView !== 'student-questions') { window.__practiceAttempts = {}; state.preRevealed = {}; }
       if (!window.__handlingDhPop && history.state?.dhApp) history.pushState({ dhApp:true, view:nextView, subjectId:subjectId ?? state.selectedSubjectId, topicId:topicId ?? state.selectedTopicId, subtopicId:subtopicId ?? state.selectedSubtopicId }, '', '#' + nextView);
       state.view = nextView;
@@ -3428,13 +3429,16 @@
         const [c, bg] = TOPIC_COLORS[idx % TOPIC_COLORS.length];
         const qCount = topic.subtopics.reduce((a, st) => a + st.questions.length, 0);
         const open = !!openTopics[topic.id];
-        const rows = topic.subtopics.map((st, i) => `
+        window.__lPage = window.__lPage || {};
+        const lPages = Math.max(1, Math.ceil(topic.subtopics.length / 10));
+        const lPageNo = Math.max(0, Math.min(lPages - 1, window.__lPage[topic.id] || 0)); window.__lPage[topic.id] = lPageNo;
+        const rows = topic.subtopics.slice(lPageNo * 10, lPageNo * 10 + 10).map((st, i0) => { const i = lPageNo * 10 + i0; return `
           <button type="button" class="sub-row" style="--c:${c};--bg:${bg}" onclick="setView('student-lesson', '${subj.id}', '${topic.id}', '${st.id}')">
             <span class="sub-n">${i + 1}</span>
             <span class="sub-t">${escapeHtml(st.title)}${LESSONS[st.id] ? ' <em class="has-lesson">Full lesson</em>' : ' <em class="has-lesson">Study guide</em>'}</span>
             <span class="sub-q">${st.questions.length} Q</span>
             <span class="sub-go">›</span>
-          </button>`).join("");
+          </button>`; }).join("") + (topic.subtopics.length > 10 ? `<div class="btn-row mt-1" style="align-items:center"><span class="muted">Page ${lPageNo + 1} of ${lPages}</span><button type="button" class="btn btn-outline btn-sm" onclick="dhLessonsPage('${topic.id}',-1,${topic.subtopics.length})" ${lPageNo === 0 ? 'disabled' : ''}>← Previous</button><button type="button" class="btn btn-primary btn-sm" onclick="dhLessonsPage('${topic.id}',1,${topic.subtopics.length})" ${lPageNo >= lPages - 1 ? 'disabled' : ''}>Next →</button><button type="button" class="btn btn-danger btn-sm" onclick="dhExitLessons('${topic.id}')">Exit</button></div>` : "");
         return `
           <div class="topic-card ${open ? "open" : ""}" style="--c:${c};--bg:${bg}">
             <button type="button" class="topic-head" aria-expanded="${open}" onclick="toggleTopic('${topic.id}')">
@@ -3735,8 +3739,13 @@
       const attemptMap = window.__practiceAttempts || (window.__practiceAttempts = {});
 
 
-      const questionsList = st.questions
-        .map((q, idx) => {
+      const qPerPage = 10, qPages = Math.max(1, Math.ceil(st.questions.length / qPerPage));
+      window.__qPage = window.__qPage || {};
+      const qPageNo = Math.max(0, Math.min(qPages - 1, window.__qPage[st.id] || 0)); window.__qPage[st.id] = qPageNo;
+      const qOffset = qPageNo * qPerPage;
+      const questionsList = st.questions.slice(qOffset, qOffset + qPerPage)
+        .map((q, i0) => {
+          const idx = qOffset + i0;
           const attempt = attemptMap[q.id];
           const seenBefore = Boolean(state.preRevealed[q.id]);
           const answered = Boolean(attempt);
@@ -3829,8 +3838,21 @@
 
         ${(() => { const rows=st.questions.map(q=>attemptMap[q.id]).filter(Boolean); const right=rows.filter(a=>a.isCorrect).length; return `<div class="card"><div class="qa-top"><h3>📈 This subtopic — your progress</h3><span class="badge">${rows.length}/${st.questions.length} attempted</span></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${right}</div><div class="stat-lbl">Correct</div></div><div class="stat-box"><div class="stat-val">${rows.length-right}</div><div class="stat-lbl">Incorrect</div></div><div class="stat-box"><div class="stat-val">${rows.length?Math.round(right/rows.length*100):0}%</div><div class="stat-lbl">Accuracy</div></div></div><p class="muted mt-1">Each answered question below includes its explanation. Your score updates as you complete the questions.</p></div>`; })()}
         ${questionsList || '<div class="card"><p class="muted">No questions have been added for this subtopic yet.</p></div>'}
+        ${st.questions.length ? `<div class="card"><div class="qa-top"><span class="muted">Page ${qPageNo + 1} of ${qPages} · Questions ${qOffset + 1}–${Math.min(st.questions.length, qOffset + qPerPage)} of ${st.questions.length}</span></div><div class="btn-row mt-1"><button type="button" class="btn btn-outline" onclick="dhQuestionsPage('${st.id}',-1,${st.questions.length})" ${qPageNo === 0 ? 'disabled' : ''}>← Previous</button><button type="button" class="btn btn-primary" onclick="dhQuestionsPage('${st.id}',1,${st.questions.length})" ${qPageNo >= qPages - 1 ? 'disabled' : ''}>Next →</button><button type="button" class="btn btn-danger" onclick="dhExitQuestions('${subj.id}','${topic.id}')">Exit</button></div></div>` : ''}
       `;
     }
+    function dhQuestionsPage(stId, delta, total) {
+      const pages = Math.max(1, Math.ceil(total / 10)); window.__qPage = window.__qPage || {};
+      window.__qPage[stId] = Math.max(0, Math.min(pages - 1, (window.__qPage[stId] || 0) + delta));
+      render(); window.scrollTo(0, 0);
+    }
+    function dhExitQuestions(subjId, topicId) { openTopics[topicId] = true; setView('student-syllabus', subjId); }
+    function dhLessonsPage(topicId, delta, total) {
+      const pages = Math.max(1, Math.ceil(total / 10)); window.__lPage = window.__lPage || {};
+      window.__lPage[topicId] = Math.max(0, Math.min(pages - 1, (window.__lPage[topicId] || 0) + delta));
+      render();
+    }
+    function dhExitLessons(topicId) { openTopics[topicId] = false; render(); }
 
 
     function revealAnswerBefore(qId) { state.preRevealed=state.preRevealed||{};state.preRevealed[qId]=true;render(); }
@@ -4473,6 +4495,36 @@
     function classroomSelectStudents(all){state.classroomSelectedStudents=all?(state.registeredStudents||[]).map(s=>s.name):[];document.querySelectorAll('.classroom-student-option').forEach(el=>{const on=state.classroomSelectedStudents.includes(el.dataset.studentName);el.classList.toggle('selected',on);el.setAttribute('aria-pressed',String(on));const dot=el.querySelector('.student-select-dot');if(dot)dot.textContent=on?'✓':'';});const count=document.getElementById('classroomSelectedCount');if(count)count.textContent=state.classroomSelectedStudents.length+' selected';}
     function classroomStatusLabel(sub){return sub?.status==='submitted'?'Submitted':sub?.status==='in_progress'?'In progress':'Not started';}
     function classroomStudentResult(exam,sub){const answers=sub?.answers||{};const questions=exam?.questions||[];const rows=questions.map((q,i)=>{const chosen=classroomIndex(answers[q.id]);const correct=classroomIndex(q.correctIndex);return {q,index:i,chosen,correct,isCorrect:correct!==null&&chosen!==null&&chosen===correct};});const correct=rows.filter(x=>x.isCorrect).length;return {rows,correct,total:rows.length,percentage:Math.round(correct/Math.max(1,rows.length)*100)};}
+
+    // ===== Student: View results + View corrections (paged, 10 per page) =====
+    const dhResultsUi = { examId:null, page:0 };
+    function dhResultsHost(){let h=document.getElementById('dhResultsRoot');if(!h){h=document.createElement('div');h.id='dhResultsRoot';document.body.appendChild(h);}return h;}
+    function dhCloseClassroomResults(){const h=document.getElementById('dhResultsRoot');if(h)h.innerHTML='';dhResultsUi.examId=null;}
+    function dhResultsShell(inner){dhResultsHost().innerHTML=`<div class="modal-backdrop" onclick="dhCloseClassroomResults()"><div class="modal" role="dialog" aria-modal="true" style="width:min(720px,100%)" onclick="event.stopPropagation()">${inner}</div></div>`;}
+    function dhOpenClassroomResults(examId){
+      const exam=classroomExamById(examId),name=state.currentStudent?.name;if(!exam||!exam.publishedLeaderboard||!name)return;
+      const sub=classroomSubmission(examId,name);if(sub?.status!=='submitted')return;
+      dhResultsUi.examId=examId;dhResultsUi.page=0;
+      const res=classroomStudentResult(exam,sub),pub=exam.publishedLeaderboard,mine=(pub.rows||[]).find(r=>r.name===name);
+      const board=(pub.rows||[]).filter(r=>r.status===undefined||r.status==='submitted').map(r=>`<tr style="border-top:1px solid var(--border);background:${r.name===name?'#eff6ff':'transparent'}"><td style="padding:8px">${r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':escapeHtml(String(r.rank))}</td><td>${escapeHtml(r.name)}${r.name===name?' (You)':''}</td><td align="center"><b>${escapeHtml(String(r.score))}</b></td><td align="center">${escapeHtml(String(r.avg))}%</td></tr>`).join('');
+      dhResultsShell(`<span class="badge">PUBLISHED RESULT</span><h2 class="mt-1">${escapeHtml(exam.title)}</h2>
+        <div class="stat-grid"><div class="stat-box"><div class="stat-val">${res.correct}/${res.total}</div><div class="stat-lbl">Correct</div></div><div class="stat-box"><div class="stat-val">${res.percentage}%</div><div class="stat-lbl">Score</div></div><div class="stat-box"><div class="stat-val">${mine&&mine.rank!==undefined?'#'+escapeHtml(String(mine.rank)):'—'}</div><div class="stat-lbl">Class rank</div></div></div>
+        <h3 class="mt-2">Leaderboard</h3><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Rank</th><th align="left">Student</th><th>Score</th><th>Percentage</th></tr></thead><tbody>${board}</tbody></table></div>
+        <div class="btn-row modal-actions"><button type="button" class="btn btn-outline" onclick="downloadClassroomCorrection('${exam.id}')">⬇ Download PDF</button><button type="button" class="btn btn-primary" onclick="dhShowClassroomCorrections(0)">View corrections</button><button type="button" class="btn btn-outline" onclick="dhCloseClassroomResults()">Close</button></div>`);
+    }
+    function dhShowClassroomCorrections(page){
+      const exam=classroomExamById(dhResultsUi.examId),name=state.currentStudent?.name;if(!exam||!name)return;
+      const sub=classroomSubmission(exam.id,name),res=classroomStudentResult(exam,sub);
+      const per=10,pages=Math.max(1,Math.ceil(res.rows.length/per));page=Math.max(0,Math.min(pages-1,page));dhResultsUi.page=page;
+      const missed=res.rows.filter(r=>!r.isCorrect).length;
+      const items=res.rows.slice(page*per,page*per+per).map(r=>{
+        const opts=(r.q.options||[]).map((o,i)=>{const isC=i===r.correct,isM=i===r.chosen;const bg=isC?'#dcfce7':(isM?'#fee2e2':'transparent');const tag=isC&&isM?' ✓ Your answer (correct)':isC?' ✓ Correct answer':isM?' ✗ Your answer':'';return `<div style="padding:6px 8px;margin-top:4px;border-radius:8px;border:1px solid var(--border);background:${bg}"><b>${String.fromCharCode(65+i)}.</b> ${escapeHtml(o)}<b>${tag}</b></div>`;}).join('');
+        return `<div class="classroom-review-item" style="margin-top:12px"><div class="qa-top"><b>Question ${r.index+1}</b><span class="badge">${r.isCorrect?'Got it':(r.chosen===null?'Missed (not answered)':'Missed')}</span></div><div style="white-space:pre-line;margin-top:4px">${fmtQ(r.q.prompt)}</div>${qContext(r.q)}${opts}</div>`;
+      }).join('');
+      dhResultsShell(`<span class="badge">CORRECTIONS</span><h2 class="mt-1">${escapeHtml(exam.title)}</h2><p class="muted">Got ${res.correct} · Missed ${missed} · Page ${page+1} of ${pages}</p>${items}
+        <div class="btn-row modal-actions"><button type="button" class="btn btn-outline" onclick="dhShowClassroomCorrections(${page-1})" ${page===0?'disabled':''}>← Previous</button><button type="button" class="btn btn-primary" onclick="dhShowClassroomCorrections(${page+1})" ${page>=pages-1?'disabled':''}>Next →</button><button type="button" class="btn btn-outline" onclick="dhCloseClassroomResults()">Close</button></div>`);
+      const m=document.querySelector('#dhResultsRoot .modal');if(m)m.scrollTop=0;
+    }
     function renderClassroomStudentResult(exam,sub){if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return '';const result=classroomStudentResult(exam,sub);return `<section class="card mt-2"><div class="qa-top"><div><span class="badge">PUBLISHED RESULT</span><h3 class="mt-1">${escapeHtml(exam.title)} — Your correction</h3></div><button class="btn btn-primary btn-sm" onclick="downloadClassroomCorrection('${exam.id}')">⬇ Download PDF</button></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${result.correct}/${result.total}</div><div class="stat-lbl">Correct</div></div><div class="stat-box"><div class="stat-val">${result.percentage}%</div><div class="stat-lbl">Score</div></div></div>${result.rows.map((r,i)=>`<div class="classroom-review-item"><b>${i+1}. ${fmtQ(r.q.prompt)}</b><p class="muted mt-1">Your answer: ${r.chosen===null?'Not answered':escapeHtml(r.q.options[r.chosen]||'Invalid saved option')} · Correct answer: ${r.correct===null?'Not published':escapeHtml(r.q.options[r.correct]||'')}</p><div class="explanation-panel ${r.isCorrect?'right':'wrong'}"><strong>${r.isCorrect?'Correct':'Incorrect'}</strong><div class="mt-1">${buildDetailedQuestionExplanation(r.q)}</div></div></div>`).join('')}</section>`;}
     async function downloadClassroomCorrection(examId){const exam=classroomExamById(examId),name=state.currentStudent?.name,sub=classroomSubmission(examId,name);if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return showToast('The published correction is not available yet.');showToast('Preparing classroom correction PDF…');try{if(!window.jspdf?.jsPDF){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc);});}const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight(),left=15,max=w-30;let y=18;const plain=v=>String(v??'').replace(/<br\s*\/?\s*>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim();const write=(t,size=10,bold=false)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);const lines=doc.splitTextToSize(plain(t),max),height=lines.length*size*.43+3;if(y+height>h-15){doc.addPage();y=18;}doc.text(lines,left,y);y+=height;};const r=classroomStudentResult(exam,sub);doc.setTextColor(30,64,175);write('DESTINY HELPER — CLASSROOM CBT CORRECTION',16,true);doc.setTextColor(25,25,25);write(exam.title,13,true);write(`${name} | Score: ${r.correct}/${r.total} (${r.percentage}%)`,10);r.rows.forEach((x,i)=>{y+=2;doc.setDrawColor(220,225,232);if(y>h-25){doc.addPage();y=18;}doc.line(left,y,w-15,y);y+=5;write(`${i+1}. ${x.q.prompt}`,11,true);(x.q.options||[]).forEach((o,j)=>write(`${String.fromCharCode(65+j)}. ${o}${j===x.correct?' [CORRECT ANSWER]':j===x.chosen&& !x.isCorrect?' [YOUR ANSWER]':''}`,9));write('Explanation: '+plain(buildDetailedQuestionExplanation(x.q)),9);});doc.save(`Destiny-Helper-Classroom-${String(exam.subjectName).replace(/[^a-z0-9]+/gi,'-')}-Correction.pdf`);showToast('Classroom correction PDF downloaded.');}catch(e){console.error(e);showToast('Could not generate the PDF. Check your internet connection and retry.');}}
     async function assignClassroomExam(){
@@ -4615,11 +4667,21 @@
       classroomWriteQueues.set(key, tracked);
       return next;
     }
+    // Remembers exams this device has just submitted, so a stale 'in_progress' copy arriving from sync cannot reopen them.
+    const dhClassroomSubmittedLocal = new Map();
+    window.dhOverlaySubmittedClassroom = function(list){
+      dhClassroomSubmittedLocal.forEach((rec,key)=>{
+        const sub=(list||[]).find(x=>x.examId+'|'+x.studentName===key);
+        if(sub&&sub.status==='submitted'){dhClassroomSubmittedLocal.delete(key);return;}
+        if(sub)Object.assign(sub,rec);
+      });
+      return list;
+    };
     function resumeAssignedClassroomExam() {
       if (state.portal !== 'student' || !state.currentStudent || state.activeClassroomCbt) return;
       const name = state.currentStudent.name;
       const sub = (state.classroomSubmissions || []).find(x => x.studentName === name && x.status === 'in_progress');
-      if (!sub) return;
+      if (!sub || dhClassroomSubmittedLocal.has(sub.examId + '|' + name)) return;
       const exam = classroomExamById(sub.examId);
       if (!exam || exam.deletedAt || !(exam.assignedStudentNames || []).includes(name)) return;
       if (Number(sub.endsAt) <= Date.now()) { submitClassroomExam(true, exam, sub); return; }
@@ -4656,9 +4718,14 @@
       const a=state.activeClassroomCbt;const exam=examOverride||(a&&classroomExamById(a.examId));const studentName=a?.studentName||subOverride?.studentName||state.currentStudent?.name;
       if(!exam||!studentName)return;const answers={...(a?.answers||subOverride?.answers||{})};
       const attempted=Object.keys(answers).length;
-      if(a)a.submitted=true;if(classroomTicker)clearInterval(classroomTicker);classroomTicker=null;
-      try { await queueClassroomSubmissionUpdate(exam.id,studentName,{status:'submitted',answers,attempted,submittedAt:Date.now(),autoSubmitted:!!auto,index:a?.index||subOverride?.index||0}); }
-      catch(e){console.error('Classroom submission sync failed',e);if(a)a.submitted=false;saveState();showToast('Submission is saved on this device but has not reached the admin yet. Reconnect and press Submit again.');return;}
+      const dhSubKey=exam.id+'|'+studentName;
+      if(dhClassroomSubmittedLocal.has(dhSubKey)&&!a)return;
+      if(a&&a.submitted&&a._submitting)return;
+      if(a){a.submitted=true;a._submitting=true;}if(classroomTicker)clearInterval(classroomTicker);classroomTicker=null;
+      const dhSubPatch={status:'submitted',answers,attempted,submittedAt:Date.now(),autoSubmitted:!!auto,index:a?.index||subOverride?.index||0};
+      dhClassroomSubmittedLocal.set(dhSubKey,dhSubPatch);
+      try { await queueClassroomSubmissionUpdate(exam.id,studentName,dhSubPatch); }
+      catch(e){console.error('Classroom submission sync failed',e);dhClassroomSubmittedLocal.delete(dhSubKey);if(a){a.submitted=false;a._submitting=false;}saveState();showToast('Submission is saved on this device but has not reached the admin yet. Reconnect and press Submit again.');return;}
       state.activeClassroomCbt=null;
       if (classroomTicker) clearInterval(classroomTicker);
       classroomTicker=null;
@@ -4676,7 +4743,7 @@
         submitClassroomExam(true,ex,s).finally(()=>classroomExpiryInFlight.delete(key));
       });
     }
-    function renderClassroomStudentExams(){const name=state.currentStudent?.name;const exams=(state.classroomExams||[]).filter(e=>!e.deletedAt&&(e.assignedStudentNames||[]).includes(name));if(state.activeClassroomCbt?.studentName===name)return renderActiveClassroomExam();return `<div class="card"><h2>🏫 Classroom Examinations</h2><p class="muted">These examinations are assigned by your admin and are separate from your normal CBT history.</p>${exams.length?exams.map(ex=>{const sub=classroomSubmission(ex.id,name);const status=sub?.status||'assigned';return `<div class="note-item" id="classroom-exam-${ex.id}"><div class="qa-top"><b>${escapeHtml(ex.title)}</b><span class="badge">${status==='in_progress'?'In progress':status==='submitted'?'Submitted':'Not started'}</span></div><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · ${escapeHtml(ex.createdLabel||'')}</p>${status==='assigned'?'<div class="lb lb-tip mt-1"><b>Before you start:</b><ul style="padding-left:1.2rem;margin-top:6px"><li>Your timer starts only when you press Start Examination.</li><li>You cannot pause the timer after starting.</li><li>You can move between questions and change your answers.</li><li>Unanswered questions count as incorrect.</li></ul></div>':''}${status==='submitted'?`<p><b>Submitted.</b> ${ex.publishedLeaderboard?'Your result and correction are now available.':'Your score and explanations will appear after the admin publishes the leaderboard.'}</p>${ex.publishedLeaderboard?`<button class="btn btn-outline btn-sm" onclick="state.viewingClassroomLeaderboard=classroomExamById('${ex.id}').publishedLeaderboard;setView('student-leaderboard')">View published leaderboard</button>${renderClassroomStudentResult(ex,sub)}`:''}`:`<button class="btn btn-primary" onclick="startAssignedClassroomExam('${ex.id}')">${status==='in_progress'?'Resume Examination':'Start Examination'}</button>`}</div>`}).join(''):'<p class="muted">No classroom examinations have been assigned to you.</p>'}</div>`;}
+    function renderClassroomStudentExams(){const name=state.currentStudent?.name;const exams=(state.classroomExams||[]).filter(e=>!e.deletedAt&&(e.assignedStudentNames||[]).includes(name));if(state.activeClassroomCbt?.studentName===name)return renderActiveClassroomExam();return `<div class="card"><h2>🏫 Classroom Examinations</h2><p class="muted">These examinations are assigned by your admin and are separate from your normal CBT history.</p>${exams.length?exams.map(ex=>{const sub=classroomSubmission(ex.id,name);const status=sub?.status||'assigned';return `<div class="note-item" id="classroom-exam-${ex.id}"><div class="qa-top"><b>${escapeHtml(ex.title)}</b><span class="badge">${status==='in_progress'?'In progress':status==='submitted'?'Submitted':'Not started'}</span></div><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · ${escapeHtml(ex.createdLabel||'')}</p>${status==='assigned'?'<div class="lb lb-tip mt-1"><b>Before you start:</b><ul style="padding-left:1.2rem;margin-top:6px"><li>Your timer starts only when you press Start Examination.</li><li>You cannot pause the timer after starting.</li><li>You can move between questions and change your answers.</li><li>Unanswered questions count as incorrect.</li></ul></div>':''}${status==='submitted'?`<p><b>Submitted.</b> ${ex.publishedLeaderboard?'Your result and correction are now available.':'Your score and explanations will appear after the admin publishes the leaderboard.'}</p>${ex.publishedLeaderboard?`<button class="btn btn-outline btn-sm" onclick="state.viewingClassroomLeaderboard=classroomExamById('${ex.id}').publishedLeaderboard;setView('student-leaderboard')">View published leaderboard</button> <button class="btn btn-primary btn-sm" onclick="dhOpenClassroomResults('${ex.id}')">View results</button>`:''}`:`<button class="btn btn-primary" onclick="startAssignedClassroomExam('${ex.id}')">${status==='in_progress'?'Resume Examination':'Start Examination'}</button>`}</div>`}).join(''):'<p class="muted">No classroom examinations have been assigned to you.</p>'}</div>`;}
     function renderActiveClassroomExam(){
       const a=state.activeClassroomCbt;if(!a)return '';
       const left=Math.max(0,Math.ceil((a.endsAt-Date.now())/1000));
@@ -5484,7 +5551,9 @@
       return { added, errors };
     }
 
-    function viewQuestionImport(id) { state.selectedQuestionImportId=id; render(); }
+    window.dhImportSheetPage = 0;
+    function viewQuestionImport(id) { window.dhImportSheetPage = 0; state.selectedQuestionImportId=id; render(); }
+    function dhImportSheetGo(delta) { window.dhImportSheetPage = Math.max(0,(window.dhImportSheetPage||0)+delta); render(); }
     async function deleteQuestionImport(id) {
       const batch=(state.questionImports||[]).find(x=>x.id===id); if(!batch)return;
       const items=(state.customQuestions||[]).filter(x=>x.importBatchId===id || (batch.questionIds||[]).includes(x.question?.id));
@@ -5540,7 +5609,19 @@
       const selected=[...active,...deleted].find(x=>x.id===state.selectedQuestionImportId);
       const row=(b,isDeleted)=>`<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(b.fileName||'Uploaded file')}</b><p class="muted">${Number(b.questionCount||b.questions?.length||0)} questions · ${escapeHtml(new Date(b.importedAt||b.deletedAt||Date.now()).toLocaleString())}</p></div><span class="badge">${isDeleted?'Deleted':'Uploaded'}</span></div><div class="btn-row"><button class="btn btn-outline btn-sm" onclick="viewQuestionImport('${b.id}')">View details</button>${isDeleted?`<button class="btn btn-primary btn-sm" onclick="restoreQuestionImport('${b.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteQuestionImport('${b.id}')">Delete permanently</button>`:`<button class="btn btn-danger btn-sm" onclick="deleteQuestionImport('${b.id}')">Delete</button>`}</div></div>`;
       let detail='';
-      if(selected){ const items=selected.questions || (state.customQuestions||[]).filter(x=>x.importBatchId===selected.id || (selected.questionIds||[]).includes(x.question?.id)); detail=`<div class="card"><div class="qa-top"><h3>File details: ${escapeHtml(selected.fileName||'Uploaded file')}</h3><button class="btn btn-outline btn-sm" onclick="state.selectedQuestionImportId=null;render()">Close</button></div><p class="muted">${items.length || selected.questionCount || 0} questions · Imported ${escapeHtml(new Date(selected.importedAt||Date.now()).toLocaleString())}</p>${items.length?items.map((x,i)=>`<div class="note-item"><b>${i+1}. ${escapeHtml(x.question?.prompt||'Question')}</b><p class="muted">${escapeHtml(x.topicTitle||'')} · ${escapeHtml(x.subtopicTitle||'')}</p></div>`).join(''):'<p class="muted">Question details are stored in the deleted archive and can be restored.</p>'}</div>`; }
+      if(selected){
+        const items=selected.questions || (state.customQuestions||[]).filter(x=>x.importBatchId===selected.id || (selected.questionIds||[]).includes(x.question?.id));
+        const per=25, pages=Math.max(1,Math.ceil(items.length/per)); const pg=Math.max(0,Math.min(pages-1,window.dhImportSheetPage||0)); window.dhImportSheetPage=pg;
+        const heads=['Subject','Topic','Subtopic','Question','Option A','Option B','Option C','Option D','Correct Option','Explanation'];
+        const cell='border:1px solid var(--border);padding:4px 6px;font-size:.78rem;vertical-align:top;';
+        const letters=['','A','B','C','D','E','F','G','H','I','J'];
+        const bodyRows=items.slice(pg*per,pg*per+per).map((x,k)=>{const q=x.question||{};const o=q.options||[];const subjName=(state.subjects||[]).find(s=>s.id===x.subjectId)?.name||x.subjectId||'';const ci=Number(q.correctIndex);const vals=[subjName,x.topicTitle||'',x.subtopicTitle||'',q.prompt||'',o[0]||'',o[1]||'',o[2]||'',o[3]||'',(ci>=0&&ci<4)?'ABCD'[ci]:'',q.explanation||''];return `<tr><td style="${cell}background:var(--bg);color:var(--muted);text-align:center;position:sticky;left:0">${pg*per+k+2}</td>${vals.map((v,c)=>`<td style="${cell}min-width:${c===3||c===9?'220px':c>=4&&c<=7?'110px':'90px'}">${escapeHtml(String(v))}</td>`).join('')}</tr>`;}).join('');
+        detail=`<div class="modal-backdrop" onclick="state.selectedQuestionImportId=null;render()"><div class="modal" role="dialog" aria-modal="true" style="width:min(760px,100%)" onclick="event.stopPropagation()">
+          <div class="qa-top"><div><h3>📄 ${escapeHtml(selected.fileName||'Uploaded file')}</h3><p class="muted">${items.length || selected.questionCount || 0} questions · Imported ${escapeHtml(new Date(selected.importedAt||Date.now()).toLocaleString())}</p></div><button class="btn btn-outline btn-sm" onclick="state.selectedQuestionImportId=null;render()">Close</button></div>
+          ${items.length?`<div style="overflow:auto;max-height:55vh;border:1px solid var(--border);border-radius:8px;margin-top:8px"><table style="border-collapse:collapse;width:max-content;min-width:100%"><thead><tr><th style="${cell}background:var(--bg);position:sticky;top:0;left:0;z-index:2"></th>${letters.slice(1).map(l=>`<th style="${cell}background:var(--bg);color:var(--muted);text-align:center;position:sticky;top:0">${l}</th>`).join('')}</tr><tr><th style="${cell}background:var(--bg);position:sticky;left:0">1</th>${heads.map(h=>`<th style="${cell}background:#eef2ff;text-align:left;white-space:nowrap">${h}</th>`).join('')}</tr></thead><tbody>${bodyRows}</tbody></table></div>
+          <div class="btn-row modal-actions" style="justify-content:space-between;align-items:center"><span class="muted">Page ${pg+1} of ${pages}</span><span class="btn-row"><button class="btn btn-outline btn-sm" onclick="dhImportSheetGo(-1)" ${pg===0?'disabled':''}>← Previous</button><button class="btn btn-primary btn-sm" onclick="dhImportSheetGo(1)" ${pg>=pages-1?'disabled':''}>Next →</button></span></div>`:'<p class="muted mt-1">Question details are stored in the deleted archive and can be restored.</p>'}
+        </div></div>`;
+      }
       return `<div class="card"><h2>Uploaded question files</h2>${active.length?active.map(b=>row(b,false)).join(''):'<p class="muted">No uploaded question files yet.</p>'}</div><div class="card"><h2>Deleted uploads</h2>${deleted.length?deleted.map(b=>row(b,true)).join(''):'<p class="muted">No deleted uploads.</p>'}</div>${detail}`;
     }
 
@@ -6490,14 +6571,14 @@
     }
     if (r === "admin") {
       listen(collection(db, "classroomExams"), snap => { App.st().classroomExams = snap.docs.map(d => ({ id:d.id, ...d.data() })); persistLocalSoon(); }, { dataOnly: true });
-      listen(collection(db, "classroomSubmissions"), snap => { App.st().classroomSubmissions = snap.docs.map(d => ({ id:d.id, ...d.data() })); persistLocalSoon(); }, { dataOnly: true });
+      listen(collection(db, "classroomSubmissions"), snap => { App.st().classroomSubmissions = (window.dhOverlaySubmittedClassroom || (x => x))(snap.docs.map(d => ({ id:d.id, ...d.data() }))); persistLocalSoon(); }, { dataOnly: true });
       listen(collection(db, "classroomAnswerKeys"), snap => { const keys={}; snap.docs.forEach(d=>keys[d.id]=d.data().answerKey||{}); App.st().classroomAnswerKeys=keys; persistLocalSoon(); }, { dataOnly: true });
       listen(collection(db, "lbArchive"), snap => applyLbArchive(snap));
       // Older builds kept every leaderboard inside one shared document. Read it once so nothing is lost.
       getDoc(doc(db, "adminData", "classroomLeaderboards")).then(s => { if (s.exists()) { const v = s.data(); migrateLegacyLb('classroom', v.items, 'published'); migrateLegacyLb('classroom', v.deletedItems, 'deleted'); } }).catch(() => {});
     } else {
       listen(query(collection(db, "classroomExams"), where("assignedStudentNames", "array-contains", name)), snap => { App.st().classroomExams = snap.docs.map(d => ({ id:d.id, ...d.data() })); try { window.dhSyncClassroomNotifs && window.dhSyncClassroomNotifs(); } catch (e) { console.warn(e); } persistLocalSoon(); });
-      listen(query(collection(db, "classroomSubmissions"), where("studentName", "==", name)), snap => { App.st().classroomSubmissions = snap.docs.map(d => ({ id:d.id, ...d.data() })); try { window.dhSyncClassroomNotifs && window.dhSyncClassroomNotifs(); } catch (e) { console.warn(e); } persistLocalSoon(); });
+      listen(query(collection(db, "classroomSubmissions"), where("studentName", "==", name)), snap => { App.st().classroomSubmissions = (window.dhOverlaySubmittedClassroom || (x => x))(snap.docs.map(d => ({ id:d.id, ...d.data() }))); try { window.dhSyncClassroomNotifs && window.dhSyncClassroomNotifs(); } catch (e) { console.warn(e); } persistLocalSoon(); });
     }
     listen(collection(db, "qa"), flat("qa"), { dataOnly: true });
     listen(collection(db, "questions"), flatQuestions, { dataOnly: true });
