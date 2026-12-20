@@ -6104,7 +6104,7 @@
   </script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection, collectionGroup, query, where, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, initializeFirestore, memoryLocalCache, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection, collectionGroup, query, where, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
   import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 
@@ -6127,7 +6127,7 @@
   });
 
   const App = window.App;
-  const pill = (t, ok) => { const el = document.getElementById("syncPill"); if (el) { el.textContent = t; el.className = "sync-pill " + (ok ? "ok" : "bad"); } };
+  const APP_BUILD = "v66"; const pill = (t, ok) => { const el = document.getElementById("syncPill"); if (el) { el.textContent = t + " · " + APP_BUILD; el.className = "sync-pill " + (ok ? "ok" : "bad"); } };
   const slug = (n) => String(n).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "student";
   const clean = (v) => JSON.parse(JSON.stringify(v));
   const sj = (v) => JSON.stringify(v, (k, x) => (x && typeof x === "object" && !Array.isArray(x)) ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x);
@@ -6162,11 +6162,11 @@
   let auth = null, authPromise = null, startToken = 0;
   try {
     const app = initializeApp(firebaseConfig);
-    try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }), experimentalAutoDetectLongPolling: true }); }
+    try { db = initializeFirestore(app, { localCache: memoryLocalCache(), experimentalAutoDetectLongPolling: true }); }
     catch (e) { console.warn("persistent cache unavailable", e); db = getFirestore(app); }
     try { auth = getAuth(app); } catch (e) { console.warn("auth unavailable", e); }
     pill("Connecting…", false);
-  } catch (e) { console.warn("firebase init", e); pill("Offline mode", false); }
+  } catch (e) { console.warn("firebase init", e); pill("Offline mode (start-up: " + ((e && (e.code || e.message)) || "error") + ")", false); }
 
   // Sign in (anonymously) BEFORE touching Firestore, otherwise rules that need a signed-in user reject every call.
   function ensureAuth() {
@@ -6185,6 +6185,7 @@
   }
   function explain(e) {
     const c = (e && e.code) || "";
+    if (/INTERNAL ASSERTION FAILED/i.test(String((e && e.message) || e))) return "Firebase's connection got into a bad state. Close the app completely, open it again and retry.";
     if (c.includes("permission-denied")) return lastAuthError
       ? "Firebase is blocking access. Turn on Anonymous sign-in (Authentication > Sign-in method) and publish Firestore rules. (" + (lastAuthError.code || "auth error") + ")"
       : "Firestore rules are blocking access (permission-denied). Update the rules in the Firebase console.";
@@ -6537,7 +6538,7 @@
         if (g && g.exists && g.exists()) { stop(); App.forceLogout("This account has been disabled by the administrator."); return; }
       }
       attach(r, name);
-    }).catch(e => { console.warn('Firebase sign-in failed; local mode remains available:', e); pill('Offline mode', false); setTimeout(() => { if (token === startToken) start(r, name); }, 4000); });
+    }).catch(e => { console.warn('Firebase sign-in failed; local mode remains available:', e); pill('Offline mode (' + ((e && (e.code || e.message)) || 'sign-in failed') + ')', false); setTimeout(() => { if (token === startToken) start(r, name); }, 4000); });
   }
 
   function attach(r, name) {
@@ -6651,16 +6652,12 @@
     },
     async softDeleteStudent(name, localArchive) {
       await authSoft(); if (!db) throw new Error('Firebase is not connected.');
-      const id = slug(name); const ref = doc(db, 'students', id);
-      // Prefer the freshest server copy, but never wait more than 2 seconds for it: the admin's own copy is the fallback.
-      const snap = await withTimeout(getDoc(ref), 2000, null);
-      const payload = (snap && snap.exists && snap.exists() && snap.data()) || {};
+      const id = slug(name);
       const la = localArchive || {};
-      const merged = { ...clean({ attempts: la.attempts || {}, cbtResults: la.cbtResults || [], notes: la.notes || [] }), ...clean(payload) };
       const tomb = {
         name,
-        profile: clean(profVal(la.profile || payload.profile || payload || { name })),
-        studentData: merged,
+        profile: clean(profVal(la.profile || { name })),
+        studentData: clean({ ...(la.profile || { name }), name, attempts: la.attempts || {}, cbtResults: la.cbtResults || [], notes: la.notes || [] }),
         deletedAt: la.deletedAt || Date.now(),
         disabled: true
       };
@@ -6670,38 +6667,29 @@
         if (size() <= 800000) break;
         const sd = { ...tomb.studentData }; delete sd[key]; tomb.studentData = sd; tomb.trimmed = true;
       }
-      // One atomic step: create the tombstone and remove the live account together (never half-deleted).
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'deletedStudents', id), tomb);
-      batch.delete(ref);
-      return settle(batch.commit(), 2500, 'delete student');
+      const sure = (p, label) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('The server did not confirm (' + label + '). Check the internet and try again.'), { code: 'timeout' })), 15000))]);
+      // Two plain steps (no batch): first the tombstone, then remove the live account.
+      await sure(setDoc(doc(db, 'deletedStudents', id), tomb), 'archive');
+      await sure(deleteDoc(doc(db, 'students', id)), 'remove');
+      return true;
     },
     async restoreStudent(name, localArchive) {
       await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       const id = slug(name); const ref = doc(db, 'deletedStudents', id);
-      const snap = await withTimeout(getDoc(ref), 2000, null);
       const la = localArchive || {};
-      let restored;
-      if (snap && snap.exists && snap.exists()) {
-        const a = snap.data();
-        restored = a.studentData && a.studentData.name ? a.studentData : { ...(a.profile || {}), name };
-      } else {
-        restored = { ...(la.profile || {}), name, attempts: la.attempts || {}, cbtResults: la.cbtResults || [], notes: la.notes || [] };
-      }
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'students', id), clean(restored), { merge: true });
-      batch.delete(ref);
-      return settle(batch.commit(), 2500, 'restore student');
+      const restored = la.studentData && la.studentData.name ? la.studentData
+        : { ...(la.profile || {}), name, attempts: la.attempts || {}, cbtResults: la.cbtResults || [], notes: la.notes || [] };
+      const sure = (p, label) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('The server did not confirm (' + label + '). Check the internet and try again.'), { code: 'timeout' })), 15000))]);
+      await sure(setDoc(doc(db, 'students', id), clean(restored), { merge: true }), 'restore');
+      await sure(deleteDoc(ref), 'clear archive');
+      return true;
     },
     async hardDeleteStudent(name, hint = {}) {
       await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       const id = slug(name), lname = String(name).trim().toLowerCase();
       const commitAll = async (list) => {
-        for (let i = 0; i < list.length; i += 400) {
-          const batch = writeBatch(db);
-          list.slice(i, i + 400).forEach(r => batch.delete(r));
-          await Promise.race([batch.commit(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('The server did not confirm the deletion (slow or no internet).'), { code: 'timeout' })), 15000))]);
-        }
+        const wait = (p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('The server did not confirm the deletion (slow or no internet).'), { code: 'timeout' })), 15000))]);
+        for (let i = 0; i < list.length; i += 20) await wait(Promise.all(list.slice(i, i + 20).map(r => deleteDoc(r))));
       };
       // 1) The account itself, straight away: never wait on look-ups first.
       const core = new Map();
