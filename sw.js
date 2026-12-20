@@ -1,5 +1,5 @@
 // Destiny Helper offline support. Change VERSION whenever you upload a new index.html.
-const VERSION = "dh-v66-network-first";
+const VERSION = "dh-v63-submit-results-pagination";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -17,12 +17,18 @@ function timeout(ms) { return new Promise((_, rej) => setTimeout(() => rej(new E
 
 async function networkFirst(req) {
   const cache = await caches.open(VERSION);
+  const cached = await cache.match(req, { ignoreSearch: true });
+  // Return the already cached app immediately; refresh it in the background.
+  if (cached) {
+    fetch(req).then(res => { if (res && res.ok) cache.put(req, res.clone()); }).catch(() => {});
+    return cached;
+  }
   try {
-    const res = await Promise.race([fetch(req, { cache: "no-store" }), timeout(4000)]);
+    const res = await Promise.race([fetch(req), timeout(3500)]);
     if (res && res.ok) cache.put(req, res.clone());
     return res;
   } catch {
-    return (await cache.match(req, { ignoreSearch: true })) || (await cache.match("./index.html")) || Response.error();
+    return (await cache.match("./index.html")) || Response.error();
   }
 }
 
