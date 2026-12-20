@@ -1,5 +1,5 @@
 // Destiny Helper offline support. Change VERSION whenever you upload a new index.html.
-const VERSION = "dh-v60-priority-stability-assignedcbt";
+const VERSION = "dh-v61-deletes-assignedcbt-leaderboards";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
