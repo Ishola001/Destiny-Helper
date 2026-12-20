@@ -6092,7 +6092,7 @@
   </script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection, collectionGroup, query, where, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection, collectionGroup, query, where, onSnapshot, writeBatch, terminate, clearIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
   import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 
@@ -6170,7 +6170,25 @@
       lastAuthError = null; return user;
     } catch (e) { lastAuthError = e; throw e; }
   }
+  // Firestore SDK can end up in a broken internal state ("INTERNAL ASSERTION FAILED") after a long session.
+  // Nothing syncs after that until the SDK and its local cache are reset, so reset them once and reload.
+  const isFsBroken = (e) => /INTERNAL ASSERTION FAILED/i.test(String((e && (e.message || e.reason?.message || e.reason)) || e || ""));
+  let healing = false;
+  async function selfHeal() {
+    if (healing) return; healing = true;
+    let last = 0; try { last = Number(sessionStorage.getItem("dhHealAt") || 0); } catch {}
+    if (Date.now() - last < 5 * 60 * 1000) { healing = false; try { showToast("Connection problem again. Close the app, clear its site data, and open it again."); } catch {} return; }
+    try { sessionStorage.setItem("dhHealAt", String(Date.now())); } catch {}
+    try { showToast("Fixing the connection… the app will reload."); } catch {}
+    try { window.saveState && window.saveState(); } catch {}
+    try { stop(); } catch {}
+    try { if (db) { await terminate(db); await clearIndexedDbPersistence(db); } } catch (err) { console.warn("cache reset", err); }
+    setTimeout(() => location.reload(), 400);
+  }
+  window.addEventListener("unhandledrejection", (ev) => { if (isFsBroken(ev)) selfHeal(); });
+  window.addEventListener("error", (ev) => { if (isFsBroken(ev.error || ev.message)) selfHeal(); });
   function explain(e) {
+    if (isFsBroken(e)) setTimeout(selfHeal, 0);
     const c = (e && e.code) || "";
     if (c.includes("permission-denied")) return lastAuthError
       ? "Firebase is blocking access. Turn on Anonymous sign-in (Authentication > Sign-in method) and publish Firestore rules. (" + (lastAuthError.code || "auth error") + ")"
@@ -6483,7 +6501,7 @@
       window.__applyingRemote = true;
       try { handler(snap); persistLocalSoon(); } finally { window.__applyingRemote = false; }
       pill("Synced ✓", true); renderSoon();
-    }, (e) => { console.warn("Firestore realtime listener failed:", e); pill("Sync problem", false); }));
+    }, (e) => { console.warn("Firestore realtime listener failed:", e); if (isFsBroken(e)) selfHeal(); pill("Sync problem", false); }));
   }
   // Process local pending changes too. Firestore's own listener then reconciles
   // them with the server acknowledgement; ignoring pending snapshots could leave
