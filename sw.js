@@ -1,5 +1,5 @@
 // Destiny Helper offline support. Change VERSION whenever you upload a new index.html.
-const VERSION = "dh-v63-smooth-sync-fixes";
+const VERSION = "dh-v64-session-delete-chat-fixes";
 const CORE = ["./", "./index.html", "./questions-2015.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
