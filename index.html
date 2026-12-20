@@ -3570,8 +3570,24 @@
     function cbtToggleReview(id){cbtReviewOpen[id]=!cbtReviewOpen[id];render();if(cbtReviewOpen[id])setTimeout(()=>document.getElementById('cbt-review-'+id)?.scrollIntoView({behavior:'smooth',block:'start'}),80);}
     function renderCbtView() {
       const student=state.currentStudent;
-      if(!state.activeClassroomCbt) resumeAssignedClassroomExam();
-      if(state.activeClassroomCbt && !state.activeClassroomCbt.submitted){setTimeout(startClassroomTicker,0);return renderActiveClassroomExam();} const allowed=student?.subjects?.length?state.subjects.filter(x=>student.subjects.includes(x.id)):state.subjects; const active=state.activeCbt;
+      // activeClassroomCbt is device-local state. Never let a previous user's
+      // cached exam appear after another student signs in on the same phone.
+      if (state.activeClassroomCbt && (!student || state.activeClassroomCbt.studentName !== student.name)) {
+        state.activeClassroomCbt = null;
+        saveState();
+      }
+      if (!state.activeClassroomCbt) resumeAssignedClassroomExam();
+      if (state.activeClassroomCbt && student && state.activeClassroomCbt.studentName === student.name) {
+        const syncedSubmission = classroomSubmission(state.activeClassroomCbt.examId, student.name);
+        if (syncedSubmission?.status === 'submitted') state.activeClassroomCbt = null;
+      }
+      if (state.activeClassroomCbt && state.activeClassroomCbt.studentName === student?.name && !state.activeClassroomCbt.submitted) {
+        const assignedExam = classroomExamById(state.activeClassroomCbt.examId);
+        if (!assignedExam || assignedExam.deletedAt || !(assignedExam.assignedStudentNames || []).includes(student.name)) {
+          state.activeClassroomCbt = null; saveState();
+        } else { setTimeout(startClassroomTicker,0); return renderActiveClassroomExam(); }
+      }
+      const allowed=student?.subjects?.length?state.subjects.filter(x=>student.subjects.includes(x.id)):state.subjects; const active=state.activeCbt;
       if(active&&active.studentName===student?.name&&!active.submitted){
         const left=Math.max(0,Math.ceil((active.endsAt-Date.now())/1000)),mins=Math.floor(left/60),secs=left%60,current=active.questions[active.index]||active.questions[0],answered=active.answers||{};
         const nav=active.questions.map((q,i)=>`<button type="button" class="cbt-question-box ${i===active.index?'current':''} ${answered[q.id]!==undefined?'answered':''}" onclick="cbtGo(${i})">${i+1}</button>`).join('');
@@ -4482,7 +4498,12 @@
       if(a)a.submitted=true;if(classroomTicker)clearInterval(classroomTicker);classroomTicker=null;
       try { await queueClassroomSubmissionUpdate(exam.id,studentName,{status:'submitted',answers,attempted,submittedAt:Date.now(),autoSubmitted:!!auto,index:a?.index||subOverride?.index||0}); }
       catch(e){console.error('Classroom submission sync failed',e);if(a)a.submitted=false;saveState();showToast('Submission is saved on this device but has not reached the admin yet. Reconnect and press Submit again.');return;}
-      state.activeClassroomCbt=null;saveState();render();showToast(auto?'Time is up. Your classroom examination was submitted.':'Classroom examination submitted.');
+      state.activeClassroomCbt=null;
+      if (classroomTicker) clearInterval(classroomTicker);
+      classroomTicker=null;
+      state.view='student-cbt';
+      saveState(); render();
+      showToast(auto?'Time is up. Your assigned examination was submitted successfully.':'Your assigned examination was submitted successfully.');
     }
     function finalizeExpiredClassroomSubmissions(){
       if(state.portal!=='admin')return;
@@ -4494,7 +4515,7 @@
         submitClassroomExam(true,ex,s).finally(()=>classroomExpiryInFlight.delete(key));
       });
     }
-    function renderClassroomStudentExams(){const name=state.currentStudent?.name;const exams=(state.classroomExams||[]).filter(e=>!e.deletedAt&&(e.assignedStudentNames||[]).includes(name));if(state.activeClassroomCbt)return renderActiveClassroomExam();return `<div class="card"><h2>🏫 Classroom Examinations</h2><p class="muted">These examinations are assigned by your admin and are separate from your normal CBT history.</p>${exams.length?exams.map(ex=>{const sub=classroomSubmission(ex.id,name);const status=sub?.status||'assigned';return `<div class="note-item" id="classroom-exam-${ex.id}"><div class="qa-top"><b>${escapeHtml(ex.title)}</b><span class="badge">${status==='in_progress'?'In progress':status==='submitted'?'Submitted':'Not started'}</span></div><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · ${escapeHtml(ex.createdLabel||'')}</p>${status==='assigned'?'<div class="lb lb-tip mt-1"><b>Before you start:</b><ul style="padding-left:1.2rem;margin-top:6px"><li>Your timer starts only when you press Start Examination.</li><li>You cannot pause the timer after starting.</li><li>You can move between questions and change your answers.</li><li>Unanswered questions count as incorrect.</li></ul></div>':''}${status==='submitted'?`<p><b>Submitted.</b> ${ex.publishedLeaderboard?'Your result and correction are now available.':'Your score and explanations will appear after the admin publishes the leaderboard.'}</p>${ex.publishedLeaderboard?`<button class="btn btn-outline btn-sm" onclick="state.viewingClassroomLeaderboard=classroomExamById('${ex.id}').publishedLeaderboard;setView('student-leaderboard')">View published leaderboard</button>${renderClassroomStudentResult(ex,sub)}`:''}`:`<button class="btn btn-primary" onclick="startAssignedClassroomExam('${ex.id}')">${status==='in_progress'?'Resume Examination':'Start Examination'}</button>`}</div>`}).join(''):'<p class="muted">No classroom examinations have been assigned to you.</p>'}</div>`;}
+    function renderClassroomStudentExams(){const name=state.currentStudent?.name;const exams=(state.classroomExams||[]).filter(e=>!e.deletedAt&&(e.assignedStudentNames||[]).includes(name));if(state.activeClassroomCbt?.studentName===name)return renderActiveClassroomExam();return `<div class="card"><h2>🏫 Classroom Examinations</h2><p class="muted">These examinations are assigned by your admin and are separate from your normal CBT history.</p>${exams.length?exams.map(ex=>{const sub=classroomSubmission(ex.id,name);const status=sub?.status||'assigned';return `<div class="note-item" id="classroom-exam-${ex.id}"><div class="qa-top"><b>${escapeHtml(ex.title)}</b><span class="badge">${status==='in_progress'?'In progress':status==='submitted'?'Submitted':'Not started'}</span></div><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · ${escapeHtml(ex.createdLabel||'')}</p>${status==='assigned'?'<div class="lb lb-tip mt-1"><b>Before you start:</b><ul style="padding-left:1.2rem;margin-top:6px"><li>Your timer starts only when you press Start Examination.</li><li>You cannot pause the timer after starting.</li><li>You can move between questions and change your answers.</li><li>Unanswered questions count as incorrect.</li></ul></div>':''}${status==='submitted'?`<p><b>Submitted.</b> ${ex.publishedLeaderboard?'Your result and correction are now available.':'Your score and explanations will appear after the admin publishes the leaderboard.'}</p>${ex.publishedLeaderboard?`<button class="btn btn-outline btn-sm" onclick="state.viewingClassroomLeaderboard=classroomExamById('${ex.id}').publishedLeaderboard;setView('student-leaderboard')">View published leaderboard</button>${renderClassroomStudentResult(ex,sub)}`:''}`:`<button class="btn btn-primary" onclick="startAssignedClassroomExam('${ex.id}')">${status==='in_progress'?'Resume Examination':'Start Examination'}</button>`}</div>`}).join(''):'<p class="muted">No classroom examinations have been assigned to you.</p>'}</div>`;}
     function renderActiveClassroomExam(){
       const a=state.activeClassroomCbt;if(!a)return '';
       const left=Math.max(0,Math.ceil((a.endsAt-Date.now())/1000));
@@ -5836,38 +5857,46 @@
     clearTimeout(localPersistTimer);
     localPersistTimer = setTimeout(() => { localPersistTimer = null; App.saveLocal(); }, delay);
   }
+  let __dhRenderTimer = null;
+  let __dhScrollIdleTimer = null;
+  let __dhLastInteraction = 0;
+  let __dhRenderPending = false;
   function renderSoon() {
-    if (renderTimer) return;
-    const schedule = () => {
-      const st = App.st();
-      if (document.visibilityState === 'hidden' || st.view === 'form') { renderTimer = null; return; }
-      // Never replace the exam DOM while a student is answering. The live data is
-      // still applied to state and will render after the exam view is left.
-      if (st.activeCbt || st.activeClassroomCbt) { renderTimer = null; return; }
+    __dhRenderPending = true;
+    __dhLastInteraction = Math.max(__dhLastInteraction, Date.now());
+    clearTimeout(__dhRenderTimer);
+    const run = () => {
+      if (!__dhRenderPending || document.visibilityState === 'hidden') return;
+      // Replacing the dashboard DOM while a finger is scrolling causes long
+      // main-thread stalls and scroll jumps on mobile browsers.
       const active = document.activeElement;
-      const isEditing = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
-      const quietFor = Date.now() - lastUserInteractionAt;
-      if (isEditing) { renderTimer = null; return; }
-      if (quietFor < 1200) {
-        renderTimer = setTimeout(schedule, Math.max(300, 1300 - quietFor));
+      const interacting = Date.now() - __dhLastInteraction < 650;
+      const scrolling = Date.now() - (window.__dhLastScrollAt || 0) < 500;
+      const editing = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+      if (interacting || scrolling || editing) {
+        clearTimeout(__dhRenderTimer);
+        __dhRenderTimer = setTimeout(run, 220);
         return;
       }
-      renderTimer = null;
-      const keep = null;
-      const chatBox = document.querySelector('.chat-messages');
-      window.__dhChatWasAtBottom = !!chatBox && chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 48;
-      if (keep && /PrivateInput|Message|editMsgInput/i.test(keep.id)) window.__dhRestoreComposerFocus = keep.id;
+      __dhRenderPending = false;
+      const st = App.st();
+      if (st.view === 'form') return;
       App.render();
-      if (keep) {
-        const next = document.getElementById(keep.id);
-        if (next) {
-          if (keep.type !== 'file' && keep.type !== 'checkbox' && keep.type !== 'radio') next.value = keep.value;
-          try { next.focus({preventScroll:true}); if (typeof keep.start === 'number' && next.setSelectionRange) next.setSelectionRange(keep.start, keep.end); } catch {}
-        }
-      }
     };
-    renderTimer = setTimeout(schedule, 500);
+    __dhRenderTimer = setTimeout(run, 260);
   }
+  // Track touch/scroll activity passively; never do layout work in the scroll handler.
+  window.addEventListener('scroll', () => {
+    window.__dhLastScrollAt = Date.now();
+    clearTimeout(__dhScrollIdleTimer);
+    __dhScrollIdleTimer = setTimeout(() => { if (__dhRenderPending) renderSoon(); }, 520);
+  }, { passive: true });
+  ['touchstart','touchmove','wheel','pointerdown','keydown'].forEach(type => {
+    document.addEventListener(type, () => { __dhLastInteraction = Date.now(); }, { passive: true, capture: true });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && __dhRenderPending) renderSoon();
+  });
 
   function desired() {
     const s = App.st();
