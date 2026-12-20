@@ -2048,10 +2048,22 @@
       }
     }
 
+    function persistNotificationReads(items) {
+      const changed = (items || []).filter(n => n && n.id && n.read).map(n => ({ id:n.id, read:true, readAt:n.readAt || Date.now() }));
+      if (changed.length && window.cloud?.updateNotificationReads) {
+        window.cloud.updateNotificationReads(changed).catch(e => {
+          console.warn('Notification read state could not be saved to Firebase:', e);
+          showToast('Read status is saved on this device but could not reach the server. Check your connection.');
+        });
+      }
+    }
+
     function markNotifsWhere(to, fn) {
+      const changed = [];
       state.notifications.forEach((n) => {
-        if (n.to === to && !n.read && fn(n)) n.read = true;
+        if (n.to === to && !n.read && fn(n)) { n.read = true; n.readAt = Date.now(); changed.push(n); }
       });
+      persistNotificationReads(changed);
     }
 
     function previewText(t) {
@@ -2152,7 +2164,7 @@
 
     function markNotifRead(id) {
       const n = state.notifications.find((x) => x.id === id);
-      if (n) { n.read = true; n.readAt = n.readAt || Date.now(); }
+      if (n && !n.read) { n.read = true; n.readAt = Date.now(); persistNotificationReads([n]); }
       saveState();
       refreshBell();
     }
@@ -2160,8 +2172,11 @@
     function markAllNotifsRead() {
       const me = recipientName();
       if (!me) return;
-      markNotifsWhere(me, () => true);
-      state.notifications.forEach(n => { if (n.to === me && n.read && !n.readAt) n.readAt = Date.now(); });
+      const changed = [];
+      state.notifications.forEach(n => {
+        if (n.to === me && !n.read) { n.read = true; n.readAt = Date.now(); changed.push(n); }
+      });
+      persistNotificationReads(changed);
       saveState();
       refreshBell();
     }
@@ -4587,7 +4602,7 @@
     function classroomToggleReview(id){classroomReviewOpen[id]=!classroomReviewOpen[id];if(!classroomReviewOpen[id])classroomReviewPages[id]=0;render();setTimeout(()=>document.getElementById('classroom-review-'+id)?.scrollIntoView({behavior:'smooth',block:'start'}),60);}
     function classroomReviewPage(id,delta){const exam=classroomExamById(id);const total=(exam?.questions||[]).length;const max=Math.max(1,Math.ceil(total/DH_CORR_PAGE));classroomReviewPages[id]=Math.max(0,Math.min(max-1,(classroomReviewPages[id]||0)+delta));render();setTimeout(()=>document.getElementById('classroom-review-'+id)?.scrollIntoView({block:'start'}),30);}
     async function downloadClassroomCorrection(examId){const exam=classroomExamById(examId),name=state.currentStudent?.name,sub=classroomSubmission(examId,name);if(!exam?.publishedLeaderboard||sub?.status!=='submitted')return showToast('The published correction is not available yet.');showToast('Preparing classroom correction PDF…');try{if(!window.jspdf?.jsPDF){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc);});}const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight(),left=15,max=w-30;let y=18;const plain=v=>String(v??'').replace(/<br\s*\/?\s*>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim();const write=(t,size=10,bold=false)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);const lines=doc.splitTextToSize(plain(t),max),height=lines.length*size*.43+3;if(y+height>h-15){doc.addPage();y=18;}doc.text(lines,left,y);y+=height;};const r=classroomStudentResult(exam,sub);doc.setTextColor(30,64,175);write('DESTINY HELPER — CLASSROOM CBT CORRECTION',16,true);doc.setTextColor(25,25,25);write(exam.title,13,true);write(`${name} | Score: ${r.correct}/${r.total} (${r.percentage}%)`,10);r.rows.forEach((x,i)=>{y+=2;doc.setDrawColor(220,225,232);if(y>h-25){doc.addPage();y=18;}doc.line(left,y,w-15,y);y+=5;write(`${i+1}. ${x.q.prompt}`,11,true);(x.q.options||[]).forEach((o,j)=>write(`${String.fromCharCode(65+j)}. ${o}${j===x.correct?' [CORRECT ANSWER]':j===x.chosen&& !x.isCorrect?' [YOUR ANSWER]':''}`,9));write('Explanation: '+plain(buildDetailedQuestionExplanation(x.q)),9);});doc.save(`Destiny-Helper-Classroom-${String(exam.subjectName).replace(/[^a-z0-9]+/gi,'-')}-Correction.pdf`);showToast('Classroom correction PDF downloaded.');}catch(e){console.error(e);showToast('Could not generate the PDF. Check your internet connection and retry.');}}
-    async function assignClassroomExam(){if(state.portal!=='admin')return;const subject=state.subjects.find(x=>x.id===document.getElementById('classroomSubject')?.value);if(!subject)return showToast('Select a subject.');const topicId=document.getElementById('classroomTopic')?.value||'__all__';const count=Number(document.getElementById('classroomCount')?.value);const duration=Number(document.getElementById('classroomDuration')?.value);const names=(state.classroomSelectedStudents||[]).slice();if(!names.length)return showToast('Select at least one student.');if(![5,10,20,30,40,50,60].includes(count)||![10,20,30,45,60,90,120].includes(duration))return showToast('Choose a valid question count and duration.');const subtopicIds=topicId==='__all__'?[]:(state.classroomDraft.subtopicIds||[]).slice();if(topicId!=='__all__'&&!subtopicIds.length)return showToast('Select at least one subtopic, or choose All Subtopics.');let questions;try{questions=classroomBuildQuestionSet(subject,topicId,subtopicIds,count);}catch(e){return showToast(e.message||'Could not prepare the question set.');}const topic=subject.topics.find(t=>t.id===topicId);const exam={id:'class-exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title:`${subject.name} — ${topic?.title||'All Topics'}`,subjectId:subject.id,subjectName:subject.name,topicId,topicTitle:topic?.title||'All Topics',selectedSubtopicIds:subtopicIds,selectedSubtopicTitles:topicId==='__all__'?[]:topic.subtopics.filter(x=>!subtopicIds.length||subtopicIds.includes(x.id)).map(x=>x.title),questionCount:count,durationMinutes:duration,questions,assignedStudentNames:names,status:'assigned',createdAt:Date.now(),createdLabel:new Date().toLocaleString(),publishedLeaderboard:null,deletedAt:null};if(!window.cloud?.createClassroomExam)return showToast('The cloud classroom service is not available. Refresh and try again.');try{window.cloud.createClassroomExam(exam,names).then(()=>{for(const name of names)pushNotif(name,{kind:'info',title:'New Classroom CBT assigned',text:`${exam.title}: ${count} questions, ${duration} minutes. Open CBT Centre when you are ready.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}});}).catch(e=>{console.error('Classroom assignment rejected',e);state.classroomExams=state.classroomExams.filter(x=>x.id!==exam.id);delete state.classroomAnswerKeys[exam.id];saveState();render();showToast('The server refused this assignment ['+(e&&e.code||'error')+']: '+(window.cloud.explain?.(e)||e.message));});state.classroomAnswerKeys[exam.id]=Object.fromEntries(exam.questions.map(q=>[q.id,q.correctIndex]));state.classroomExams.unshift(exam);saveState();window.cloud.schedulePush?.();render();showToast(`Classroom CBT assigned to ${names.length} student(s). Their timers will start individually.`);}catch(e){console.error('Classroom assignment failed',e);showToast('Assignment was not saved to Firebase: '+(window.cloud.explain?.(e)||e.message||'Check connection and Firestore permissions.'));}}
+    async function assignClassroomExam(){if(state.portal!=='admin')return;const subject=state.subjects.find(x=>x.id===document.getElementById('classroomSubject')?.value);if(!subject)return showToast('Select a subject.');const topicId=document.getElementById('classroomTopic')?.value||'__all__';const count=Number(document.getElementById('classroomCount')?.value);const duration=Number(document.getElementById('classroomDuration')?.value);const names=(state.classroomSelectedStudents||[]).slice();if(!names.length)return showToast('Select at least one student.');if(![5,10,20,30,40,50,60].includes(count)||![10,20,30,45,60,90,120].includes(duration))return showToast('Choose a valid question count and duration.');const subtopicIds=topicId==='__all__'?[]:(state.classroomDraft.subtopicIds||[]).slice();if(topicId!=='__all__'&&!subtopicIds.length)return showToast('Select at least one subtopic, or choose All Subtopics.');let questions;try{questions=classroomBuildQuestionSet(subject,topicId,subtopicIds,count);}catch(e){return showToast(e.message||'Could not prepare the question set.');}const topic=subject.topics.find(t=>t.id===topicId);const exam={id:'class-exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title:`${subject.name} — ${topic?.title||'All Topics'}`,subjectId:subject.id,subjectName:subject.name,topicId,topicTitle:topic?.title||'All Topics',selectedSubtopicIds:subtopicIds,selectedSubtopicTitles:topicId==='__all__'?[]:topic.subtopics.filter(x=>!subtopicIds.length||subtopicIds.includes(x.id)).map(x=>x.title),questionCount:count,durationMinutes:duration,questions,assignedStudentNames:names,status:'assigned',createdAt:Date.now(),createdLabel:new Date().toLocaleString(),publishedLeaderboard:null,deletedAt:null};if(!window.cloud?.createClassroomExam)return showToast('The cloud classroom service is not available. Refresh and try again.');try{await window.cloud.createClassroomExam(exam,names);state.classroomAnswerKeys[exam.id]=Object.fromEntries(exam.questions.map(q=>[q.id,q.correctIndex]));state.classroomExams=[exam,...(state.classroomExams||[]).filter(x=>x.id!==exam.id)];saveState();render();for(const name of names){pushNotif(name,{kind:'info',title:'New Classroom CBT assigned',text:`${exam.title}: ${count} questions, ${duration} minutes. Open CBT Centre when you are ready.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}});}window.cloud.schedulePush?.();showToast(`Classroom CBT assigned to ${names.length} student(s). Their timers will start individually.`);}catch(e){console.error('Classroom assignment failed:',e);state.classroomExams=(state.classroomExams||[]).filter(x=>x.id!==exam.id);delete state.classroomAnswerKeys[exam.id];saveState();render();showToast('Assignment was not saved to Firebase ['+(e&&e.code||'error')+']: '+(window.cloud.explain?.(e)||e.message||'Check connection and Firestore permissions.'));}}
     function classroomRankRows(exam){
       const byName=new Map((state.classroomSubmissions||[]).filter(s=>s.examId===exam.id).map(s=>[s.studentName,s]));
       const rows=(exam.assignedStudentNames||[]).map(name=>{const raw=byName.get(name);const submitted=raw?.status==='submitted';const sub=submitted?(classroomSubmission(exam.id,name)||raw):raw;const correct=submitted?Math.max(0,Math.min(exam.questions.length,Number(sub.correct??0))):null;return {name,correct,total:exam.questions.length,percentage:submitted?Math.round(correct/Math.max(1,exam.questions.length)*100):null,submittedAt:sub?.submittedAt||0,status:submitted?'submitted':sub?.status||'assigned'};});
@@ -5139,10 +5154,18 @@
       });
     }
 
-    function deleteStudent(name) {
+    async function deleteStudent(name) {
       const rec = state.registeredStudents.find(s => s.name === name);
       if (!rec) return;
       const archived = { name, profile: { ...rec }, attempts: state.studentAttempts[name] || {}, cbtResults: state.studentCbtResults?.[name] || [], notes: state.studentNotes[name] || [], privateChat: state.privateChats[name] || [], deletedAt: Date.now() };
+      try {
+        if (!window.cloud?.ready) throw new Error('Firebase is not connected. Connect before deleting a student so the deletion cannot reappear after refresh.');
+        await window.cloud.softDeleteStudent(name, archived);
+      } catch (e) {
+        console.error('Student deletion failed:', e);
+        showToast('Student was not deleted: ' + (window.cloud?.explain?.(e) || e.message || 'Firebase write failed.'));
+        return;
+      }
       state.deletedStudents = (state.deletedStudents || []).filter(x => x.name !== name);
       state.deletedStudents.unshift(archived);
       state.registeredStudents = state.registeredStudents.filter(s => s.name !== name);
@@ -5150,8 +5173,7 @@
       if (state.activePrivateChatStudent === name) state.activePrivateChatStudent = "";
       if (state.currentStudent?.name === name) { state.currentStudent = null; state.portal = "form"; state.view = "form"; }
       saveState(); render();
-      cloudFire(() => window.cloud?.ready && window.cloud.softDeleteStudent(name, archived), 'Deleted on this device. It will reach the server when the connection is back.');
-      showToast(`${name}'s login has been disabled. You can restore the account from Deleted Students.`);
+      showToast(`${name}'s login has been disabled and the archive is saved to Firebase.`);
     }
 
     function renderDeletedStudentsPanel() {
@@ -5172,14 +5194,21 @@
       permanentlyDeleteStudent(name);
     }
 
-    function permanentlyDeleteStudent(name) {
+    async function permanentlyDeleteStudent(name) {
+      try {
+        if (!window.cloud?.ready) throw new Error('Firebase is not connected. The permanent deletion was not applied.');
+        await window.cloud.hardDeleteStudent(name);
+      } catch (e) {
+        console.error('Permanent student deletion failed:', e);
+        showToast('Permanent deletion failed: ' + (window.cloud?.explain?.(e) || e.message || 'Firebase write failed.'));
+        return;
+      }
       state.deletedStudents=(state.deletedStudents||[]).filter(x=>x.name!==name);
       state.registeredStudents=(state.registeredStudents||[]).filter(x=>x.name!==name);
       delete state.studentAttempts[name]; if(state.studentCbtResults)delete state.studentCbtResults[name];
       if(state.studentNotes)delete state.studentNotes[name]; if(state.privateChats)delete state.privateChats[name];
       saveState(); render(); closeModal();
-      cloudFire(() => window.cloud?.ready && window.cloud.hardDeleteStudent(name), 'Deleted on this device. The server copy will be removed when the connection is back.');
-      showToast(`${name} and the archived account have been permanently deleted.`);
+      showToast(`${name} and the archived account have been permanently deleted from Firebase.`);
     }
 
     function restoreDeletedStudent(name) {
@@ -6531,14 +6560,20 @@
       b.delete(doc(db, 'students', id)); b.delete(doc(db, 'deletedStudents', id));
       await b.commit();
       pdDone("student", id); forgetKnown(id);
-      // Chat messages of that student: best effort, never blocks or fails the delete.
-      (async () => {
-        try {
-          let snap; try { snap = await getDocs(collection(db, 'students', id, 'chat')); } catch { snap = await getDocsFromCache(collection(db, 'students', id, 'chat')); }
-          const refs = []; snap.forEach((d) => refs.push(d.ref));
-          for (let i = 0; i < refs.length; i += 400) { const bt = writeBatch(db); refs.slice(i, i + 400).forEach((r) => bt.delete(r)); await bt.commit(); }
-        } catch (e) { console.warn('Chat cleanup skipped:', e && e.code); }
-      })();
+      // Remove all private chat documents before reporting completion. Firestore subcollections
+      // are not deleted automatically when the parent student document is removed.
+      try {
+        let snap;
+        try { snap = await getDocs(query(collection(db, 'students', id, 'chat'))); }
+        catch (e) { snap = await getDocsFromCache(collection(db, 'students', id, 'chat')); }
+        const refs = []; snap.forEach(d => refs.push(d.ref));
+        for (let i = 0; i < refs.length; i += 400) {
+          const bt = writeBatch(db); refs.slice(i, i + 400).forEach(ref => bt.delete(ref)); await bt.commit();
+        }
+      } catch (e) {
+        console.warn('Student chat cleanup failed; account documents were deleted:', e);
+        throw new Error('Student account was removed, but chat cleanup failed: ' + (e.message || e.code || 'unknown error'));
+      }
       return true;
     },
     async updateStudentPin(name, pinHash) { await authSoft(); if (lastAuthError) throw lastAuthError; await setDoc(doc(db, 'students', slug(name)), { pinHash }, { merge:true }); },
@@ -6575,6 +6610,20 @@
       }
       delete synced.notifs[value.id]; // lets the regular background sync retry it
       throw lastErr;
+    },
+    async updateNotificationReads(items) {
+      await authSoft();
+      if (!db) throw new Error('Firebase is not connected.');
+      const batch = writeBatch(db);
+      const now = Date.now();
+      for (const item of (items || [])) {
+        if (!item?.id) continue;
+        batch.set(doc(db, 'notifs', item.id), { read:true, readAt:item.readAt || now }, { merge:true });
+        const current = App.st().notifications.find(n => n.id === item.id);
+        if (current) synced.notifs[item.id] = sj(current);
+      }
+      await batch.commit();
+      return true;
     },
     async saveQuestionImportBatches(active=[], deleted=[]) {
       await authSoft();
