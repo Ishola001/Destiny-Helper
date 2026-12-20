@@ -1,9 +1,10 @@
 // Destiny Helper offline support. Change VERSION whenever you upload a new index.html.
-const VERSION = "dh-v61-chat-upload-classroom-delete-fixes";
-const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const VERSION = "dh-v62-pagination-notifications-stability";
+const CORE = ["./", "./index.html", "./questions-2015.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  // Cache each file on its own so one missing file can never stop the whole app from installing offline.
+  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(CORE.map((u) => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -40,7 +41,8 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   // Firebase code files: store on first online visit, then reuse offline
-  if (url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/")) {
+  const cdnHosts = ["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "esm.sh"];
+  if ((url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/")) || cdnHosts.includes(url.hostname)) {
     e.respondWith(cacheFirst(req));
     return;
   }
@@ -68,17 +70,19 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = event.notification.data || {};
+  const raw = event.notification.data || {};
+  // The page stores { target: {...} }; server push payloads may send the target directly.
+  const target = (raw.target && typeof raw.target === "object") ? raw.target : raw;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
-      if ("focus" in client) {
+      if ("focus" in client && client.url.startsWith(self.registration.scope)) {
         await client.focus();
         if (target.view) client.postMessage({ type: "DH_NOTIFICATION_CLICK", target });
         return;
       }
     }
-    const url = new URL("./", self.location.origin);
+    const url = new URL("./", self.registration.scope);
     if (target.view) url.hash = target.view;
     url.searchParams.set("dhNotification", JSON.stringify(target));
     await self.clients.openWindow(url.toString());
