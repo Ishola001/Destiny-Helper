@@ -1,6 +1,6 @@
 // Destiny Helper offline support. Change VERSION whenever you upload a new index.html.
-const VERSION = "dh-v51-2015-explanations-release";
-const CORE = ["./", "./index.html", "./manifest.webmanifest", "./questions-2015.js", "./icon-192.png", "./icon-512.png"];
+const VERSION = "dh-v53-performance-delete-refresh-cbt";
+const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
