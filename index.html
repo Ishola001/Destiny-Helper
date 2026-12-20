@@ -1595,7 +1595,7 @@
 
     let state = loadState();
     const initialHashView = location.hash.replace(/^#/, "");
-    if (/^(form|student-subjects|student-syllabus|student-lesson|student-subtopics|student-questions|student-cbt|student-ask|student-private-chat|student-leaderboard|admin-panel|admin-add-questions|admin-ask|admin-private-chat)$/.test(initialHashView)) state.view = initialHashView;
+    if (/^(form|student-subjects|student-syllabus|student-lesson|student-subtopics|student-questions|student-cbt|student-ask|student-private-chat|student-leaderboard|admin-panel|admin-classroom|admin-leaderboard|admin-deleted-students|admin-settings|admin-add-questions|admin-ask|admin-private-chat)$/.test(initialHashView)) state.view = initialHashView;
 
 
     function loadState() {
@@ -1633,13 +1633,24 @@
     }
 
 
-    function saveState() {
+    // Writing the whole app state (question bank, exams, leaderboards) to localStorage is slow.
+    // Do it once, shortly after the last change, instead of on every tap. It is also flushed
+    // when the page is hidden or closed.
+    let __saveTimer = null;
+    function saveStateNow() {
+      clearTimeout(__saveTimer); __saveTimer = null;
       try {
         const { subjects, ...persist } = state;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(persist));
       } catch {}
+    }
+    function saveState() {
+      clearTimeout(__saveTimer);
+      __saveTimer = setTimeout(saveStateNow, 350);
       if (!window.__applyingRemote && window.cloud) window.cloud.schedulePush();
     }
+    window.addEventListener('pagehide', saveStateNow);
+    window.addEventListener('beforeunload', saveStateNow);
 
     async function hashPin(name, pin) {
       const t = String(name).trim().toLowerCase() + ":" + pin;
@@ -2104,7 +2115,14 @@
         n.kind === 'student' ? 'admin-panel' : n.title?.toLowerCase().includes('leaderboard') ? 'student-leaderboard' :
         n.title?.toLowerCase().includes('cbt') ? (state.portal === 'admin' ? 'admin-panel' : 'student-cbt') :
         (state.portal === 'admin' ? 'admin-panel' : 'student-subjects');
-      setView(t.view || fallbackView);
+      let __view = t.view || fallbackView;
+      if (state.portal === 'admin' && __view === 'admin-panel') {
+        const __txt = ((n.title || '') + ' ' + (n.text || '')).toLowerCase();
+        if (t.classroomExamId || __txt.includes('classroom')) __view = 'admin-classroom';
+        else if (__txt.includes('leaderboard')) __view = 'admin-leaderboard';
+        else if (n.kind !== 'student' && __txt.includes('cbt')) __view = 'admin-panel';
+      }
+      setView(__view);
       if (t.resultId && state.portal === 'student') {
         setTimeout(() => { cbtReviewOpen[t.resultId] = true; render(); focusNotifTarget({anchor:'cbt-review-'+t.resultId}); }, 180);
       } else if (t.classroomExamId && state.portal === 'student') {
@@ -2212,6 +2230,21 @@
           active: state.view === "admin-panel"
         });
         entries.push({
+          label: "🏫 Classroom CBT",
+          action: () => setView("admin-classroom"),
+          active: state.view === "admin-classroom"
+        });
+        entries.push({
+          label: "🏆 Leaderboards",
+          action: () => setView("admin-leaderboard"),
+          active: state.view === "admin-leaderboard"
+        });
+        entries.push({
+          label: "🗑 Deleted Students",
+          action: () => setView("admin-deleted-students"),
+          active: state.view === "admin-deleted-students"
+        });
+        entries.push({
           label: "Add JAMB Questions",
           action: () => setView("admin-add-questions"),
           active: state.view === "admin-add-questions"
@@ -2225,6 +2258,11 @@
           label: "Private Student Chats",
           action: () => setView("admin-private-chat"),
           active: state.view === "admin-private-chat"
+        });
+        entries.push({
+          label: "⚙️ Storage & App Updates",
+          action: () => setView("admin-settings"),
+          active: state.view === "admin-settings"
         });
         entries.push({ divider: true });
         entries.push({
@@ -2586,6 +2624,7 @@
       renderNotifPanel();
       renderMenuDrawer();
       updateTimerDisplay();
+      if (state.portal === 'admin') { try { finalizeExpiredClassroomSubmissions(); } catch (e) { console.warn(e); } }
 
 
       const main = document.getElementById("mainContent");
@@ -2616,6 +2655,14 @@
         main.innerHTML = renderStudentPrivateChat();
       } else if (state.view === "admin-panel") {
         main.innerHTML = renderAdminDashboard();
+      } else if (state.view === "admin-classroom") {
+        main.innerHTML = renderAdminClassroomPage();
+      } else if (state.view === "admin-leaderboard") {
+        main.innerHTML = renderAdminLeaderboardPage();
+      } else if (state.view === "admin-deleted-students") {
+        main.innerHTML = renderAdminDeletedStudentsPage();
+      } else if (state.view === "admin-settings") {
+        main.innerHTML = renderAdminSettingsPage();
       } else if (state.view === "admin-add-questions") {
         main.innerHTML = renderAdminAddQuestionsView();
       } else if (state.view === "admin-ask") {
@@ -4478,33 +4525,42 @@
       for(const name of exam.assignedStudentNames)dhNotify(name,{kind:'commend',title:'🏆 Classroom CBT results published',text:`${exam.title} leaderboard is available. Your correction appears after you submit.`,target:{view:'student-cbt',classroomExamId:exam.id,anchor:'classroom-exam-'+exam.id}});
       saveState();render();showToast('Classroom leaderboard published. Students who have submitted can see their result; others show as Not submitted.');
     }
+    // Run a server write without making the person wait for it. Early failures are shown at once;
+    // the live Firestore listeners put the screen back to the real server state.
+    function dhBg(p, what) {
+      Promise.resolve(p).catch(e => { console.error(what, e); showToast('Could not ' + what + ' on the server: ' + dhErr(e)); });
+    }
+    window.dhLateSyncFail = (e, label) => { console.error('late sync failure', label, e); showToast('A change could not be saved to the server (' + (label || 'sync') + '): ' + dhErr(e)); };
     function dhNotify(to,n){try{const p=pushNotif(to,n);if(p&&p.catch)p.catch(()=>{});}catch(e){console.warn(e);}}
     async function softDeleteClassroomExam(id){
       if(state.portal!=='admin')return;const exam=classroomExamById(id);if(!exam)return;
       if(!await askConfirm({title:'Move to Deleted?',body:`“${exam.title}” will move to Deleted Classroom Exams and students will no longer see it. You can restore it later.`,label:'Move to Deleted'}))return;
       const ts=Date.now();
-      try{await window.cloud.updateClassroomExam(id,{deletedAt:ts,status:'deleted'});}catch(e){console.error(e);return showToast('Could not move it to Deleted: '+dhErr(e));}
       exam.deletedAt=ts;exam.status='deleted';saveState();render();showToast('Classroom exam moved to Deleted.');
+      dhBg(window.cloud.updateClassroomExam(id,{deletedAt:ts,status:'deleted'}),'move the exam to Deleted');
     }
     async function restoreClassroomExam(id){
       if(state.portal!=='admin')return;const exam=classroomExamById(id);if(!exam)return;
       const status=exam.publishedLeaderboard?'published':'assigned';
-      try{await window.cloud.updateClassroomExam(id,{deletedAt:null,status});}catch(e){console.error(e);return showToast('Could not restore: '+dhErr(e));}
       exam.deletedAt=null;exam.status=status;saveState();render();showToast('Classroom exam restored. Students can see it again.');
+      dhBg(window.cloud.updateClassroomExam(id,{deletedAt:null,status}),'restore the exam');
     }
     async function permanentlyDeleteClassroomExam(id){
       if(state.portal!=='admin')return;const exam=classroomExamById(id);if(!exam)return;
       if(!await askConfirm({title:'Delete permanently?',body:`“${exam.title}”, every student's submission and its leaderboard will be erased forever. This cannot be undone.`,label:'Delete permanently'}))return;
-      try{
-        await window.cloud.deleteClassroomExam(id);
-        await window.cloud.removeLeaderboards(['classlb-'+id]);
-      }catch(e){console.error(e);return showToast('Permanent deletion failed: '+dhErr(e)+'. Nothing was removed.');}
+      // Everything to erase is known locally, so nothing has to be searched for on the server first.
+      const paths=[['classroomExams',id],['classroomAnswerKeys',id],['lbArchive','classlb-'+id]];
+      const names=new Set(exam.assignedStudentNames||[]);
+      (state.classroomSubmissions||[]).filter(x=>x.examId===id).forEach(x=>{names.add(x.studentName);paths.push(['classroomSubmissions',x.id||(id+'__'+classroomSlug(x.studentName))]);});
+      names.forEach(n=>{paths.push(['classroomSubmissions',id+'__'+classroomSlug(n)]);paths.push(['notifs','cn-'+id+'-'+classroomSlug(n)]);});
+      [...(state.publishedClassroomLeaderboards||[]),...(state.deletedClassroomLeaderboards||[])].filter(x=>x.examId===id).forEach(x=>paths.push(['lbArchive',x.id]));
       state.classroomExams=state.classroomExams.filter(x=>x.id!==id);
       state.classroomSubmissions=state.classroomSubmissions.filter(x=>x.examId!==id);
       state.classroomAnswerKeys=state.classroomAnswerKeys||{};delete state.classroomAnswerKeys[id];
       state.publishedClassroomLeaderboards=(state.publishedClassroomLeaderboards||[]).filter(x=>x.examId!==id);
       state.deletedClassroomLeaderboards=(state.deletedClassroomLeaderboards||[]).filter(x=>x.examId!==id);
       saveState();render();showToast('Classroom exam and its submissions permanently deleted.');
+      dhBg(window.cloud.deleteDocs(paths),'finish deleting the exam');
     }
     function finalizeExpiredClassroomSubmissions(){if(state.portal!=='admin'||!window.cloud?.updateClassroomSubmission)return;(state.classroomSubmissions||[]).filter(s=>s.status==='in_progress'&&!s._finalizing&&Number(s.endsAt)>0&&Number(s.endsAt)<=Date.now()).forEach(s=>{s._finalizing=true;const ex=classroomExamById(s.examId);if(!ex){s._finalizing=false;return;}const key=state.classroomAnswerKeys?.[ex.id]||{};queueClassroomSubmissionUpdate(s.examId,s.studentName,{status:'submitted',attempted:Object.keys(s.answers||{}).length,submittedAt:Date.now(),autoSubmitted:true}).then(()=>{s.status='submitted';s.attempted=Object.keys(s.answers||{}).length;s.submittedAt=Date.now();saveState();renderSoon();}).catch(e=>{s._finalizing=false;console.warn('Expired classroom exam finalization failed',e);});});}
     async function deleteClassroomLeaderboard(id){
@@ -4512,35 +4568,30 @@
       if(!await askConfirm({title:'Move to Deleted?',body:`The “${p.examLabel}” leaderboard will be hidden from students. You can restore it later.`,label:'Move to Deleted'}))return;
       const d={...p,deletedAt:Date.now(),deletedLabel:new Date().toLocaleString()};
       const ex=classroomExamById(p.examId);
-      try{
-        await window.cloud.putLeaderboard('classroom',d,'deleted');
-        if(ex)await window.cloud.updateClassroomExam(ex.id,{publishedLeaderboard:null,leaderboardDeletedAt:d.deletedAt});
-      }catch(e){console.error(e);return showToast('Could not delete the leaderboard: '+dhErr(e));}
       if(ex){ex.publishedLeaderboard=null;ex.leaderboardDeletedAt=d.deletedAt;}
       state.publishedClassroomLeaderboards=state.publishedClassroomLeaderboards.filter(x=>x.id!==id);
       state.deletedClassroomLeaderboards=[d,...(state.deletedClassroomLeaderboards||[]).filter(x=>x.id!==id)];
       saveState();render();showToast('Classroom leaderboard moved to Deleted.');
+      dhBg(Promise.all([window.cloud.setLeaderboardState(id,'deleted',{deletedAt:d.deletedAt,deletedLabel:d.deletedLabel,pub:p,kind:'classroom'}),ex?window.cloud.updateClassroomExam(ex.id,{publishedLeaderboard:null,leaderboardDeletedAt:d.deletedAt}):null]),'move the leaderboard to Deleted');
     }
     async function restoreClassroomLeaderboard(id){
       if(state.portal!=='admin')return;const p=(state.deletedClassroomLeaderboards||[]).find(x=>x.id===id);if(!p)return;
       const {deletedAt,deletedLabel,...rest}=p;const ex=classroomExamById(p.examId);
-      try{
-        await window.cloud.putLeaderboard('classroom',rest,'published');
-        if(ex)await window.cloud.updateClassroomExam(ex.id,{publishedLeaderboard:rest,leaderboardDeletedAt:null,status:'published'});
-      }catch(e){console.error(e);return showToast('Could not restore the leaderboard: '+dhErr(e));}
       if(ex){ex.publishedLeaderboard=rest;ex.leaderboardDeletedAt=null;}
       state.deletedClassroomLeaderboards=state.deletedClassroomLeaderboards.filter(x=>x.id!==id);
       state.publishedClassroomLeaderboards=[rest,...(state.publishedClassroomLeaderboards||[]).filter(x=>x.id!==rest.id)];
       saveState();render();showToast('Classroom leaderboard restored.');
+      dhBg(Promise.all([window.cloud.setLeaderboardState(id,'published',{pub:rest,kind:'classroom'}),ex?window.cloud.updateClassroomExam(ex.id,{publishedLeaderboard:rest,leaderboardDeletedAt:null,status:'published'}):null]),'restore the leaderboard');
     }
     async function permanentlyDeleteClassroomLeaderboard(id){
       if(state.portal!=='admin')return;const p=(state.deletedClassroomLeaderboards||[]).find(x=>x.id===id);if(!p)return;
       if(!await askConfirm({title:'Delete permanently?',body:`The “${p.examLabel}” leaderboard will be erased forever and cannot be restored.`,label:'Delete permanently'}))return;
-      try{await window.cloud.removeLeaderboards([id]);}catch(e){console.error(e);return showToast('Could not delete it: '+dhErr(e));}
       state.deletedClassroomLeaderboards=state.deletedClassroomLeaderboards.filter(x=>x.id!==id);
       saveState();render();showToast('Classroom leaderboard permanently deleted.');
+      dhBg(window.cloud.removeLeaderboards([id]),'finish deleting the leaderboard');
     }
-    function renderClassroomExamPanel(){finalizeExpiredClassroomSubmissions();const active=(state.classroomExams||[]).filter(e=>!e.deletedAt),deleted=(state.classroomExams||[]).filter(e=>!!e.deletedAt);const initialSubject=state.subjects.find(s=>s.id===(state.classroomDraft?.subjectId||state.subjects[0]?.id))||state.subjects[0];if(initialSubject&&!state.classroomDraft.subjectId)state.classroomDraft.subjectId=initialSubject.id;state.classroomSelectedStudents=state.classroomSelectedStudents||[];const checks=(state.registeredStudents||[]).map(st=>{const on=state.classroomSelectedStudents.includes(st.name);return `<button type="button" class="classroom-student-option ${on?'selected':''}" data-student-name="${escapeHtml(st.name)}" aria-pressed="${on}" onclick="classroomToggleStudent('${String(st.name).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')"><span class="student-name">${escapeHtml(st.name)}</span><span class="student-select-dot">${on?'✓':''}</span></button>`;}).join('');return `<div class="card"><div class="qa-top"><div><h2>🏫 Classroom CBT — Create &amp; Assign</h2><p class="muted">One shared question set for selected students. Each student's timer starts only when they press Start Examination.</p></div><span class="badge">${active.length} active exam(s)</span></div><div class="form-group"><label>Assign to students</label><div class="btn-row"><button type="button" class="btn btn-outline btn-sm" onclick="classroomSelectStudents(true)">Select all</button><button type="button" class="btn btn-outline btn-sm" onclick="classroomSelectStudents(false)">Clear selection</button><span class="badge" id="classroomSelectedCount">${state.classroomSelectedStudents.length} selected</span></div><div class="classroom-student-list">${checks||'<p class="muted">No registered students.</p>'}</div></div><div class="form-group"><label for="classroomSubject">Subject</label><select id="classroomSubject" class="input" onchange="classroomAdminSubjectChanged()">${state.subjects.map(s=>`<option value="${escapeHtml(s.id)}" ${s.id===initialSubject?.id?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select></div><div id="classroomTopicWrap">${classroomTopicMarkup(initialSubject)}</div><div class="grid-2"><div class="form-group"><label for="classroomCount">Question count</label><select id="classroomCount" class="input">${[5,10,20,30,40,50,60].map(n=>`<option value="${n}" ${n===20?'selected':''}>${n} questions</option>`).join('')}</select></div><div class="form-group"><label for="classroomDuration">Duration</label><select id="classroomDuration" class="input">${[10,20,30,45,60,90,120].map(n=>`<option value="${n}" ${n===30?'selected':''}>${n} minutes</option>`).join('')}</select></div></div><button class="btn btn-admin" onclick="assignClassroomExam()">Assign Classroom CBT →</button></div><div class="card"><div class="qa-top"><h2>📋 Assigned Exams &amp; Monitoring</h2><span class="badge">${active.length} exam(s)</span></div>${active.length?active.map(ex=>{const subs=ex.assignedStudentNames.map(n=>classroomSubmission(ex.id,n));const done=subs.filter(x=>x?.status==='submitted').length,allDone=subs.length===ex.assignedStudentNames.length&&done===subs.length;return `<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(ex.title)}</b><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · Assigned ${escapeHtml(ex.createdLabel||'')}</p></div><span class="badge">${done}/${subs.length} submitted</span></div><div class="classroom-monitor-wrap"><table class="classroom-monitor"><thead><tr><th>Student</th><th>Progress</th><th>Status</th><th>Score</th><th>Accuracy</th></tr></thead><tbody>${ex.assignedStudentNames.map((n,i)=>{const sub=subs[i],status=sub?.status||'assigned',submitted=status==='submitted',correct=submitted?Number(classroomSubmission(ex.id,n)?.correct||0):0,pct=submitted?Math.round(correct/Math.max(1,ex.questionCount)*100):0,progress=submitted?100:status==='in_progress'?Math.min(95,Math.round(Object.keys(sub?.answers||{}).length/Math.max(1,ex.questionCount)*100)):0;return `<tr><td><b>${escapeHtml(n)}</b></td><td><span>${progress}%</span><div class="classroom-progress"><span style="width:${progress}%"></span></div></td><td><span class="classroom-status ${submitted?'submitted':status==='in_progress'?'progress':'waiting'}">${submitted?'✓ Submitted':status==='in_progress'?'● In progress':'○ Not started'}</span></td><td>${submitted?`${correct}/${ex.questionCount}`:'—'}</td><td>${submitted?pct+'%':'—'}</td></tr>`;}).join('')}</tbody></table></div><div class="btn-row mt-1">${!ex.publishedLeaderboard?`<button class="btn btn-admin btn-sm" onclick="publishAssignedClassroomLeaderboard('${ex.id}')">Publish leaderboard</button>`:`<button class="btn btn-outline btn-sm" onclick="publishAssignedClassroomLeaderboard('${ex.id}')">Update leaderboard</button>`}${ex.publishedLeaderboard?'<span class="badge">Leaderboard published</span>':''}<button class="btn btn-outline btn-sm" onclick="softDeleteClassroomExam('${ex.id}')">Move to Deleted</button></div>${ex.publishedLeaderboard?`<div class="hist-scroll"><table style="width:100%"><thead><tr><th>Rank</th><th>Student</th><th>Score</th><th>%</th></tr></thead><tbody>${classroomRankRows(ex).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.status==='submitted'?`${r.correct}/${r.total}`:'—'}</td><td>${r.status==='submitted'?r.percentage+'%':'Not submitted'}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`}).join(''):'<p class="muted">No classroom exams have been assigned yet.</p>'}</div>${deleted.length?`<div class="card"><h3>🗑 Deleted Classroom Exams</h3>${deleted.map(ex=>`<div class="note-item"><b>${escapeHtml(ex.title)}</b><p class="muted">${ex.assignedStudentNames.length} assigned student(s)</p><div class="btn-row"><button class="btn btn-primary btn-sm" onclick="restoreClassroomExam('${ex.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteClassroomExam('${ex.id}')">Delete permanently</button></div></div>`).join('')}</div>`:''}<div class="card"><h3>🏆 Published Classroom Leaderboards</h3>${(state.publishedClassroomLeaderboards||[]).map(p=>`<div class="note-item"><b>${escapeHtml(p.examLabel)}</b><p class="muted">Published ${escapeHtml(p.publishedLabel||'')} · ${(p.rows||[]).length} students</p><div class="hist-scroll"><table style="width:100%"><thead><tr><th>Rank</th><th>Student</th><th>Score</th><th>%</th></tr></thead><tbody>${(p.rows||[]).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.status==='submitted'?`${r.correct}/${r.total}`:'—'}</td><td>${r.status==='submitted'?r.percentage+'%':'Not submitted'}</td></tr>`).join('')}</tbody></table></div><button class="btn btn-danger btn-sm mt-1" onclick="deleteClassroomLeaderboard('${p.id}')">Move to Deleted</button></div>`).join('')||'<p class="muted">No classroom leaderboards published yet.</p>'}</div>${(state.deletedClassroomLeaderboards||[]).length?`<div class="card"><h3>🗑 Deleted Classroom Leaderboards</h3>${state.deletedClassroomLeaderboards.map(p=>`<div class="note-item"><b>${escapeHtml(p.examLabel)}</b><p class="muted">Deleted ${escapeHtml(p.deletedLabel||'')}</p><div class="btn-row"><button class="btn btn-primary btn-sm" onclick="restoreClassroomLeaderboard('${p.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteClassroomLeaderboard('${p.id}')">Delete permanently</button></div></div>`).join('')}</div>`:''}`;}
+    function renderClassroomExamPanel(){finalizeExpiredClassroomSubmissions();const active=(state.classroomExams||[]).filter(e=>!e.deletedAt),deleted=(state.classroomExams||[]).filter(e=>!!e.deletedAt);const initialSubject=state.subjects.find(s=>s.id===(state.classroomDraft?.subjectId||state.subjects[0]?.id))||state.subjects[0];if(initialSubject&&!state.classroomDraft.subjectId)state.classroomDraft.subjectId=initialSubject.id;state.classroomSelectedStudents=state.classroomSelectedStudents||[];const checks=(state.registeredStudents||[]).map(st=>{const on=state.classroomSelectedStudents.includes(st.name);return `<button type="button" class="classroom-student-option ${on?'selected':''}" data-student-name="${escapeHtml(st.name)}" aria-pressed="${on}" onclick="classroomToggleStudent('${String(st.name).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')"><span class="student-name">${escapeHtml(st.name)}</span><span class="student-select-dot">${on?'✓':''}</span></button>`;}).join('');return `<div class="card"><div class="qa-top"><div><h2>🏫 Classroom CBT — Create &amp; Assign</h2><p class="muted">One shared question set for selected students. Each student's timer starts only when they press Start Examination.</p></div><span class="badge">${active.length} active exam(s)</span></div><div class="form-group"><label>Assign to students</label><div class="btn-row"><button type="button" class="btn btn-outline btn-sm" onclick="classroomSelectStudents(true)">Select all</button><button type="button" class="btn btn-outline btn-sm" onclick="classroomSelectStudents(false)">Clear selection</button><span class="badge" id="classroomSelectedCount">${state.classroomSelectedStudents.length} selected</span></div><div class="classroom-student-list">${checks||'<p class="muted">No registered students.</p>'}</div></div><div class="form-group"><label for="classroomSubject">Subject</label><select id="classroomSubject" class="input" onchange="classroomAdminSubjectChanged()">${state.subjects.map(s=>`<option value="${escapeHtml(s.id)}" ${s.id===initialSubject?.id?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select></div><div id="classroomTopicWrap">${classroomTopicMarkup(initialSubject)}</div><div class="grid-2"><div class="form-group"><label for="classroomCount">Question count</label><select id="classroomCount" class="input">${[5,10,20,30,40,50,60].map(n=>`<option value="${n}" ${n===20?'selected':''}>${n} questions</option>`).join('')}</select></div><div class="form-group"><label for="classroomDuration">Duration</label><select id="classroomDuration" class="input">${[10,20,30,45,60,90,120].map(n=>`<option value="${n}" ${n===30?'selected':''}>${n} minutes</option>`).join('')}</select></div></div><button class="btn btn-admin" onclick="assignClassroomExam()">Assign Classroom CBT →</button></div><div class="card"><div class="qa-top"><h2>📋 Assigned Exams &amp; Monitoring</h2><span class="badge">${active.length} exam(s)</span></div>${active.length?active.map(ex=>{const subs=ex.assignedStudentNames.map(n=>classroomSubmission(ex.id,n));const done=subs.filter(x=>x?.status==='submitted').length,allDone=subs.length===ex.assignedStudentNames.length&&done===subs.length;return `<div class="note-item"><div class="qa-top"><div><b>${escapeHtml(ex.title)}</b><p class="muted">${ex.questionCount} questions · ${ex.durationMinutes} minutes · Assigned ${escapeHtml(ex.createdLabel||'')}</p></div><span class="badge">${done}/${subs.length} submitted</span></div><div class="classroom-monitor-wrap"><table class="classroom-monitor"><thead><tr><th>Student</th><th>Progress</th><th>Status</th><th>Score</th><th>Accuracy</th></tr></thead><tbody>${ex.assignedStudentNames.map((n,i)=>{const sub=subs[i],status=sub?.status||'assigned',submitted=status==='submitted',correct=submitted?Number(classroomSubmission(ex.id,n)?.correct||0):0,pct=submitted?Math.round(correct/Math.max(1,ex.questionCount)*100):0,progress=submitted?100:status==='in_progress'?Math.min(95,Math.round(Object.keys(sub?.answers||{}).length/Math.max(1,ex.questionCount)*100)):0;return `<tr><td><b>${escapeHtml(n)}</b></td><td><span>${progress}%</span><div class="classroom-progress"><span style="width:${progress}%"></span></div></td><td><span class="classroom-status ${submitted?'submitted':status==='in_progress'?'progress':'waiting'}">${submitted?'✓ Submitted':status==='in_progress'?'● In progress':'○ Not started'}</span></td><td>${submitted?`${correct}/${ex.questionCount}`:'—'}</td><td>${submitted?pct+'%':'—'}</td></tr>`;}).join('')}</tbody></table></div><div class="btn-row mt-1">${!ex.publishedLeaderboard?`<button class="btn btn-admin btn-sm" onclick="publishAssignedClassroomLeaderboard('${ex.id}')">Publish leaderboard</button>`:`<button class="btn btn-outline btn-sm" onclick="publishAssignedClassroomLeaderboard('${ex.id}')">Update leaderboard</button>`}${ex.publishedLeaderboard?'<span class="badge">Leaderboard published</span>':''}<button class="btn btn-outline btn-sm" onclick="softDeleteClassroomExam('${ex.id}')">Move to Deleted</button></div>${ex.publishedLeaderboard?`<div class="hist-scroll"><table style="width:100%"><thead><tr><th>Rank</th><th>Student</th><th>Score</th><th>%</th></tr></thead><tbody>${classroomRankRows(ex).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.status==='submitted'?`${r.correct}/${r.total}`:'—'}</td><td>${r.status==='submitted'?r.percentage+'%':'Not submitted'}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`}).join(''):'<p class="muted">No classroom exams have been assigned yet.</p>'}</div>${deleted.length?`<div class="card"><h3>🗑 Deleted Classroom Exams</h3>${deleted.map(ex=>`<div class="note-item"><b>${escapeHtml(ex.title)}</b><p class="muted">${ex.assignedStudentNames.length} assigned student(s)</p><div class="btn-row"><button class="btn btn-primary btn-sm" onclick="restoreClassroomExam('${ex.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteClassroomExam('${ex.id}')">Delete permanently</button></div></div>`).join('')}</div>`:''}`;}
+    function renderClassroomLeaderboardsPanel(){return `<div class="card"><h3>🏆 Published Classroom Leaderboards</h3>${(state.publishedClassroomLeaderboards||[]).map(p=>`<div class="note-item"><b>${escapeHtml(p.examLabel)}</b><p class="muted">Published ${escapeHtml(p.publishedLabel||'')} · ${(p.rows||[]).length} students</p><div class="hist-scroll"><table style="width:100%"><thead><tr><th>Rank</th><th>Student</th><th>Score</th><th>%</th></tr></thead><tbody>${(p.rows||[]).map(r=>`<tr><td>${r.rank}</td><td>${escapeHtml(r.name)}</td><td>${r.status==='submitted'?`${r.correct}/${r.total}`:'—'}</td><td>${r.status==='submitted'?r.percentage+'%':'Not submitted'}</td></tr>`).join('')}</tbody></table></div><button class="btn btn-danger btn-sm mt-1" onclick="deleteClassroomLeaderboard('${p.id}')">Move to Deleted</button></div>`).join('')||'<p class="muted">No classroom leaderboards published yet.</p>'}</div>${(state.deletedClassroomLeaderboards||[]).length?`<div class="card"><h3>🗑 Deleted Classroom Leaderboards</h3>${state.deletedClassroomLeaderboards.map(p=>`<div class="note-item"><b>${escapeHtml(p.examLabel)}</b><p class="muted">Deleted ${escapeHtml(p.deletedLabel||'')}</p><div class="btn-row"><button class="btn btn-primary btn-sm" onclick="restoreClassroomLeaderboard('${p.id}')">Restore</button><button class="btn btn-danger btn-sm" onclick="permanentlyDeleteClassroomLeaderboard('${p.id}')">Delete permanently</button></div></div>`).join('')}</div>`:''}`;}
 
     let classroomTicker = null;
     const classroomExpiryInFlight = new Set();
@@ -4676,29 +4727,29 @@
       if(state.portal!=='admin')return;const p=(state.publishedLeaderboards||[]).find(x=>x.id===id);if(!p)return;
       if(!await askConfirm({title:'Move to Deleted?',body:`The leaderboard for ${p.weekLabel||'this week'} will be hidden from students. You can still view or restore it.`,label:'Move to Deleted'}))return;
       const d={...p,deletedAt:Date.now(),deletedLabel:new Date().toLocaleString()};
-      try{await window.cloud.putLeaderboard('weekly',d,'deleted');}catch(e){console.error(e);return showToast('Could not delete the leaderboard: '+dhErr(e));}
       state.publishedLeaderboards=state.publishedLeaderboards.filter(x=>x.id!==id);
       state.deletedLeaderboards=[d,...(state.deletedLeaderboards||[]).filter(x=>x.id!==id)];
       if(state.weeklyLeaderboardPublished?.id===id)state.weeklyLeaderboardPublished=state.publishedLeaderboards[0]||null;
       if(state.adminSelectedLb?.id===id)state.adminSelectedLb=null;
       saveState();window.cloud?.schedulePush?.();render();showToast('Leaderboard moved to Deleted. You can view or restore it.');
+      dhBg(window.cloud.setLeaderboardState(id,'deleted',{deletedAt:d.deletedAt,deletedLabel:d.deletedLabel,pub:p,kind:'weekly'}),'move the leaderboard to Deleted');
     }
     async function restoreDeletedLeaderboard(id){
       if(state.portal!=='admin')return;const p=(state.deletedLeaderboards||[]).find(x=>x.id===id);if(!p)return;
       const {deletedAt,deletedLabel,...rest}=p;
-      try{await window.cloud.putLeaderboard('weekly',rest,'published');}catch(e){console.error(e);return showToast('Could not restore the leaderboard: '+dhErr(e));}
       state.deletedLeaderboards=state.deletedLeaderboards.filter(x=>x.id!==id);
       state.publishedLeaderboards=[rest,...(state.publishedLeaderboards||[]).filter(x=>x.id!==rest.id)].sort((a,b)=>(b.publishedAt||0)-(a.publishedAt||0));
       state.weeklyLeaderboardPublished=state.publishedLeaderboards[0]||null;
       saveState();window.cloud?.schedulePush?.();render();showToast('Leaderboard restored.');
+      dhBg(window.cloud.setLeaderboardState(id,'published',{pub:rest,kind:'weekly'}),'restore the leaderboard');
     }
     async function permanentlyDeleteLeaderboard(id){
       if(state.portal!=='admin')return;const p=(state.deletedLeaderboards||[]).find(x=>x.id===id);if(!p)return;
       if(!await askConfirm({title:'Delete permanently?',body:`The ${p.weekLabel||'selected'} leaderboard, its rankings and personal reports will be erased forever and cannot be restored.`,label:'Delete permanently'}))return;
-      try{await window.cloud.removeLeaderboards([id]);}catch(e){console.error(e);return showToast('Could not delete it: '+dhErr(e));}
       state.deletedLeaderboards=state.deletedLeaderboards.filter(x=>x.id!==id);
       if(state.adminSelectedLb?.id===id)state.adminSelectedLb=null;
       saveState();render();showToast('Leaderboard permanently deleted.');
+      dhBg(window.cloud.removeLeaderboards([id]),'finish deleting the leaderboard');
     }
     function deleteWeeklyLeaderboard(){const p=state.weeklyLeaderboardPublished;if(p)deletePublishedLeaderboard(p.id);}
     function renderWeeklyLeaderboard(){const p=state.viewingClassroomLeaderboard||state.weeklyLeaderboardPublished;if(!p)return `<div class="card"><h2>Weekly leaderboard</h2><p class="muted">The admin has not published this week's results yet.</p></div>`;const me=state.currentStudent?.name;const mine=p.reports?.[me];return `<div class="breadcrumb"><span class="crumb-link" onclick="setView('student-cbt')">CBT Centre</span><span>/</span><span>Weekly leaderboard</span></div><div class="card" id="weeklyLeaderboardCard"><div class="qa-top"><div><span class="badge">DESTINY HELPER · ${p.type==='classroom'?'CLASSROOM EXAM':'WEEKLY REPORT'}</span><h1>🏆 ${p.type==='classroom'?'Classroom CBT Leaderboard':'Weekly Leaderboard'}</h1><p class="muted">${escapeHtml(p.weekLabel)} · Published ${escapeHtml(p.publishedLabel)}</p></div><button class="btn btn-primary" onclick="saveLeaderboardImage()">⬇ Save as image</button></div><div class="hist-scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Rank</th><th align="left">Student</th><th>Score</th><th>Subject scores</th><th>Percentage</th><th>Questions</th></tr></thead><tbody>${p.rows.map(r=>`<tr style="border-top:1px solid var(--border);background:${r.name===me?'#eff6ff':'transparent'}"><td style="padding:10px">${r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':r.rank}</td><td>${escapeHtml(r.name)} ${r.name===me?'(You)':''}</td><td align="center"><b>${r.score}</b></td><td align="left">${(r.subjectBreakdown||[]).map(x=>`${escapeHtml(x.subjectName)}: ${x.score}%`).join('<br>')}</td><td align="center">${r.avg}%</td><td align="center">${r.total}</td></tr>`).join('')}</tbody></table></div></div>${mine?`<div class="card"><h2>📘 ${p.type==='classroom'?'Your Classroom Exam Result':'Your Personal Weekly Report'}</h2><div class="stat-grid"><div class="stat-box"><div class="stat-val">#${mine.rank}</div><div class="stat-lbl">Class rank</div></div><div class="stat-box"><div class="stat-val">${mine.avg}%</div><div class="stat-lbl">Average accuracy</div></div><div class="stat-box"><div class="stat-val">${mine.subjectCount}</div><div class="stat-lbl">Subjects completed</div></div><div class="stat-box"><div class="stat-val">${mine.total}</div><div class="stat-lbl">Questions attempted</div></div></div><h3 class="mt-2">Subjects and scores</h3>${mine.tests.map(t=>`<div class="note-item"><b>${escapeHtml(t.subjectName)} — ${t.score}%</b><p>${t.correct}/${(t.answers||[]).filter(a=>a.chosenIndex!==null).length} attempted answers correct · ${t.total} questions in test</p><details><summary>Review questions and explanations</summary>${t.answers.map((a,i)=>`<p class="mt-1"><b>${i+1}. ${escapeHtml(a.question||'')}</b><br><span class="muted">${(findQuestion(a.questionId) ? buildDetailedQuestionExplanation(findQuestion(a.questionId)) : buildDetailedQuestionExplanation({prompt:a.question,options:a.options||[],correctIndex:a.correctIndex,explanation:a.explanation||''}))}</span></p>`).join('')}</details></div>`).join('')}<h3 class="mt-2">Topics covered</h3><p>${mine.subtopics.map(escapeHtml).join(' · ')||'No topic metadata available.'}</p></div>`:'<div class="card"><p class="muted">Your personal report is not available in this published snapshot.</p></div>'}`;}
@@ -4771,11 +4822,13 @@
       const subjNames = (student?.subjects || []).map(subjectNameById).join(", ") || "None";
 
 
-      const attemptList = Object.entries(attemptMap)
+      const attemptListAll = Object.entries(attemptMap)
         .map(([qId, att], i) => ({ qId, att, i }))
         .sort((x, y) => (y.att.ts || 0) - (x.att.ts || 0) || y.i - x.i);
+      const __ATT_CAP = 100;
+      const attemptList = state.adminShowAllAttempts ? attemptListAll : attemptListAll.slice(0, __ATT_CAP);
       const detailedAttemptsHtml = attemptList.length
-        ? `<p class="muted hist-meta">Latest first · tap a question to see what ${escapeHtml(sName)} answered · ${attemptList.length} in total</p>
+        ? `<p class="muted hist-meta">Latest first · tap a question to see what ${escapeHtml(sName)} answered · ${attemptListAll.length} in total</p>
            <div class="hist-scroll">${attemptList
             .map(({ qId, att }) => {
               const qObj = findQuestion(qId);
@@ -4789,7 +4842,7 @@
                 </button>
               `;
             })
-            .join("")}</div>`
+            .join("")}</div>${attemptListAll.length > __ATT_CAP ? `<button type="button" class="btn btn-outline btn-sm mt-1" onclick="state.adminShowAllAttempts=!state.adminShowAllAttempts;render()">${state.adminShowAllAttempts ? 'Show latest ' + __ATT_CAP + ' only' : 'Show all ' + attemptListAll.length}</button>` : ''}`
         : `<p class="muted" style="font-size:0.86rem;">No question attempts recorded yet for ${escapeHtml(sName)}.</p>`;
 
 
@@ -4855,11 +4908,7 @@
 
 
         ${rosterHtml}
-        ${renderDeletedStudentsPanel()}
-        <div class="card"><h3>☁️ Supabase File Storage</h3><p class="muted">Private chat and Ask Questions attachments are stored in your Supabase bucket. The current app limit is 50 MB per file. Firebase continues to handle portal data and authentication.</p><a class="btn btn-outline btn-sm" href="https://supabase.com/dashboard/project/clonwfhkdtrcblwfilpf/storage/buckets" target="_blank" rel="noopener">Open Supabase Storage</a></div>
-        <div class="card"><h2>📲 App update control</h2><p class="muted">GitHub Pages updates normally appear automatically when students next open the app online. Use this control when you want to force an update notice for everyone.</p><div class="btn-row"><button class="btn btn-admin" onclick="triggerAppUpdate(true)">Require app update for all students</button><button class="btn btn-outline" onclick="triggerAppUpdate(false)">Clear update requirement</button></div></div>
-        ${renderClassroomExamPanel()}
-        ${renderWeeklyAdminPanel()}
+        <div class="card"><div class="qa-top"><div><h3>🗑 Deleted Students</h3><p class="muted">${(state.deletedStudents||[]).length} archived account(s). Restore or permanently delete them on their own page.</p></div><button class="btn btn-outline btn-sm" onclick="setView('admin-deleted-students')">Open →</button></div></div>
 
         ${
           student
@@ -4945,6 +4994,27 @@
     // =========================================================================
     // ADMIN: STUDENT ROSTER, ACTION MENU AND MODALS
     // =========================================================================
+
+    // =========================================================================
+    // ADMIN PAGES (each section now has its own page in the menu)
+    // =========================================================================
+    function adminPageHead(title, sub) { return `<div class="mb-2"><h1>${title}</h1><p class="muted">${sub}</p></div>`; }
+    function renderAdminClassroomPage() {
+      return adminPageHead('🏫 Classroom CBT', 'Create and assign classroom examinations, monitor progress, and manage deleted exams.') + renderClassroomExamPanel();
+    }
+    function renderAdminLeaderboardPage() {
+      return adminPageHead('🏆 Leaderboards', 'Publish, view, delete and restore weekly and classroom leaderboards.') + renderWeeklyAdminPanel() + renderClassroomLeaderboardsPanel();
+    }
+    function renderAdminDeletedStudentsPage() {
+      return adminPageHead('🗑 Deleted Students', 'Archived accounts cannot log in. Restore an account or delete it permanently.') + renderDeletedStudentsPanel();
+    }
+    function renderAdminSettingsPage() {
+      return adminPageHead('⚙️ Storage & App Updates', 'File storage and app-update controls.') + `
+        <div class="card"><h3>☁️ Supabase File Storage</h3><p class="muted">Private chat and Ask Questions attachments are stored in your Supabase bucket. The current app limit is 50 MB per file. Firebase continues to handle portal data and authentication.</p><a class="btn btn-outline btn-sm" href="https://supabase.com/dashboard/project/clonwfhkdtrcblwfilpf/storage/buckets" target="_blank" rel="noopener">Open Supabase Storage</a></div>
+        <div class="card"><h2>📲 App update control</h2><p class="muted">GitHub Pages updates normally appear automatically when students next open the app online. Use this control when you want to force an update notice for everyone.</p><div class="btn-row"><button class="btn btn-admin" onclick="triggerAppUpdate(true)">Require app update for all students</button><button class="btn btn-outline" onclick="triggerAppUpdate(false)">Clear update requirement</button></div></div>
+      `;
+    }
+
     function initials(name) {
       return String(name || "?").trim().split(/\s+/).slice(0, 2).map((p) => p[0] || "").join("").toUpperCase();
     }
@@ -5148,8 +5218,7 @@
       if (!rec) return;
       const archived = { name, profile: { ...rec }, attempts: state.studentAttempts[name] || {}, cbtResults: state.studentCbtResults?.[name] || [], notes: state.studentNotes[name] || [], privateChat: state.privateChats[name] || [], deletedAt: Date.now() };
       if (!window.cloud?.ready) return showToast('Firebase is not connected. Nothing was deleted. Reconnect and try again so the account is archived consistently for every student.');
-      try { await window.cloud.softDeleteStudent(name, archived); }
-      catch (e) { console.error(e); showToast('Could not delete this student: ' + dhErr(e)); return false; }
+      // Update the screen first so the delete is instant, then sync to the server in the background.
       state.deletedStudents = (state.deletedStudents || []).filter(x => x.name !== name);
       state.deletedStudents.unshift(archived);
       state.registeredStudents = state.registeredStudents.filter(s => s.name !== name);
@@ -5157,6 +5226,14 @@
       if (state.activePrivateChatStudent === name) state.activePrivateChatStudent = "";
       if (state.currentStudent?.name === name) { state.currentStudent = null; state.portal = "form"; state.view = "form"; }
       saveState(); render(); showToast(`${name}'s login has been disabled. You can restore the account from Deleted Students.`);
+      window.cloud.softDeleteStudent(name, archived).catch(e => {
+        console.error(e);
+        showToast('Could not delete ' + name + ' on the server: ' + dhErr(e) + '. The account was put back.');
+        state.deletedStudents = (state.deletedStudents || []).filter(x => x.name !== name);
+        if (!state.registeredStudents.some(s => s.name === name)) state.registeredStudents.push(rec);
+        saveState(); render();
+      });
+      return true;
     }
 
     function renderDeletedStudentsPanel() {
@@ -5181,27 +5258,35 @@
 
     async function permanentlyDeleteStudent(name) {
       if(!window.cloud?.ready) return showToast('Firebase is not connected. The archived student was kept; try again.');
-      try{await window.cloud.hardDeleteStudent(name);}catch(e){console.error(e);showToast('Permanent deletion failed: '+dhErr(e)+'. The archived record was kept.');return false;}
+      const hint={chatIds:(state.privateChats?.[name]||[]).map(m=>m.id).filter(Boolean),submissionIds:(state.classroomSubmissions||[]).filter(x=>x.studentName===name).map(x=>x.id).filter(Boolean)};
       state.deletedStudents=(state.deletedStudents||[]).filter(x=>x.name!==name);
       delete state.studentAttempts[name]; if(state.studentCbtResults)delete state.studentCbtResults[name];
       if(state.studentNotes)delete state.studentNotes[name]; if(state.privateChats)delete state.privateChats[name];
       state.registeredStudents=(state.registeredStudents||[]).filter(s=>s.name!==name);
       state.classroomSubmissions=(state.classroomSubmissions||[]).filter(s=>s.studentName!==name);
       saveState(); render(); showToast(`${name} and the archived account have been permanently deleted.`);
+      dhBg(window.cloud.hardDeleteStudent(name,hint),'finish deleting '+name);
+      return true;
     }
 
     async function restoreDeletedStudent(name) {
       const archived = (state.deletedStudents || []).find(x => x.name === name);
       if (!archived) return showToast('Deleted account not found.');
       if (!window.cloud?.ready) return showToast('Firebase is not connected. The archived account was kept; reconnect before restoring it.');
-      try { await window.cloud.restoreStudent(name); }
-      catch (e) { console.error(e); return showToast('Could not restore this student: ' + dhErr(e)); }
       state.deletedStudents = state.deletedStudents.filter(x => x.name !== name);
       if (!state.registeredStudents.some(s => s.name === name)) state.registeredStudents.push(archived.profile || { name });
       state.studentAttempts[name] = archived.attempts || {};
       state.studentCbtResults = state.studentCbtResults || {}; state.studentCbtResults[name] = archived.cbtResults || [];
-      state.studentNotes[name] = archived.notes || []; state.privateChats[name] = archived.privateChat || [];
+      state.studentNotes[name] = archived.notes || []; state.privateChats[name] = archived.privateChat || state.privateChats[name] || [];
       saveState(); render(); showToast(`${name} has been restored and can log in again.`);
+      window.cloud.restoreStudent(name, archived).catch(e => {
+        console.error(e);
+        showToast('Could not restore ' + name + ' on the server: ' + dhErr(e));
+        if (!(state.deletedStudents || []).some(x => x.name === name)) state.deletedStudents.unshift(archived);
+        state.registeredStudents = state.registeredStudents.filter(s => s.name !== name);
+        saveState(); render();
+      });
+      return true;
     }
 
     async function triggerAppUpdate(required) {
@@ -5901,7 +5986,7 @@
     window.App = {
       st: () => state,
       render,
-      saveLocal: () => { try { const { subjects, ...persist } = state; localStorage.setItem(STORAGE_KEY, JSON.stringify(persist)); } catch {} },
+      saveLocal: () => saveStateNow(),
       rebuild: () => { state.subjects = buildSubjects(state.customQuestions); QINDEX = null; },
       forceLogout: (msg) => { stopIdleSession(); state.currentStudent = null; state.portal = "form"; state.view = "form";
       if (!window.__handlingDhPop) history.replaceState({ dhApp:true, view:"form" }, "", location.pathname + location.search + "#form"); if (window.cloud) window.cloud.stop(); render(); showToast(msg); }
@@ -5926,7 +6011,7 @@
   </script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, collection, collectionGroup, query, where, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection, collectionGroup, query, where, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
   import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 
@@ -5955,7 +6040,24 @@
   const sj = (v) => JSON.stringify(v, (k, x) => (x && typeof x === "object" && !Array.isArray(x)) ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x);
   // Firestore queues writes while the network is slow; a write is never allowed to freeze the screen.
   // Real errors (permission, size, invalid data) surface at once; a slow acknowledgement resolves as 'queued'.
-  const settle = (p, ms = 9000) => Promise.race([Promise.resolve(p).then(() => 'ok'), new Promise((r) => setTimeout(() => r('queued'), ms))]);
+  const settle = (p, ms = 2500, label = '') => new Promise((resolve, reject) => {
+    let done = false;
+    const t = setTimeout(() => { if (!done) { done = true; resolve('queued'); } }, ms);
+    Promise.resolve(p).then(
+      () => { if (!done) { done = true; clearTimeout(t); resolve('ok'); } },
+      (e) => { if (!done) { done = true; clearTimeout(t); reject(e); } else { try { window.dhLateSyncFail && window.dhLateSyncFail(e, label); } catch {} } }
+    );
+  });
+  // A read that is allowed to be slow must never freeze an action.
+  const withTimeout = (p, ms, fallback = null) => Promise.race([Promise.resolve(p).catch(() => fallback), new Promise((r) => setTimeout(() => r(fallback), ms))]);
+  // Cheap change detection: plain JSON.stringify is fast; the slow key-sorting sj() runs only when an object really changed.
+  const sjMemo = new WeakMap();
+  const sjm = (v) => {
+    if (!v || typeof v !== 'object') return sj(v);
+    const fp = JSON.stringify(v), hit = sjMemo.get(v);
+    if (hit && hit.fp === fp) return hit.j;
+    const j = sj(v); sjMemo.set(v, { fp, j }); return j;
+  };
   const lbRemoved = new Set();
   const profVal = (o) => ({ name: o.name, department: o.department, course: o.course, subjects: o.subjects || [], pinHash: o.pinHash || null });
 
@@ -6104,7 +6206,7 @@
     // student groups: profile first so the document exists
     const keys = Object.keys(d.groups).sort((a, b) => (a.endsWith("|profile") ? -1 : 0) - (b.endsWith("|profile") ? -1 : 0));
     for (const k of keys) {
-      const g = d.groups[k], j = sj(g.val);
+      const g = d.groups[k], j = sjm(g.val);
       if (synced.groups[k] === j) continue;
       if (g.throttle && !force && Date.now() - (lastSecs[k] || 0) < 30000) continue;
       if (g.throttle) lastSecs[k] = Date.now();
@@ -6116,7 +6218,7 @@
     const sets = [["chat", (k) => doc(db, "students", ...k.split("/").slice(0, 1), "chat", k.split("/")[1])], ["notifs", (k) => doc(db, "notifs", k)], ["qa", (k) => doc(db, "qa", k)], ["questions", (k) => doc(db, "questions", k)]];
     for (const [name, refOf] of sets) {
       for (const [k, v] of Object.entries(d[name])) {
-        const j = sj(v);
+        const j = sjm(v);
         if (synced[name][k] === j) continue;
         synced[name][k] = j;
         jobs.push(setDoc(refOf(k), clean(v)).catch((e) => { delete synced[name][k]; fail(name)(e); }));
@@ -6291,8 +6393,12 @@
     }
   }
 
-  function listen(q, handler) {
+  function listen(q, handler, opts = {}) {
+    let seen = false;
     unsubs.push(onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+      // Metadata-only snapshots (cache -> server, pending -> acknowledged) carry no new data for these handlers.
+      if (opts.dataOnly && seen && !snap.docChanges().length) return;
+      seen = true;
       window.__applyingRemote = true;
       try { handler(snap); persistLocalSoon(); } finally { window.__applyingRemote = false; }
       pill("Synced ✓", true); renderSoon();
@@ -6303,6 +6409,19 @@
   // the UI waiting for a later unrelated refresh.
   const changes = (snap, fn) => snap.docChanges().forEach((c) => fn(c, c.type === "removed"));
   const flat = (kind) => (snap) => changes(snap, (c, rm) => applyFlat(kind, c.doc.id, c.doc.data(), rm));
+  // The question bank can hold thousands of documents: apply a whole snapshot at once and rebuild the subject tree once.
+  const flatQuestions = (snap) => {
+    const s = App.st(); let changed = false;
+    const map = new Map((s.customQuestions || []).filter(q => q && q.question && q.question.id).map(q => [q.question.id, q]));
+    snap.docChanges().forEach((c) => {
+      const id = c.doc.id;
+      if (c.type === "removed") { delete synced.questions[id]; if (map.delete(id)) changed = true; return; }
+      const data = c.doc.data(), j = sj(data);
+      if (synced.questions[id] === j) return;
+      synced.questions[id] = j; map.set(id, data); changed = true;
+    });
+    if (changed) { s.customQuestions = [...map.values()]; App.rebuild(); }
+  };
 
   function stop() { startToken++; unsubs.forEach((u) => { try { u(); } catch {} }); unsubs = []; role = null; me = null; adminStudentsLoaded = false; adminStudentsSnapshotReady = false; deletedSnapshotReady = false; }
 
@@ -6370,9 +6489,9 @@
       listen(query(collection(db, "notifs"), where("to", "==", name)), flat("notifs"));
     }
     if (r === "admin") {
-      listen(collection(db, "classroomExams"), snap => { App.st().classroomExams = snap.docs.map(d => ({ id:d.id, ...d.data() })); persistLocalSoon(); });
-      listen(collection(db, "classroomSubmissions"), snap => { App.st().classroomSubmissions = snap.docs.map(d => ({ id:d.id, ...d.data() })); persistLocalSoon(); });
-      listen(collection(db, "classroomAnswerKeys"), snap => { const keys={}; snap.docs.forEach(d=>keys[d.id]=d.data().answerKey||{}); App.st().classroomAnswerKeys=keys; persistLocalSoon(); });
+      listen(collection(db, "classroomExams"), snap => { App.st().classroomExams = snap.docs.map(d => ({ id:d.id, ...d.data() })); persistLocalSoon(); }, { dataOnly: true });
+      listen(collection(db, "classroomSubmissions"), snap => { App.st().classroomSubmissions = snap.docs.map(d => ({ id:d.id, ...d.data() })); persistLocalSoon(); }, { dataOnly: true });
+      listen(collection(db, "classroomAnswerKeys"), snap => { const keys={}; snap.docs.forEach(d=>keys[d.id]=d.data().answerKey||{}); App.st().classroomAnswerKeys=keys; persistLocalSoon(); }, { dataOnly: true });
       listen(collection(db, "lbArchive"), snap => applyLbArchive(snap));
       // Older builds kept every leaderboard inside one shared document. Read it once so nothing is lost.
       getDoc(doc(db, "adminData", "classroomLeaderboards")).then(s => { if (s.exists()) { const v = s.data(); migrateLegacyLb('classroom', v.items, 'published'); migrateLegacyLb('classroom', v.deletedItems, 'deleted'); } }).catch(() => {});
@@ -6380,8 +6499,8 @@
       listen(query(collection(db, "classroomExams"), where("assignedStudentNames", "array-contains", name)), snap => { App.st().classroomExams = snap.docs.map(d => ({ id:d.id, ...d.data() })); try { window.dhSyncClassroomNotifs && window.dhSyncClassroomNotifs(); } catch (e) { console.warn(e); } persistLocalSoon(); });
       listen(query(collection(db, "classroomSubmissions"), where("studentName", "==", name)), snap => { App.st().classroomSubmissions = snap.docs.map(d => ({ id:d.id, ...d.data() })); try { window.dhSyncClassroomNotifs && window.dhSyncClassroomNotifs(); } catch (e) { console.warn(e); } persistLocalSoon(); });
     }
-    listen(collection(db, "qa"), flat("qa"));
-    listen(collection(db, "questions"), flat("questions"));
+    listen(collection(db, "qa"), flat("qa"), { dataOnly: true });
+    listen(collection(db, "questions"), flatQuestions, { dataOnly: true });
     if (r === "admin") listen(doc(db, "adminData", "publishedLeaderboards"), snap => { if (snap.exists()) { const v=snap.data(); migrateLegacyLb('weekly', v.items, 'published'); migrateLegacyLb('weekly', v.deletedItems, 'deleted'); if(Array.isArray(v.questionImports)) App.st().questionImports=v.questionImports; if(Array.isArray(v.deletedQuestionImports)) App.st().deletedQuestionImports=v.deletedQuestionImports; persistLocalSoon(); renderSoon(); } });
     schedulePush();
   }
@@ -6410,53 +6529,70 @@
     async softDeleteStudent(name, localArchive) {
       await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       const id = slug(name); const ref = doc(db, 'students', id);
-      let payload = {};
-      try { const snap = await getDoc(ref); if (snap.exists()) payload = snap.data(); } catch (e) { console.warn('read before delete failed', e); }
+      // Prefer the freshest server copy, but never wait more than 2 seconds for it: the admin's own copy is the fallback.
+      const snap = await withTimeout(getDoc(ref), 2000, null);
+      const payload = (snap && snap.exists && snap.exists() && snap.data()) || {};
+      const la = localArchive || {};
+      const merged = { ...clean({ attempts: la.attempts || {}, cbtResults: la.cbtResults || [], notes: la.notes || [] }), ...clean(payload) };
       const tomb = {
         name,
-        profile: clean(profVal((localArchive && localArchive.profile) || payload.profile || payload || { name })),
-        studentData: clean(payload),
-        deletedAt: (localArchive && localArchive.deletedAt) || Date.now(),
+        profile: clean(profVal(la.profile || payload.profile || payload || { name })),
+        studentData: merged,
+        deletedAt: la.deletedAt || Date.now(),
         disabled: true
       };
-      // A Firestore document may not exceed 1 MB: keep the tombstone small (the admin phone also keeps the full archive).
-      if (new TextEncoder().encode(JSON.stringify(tomb)).length > 800000) { const sd = { ...payload }; delete sd.attempts; delete sd.cbtResults; tomb.studentData = clean(sd); tomb.trimmed = true; }
+      // A Firestore document may not exceed 1 MB: shed the heaviest parts first (the admin phone keeps the full archive).
+      const size = () => new TextEncoder().encode(JSON.stringify(tomb)).length;
+      for (const key of ['weeklyLeaderboard', 'attempts', 'cbtResults', 'notes']) {
+        if (size() <= 800000) break;
+        const sd = { ...tomb.studentData }; delete sd[key]; tomb.studentData = sd; tomb.trimmed = true;
+      }
       // One atomic step: create the tombstone and remove the live account together (never half-deleted).
       const batch = writeBatch(db);
       batch.set(doc(db, 'deletedStudents', id), tomb);
       batch.delete(ref);
-      return settle(batch.commit());
+      return settle(batch.commit(), 2500, 'delete student');
     },
-    async restoreStudent(name) {
+    async restoreStudent(name, localArchive) {
       await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       const id = slug(name); const ref = doc(db, 'deletedStudents', id);
-      const snap = await getDoc(ref);
-      if (!snap.exists()) throw new Error('Deleted student record not found.');
-      const a = snap.data();
-      const restored = a.studentData && a.studentData.name ? a.studentData : { ...(a.profile || {}), name };
+      const snap = await withTimeout(getDoc(ref), 2000, null);
+      const la = localArchive || {};
+      let restored;
+      if (snap && snap.exists && snap.exists()) {
+        const a = snap.data();
+        restored = a.studentData && a.studentData.name ? a.studentData : { ...(a.profile || {}), name };
+      } else {
+        restored = { ...(la.profile || {}), name, attempts: la.attempts || {}, cbtResults: la.cbtResults || [], notes: la.notes || [] };
+      }
       const batch = writeBatch(db);
       batch.set(doc(db, 'students', id), clean(restored), { merge: true });
       batch.delete(ref);
-      return settle(batch.commit());
+      return settle(batch.commit(), 2500, 'restore student');
     },
-    async hardDeleteStudent(name) {
+    async hardDeleteStudent(name, hint = {}) {
       await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       const id = slug(name);
-      const refs = [];
+      const refs = new Map();
+      const add = (r) => refs.set(r.path, r);
+      // Documents the admin already knows about are deleted straight away; the server lookup is only a bonus and is time-limited.
+      (hint.chatIds || []).forEach(m => add(doc(db, 'students', id, 'chat', m)));
+      (hint.submissionIds || []).forEach(m => add(doc(db, 'classroomSubmissions', m)));
       const [chats, studentNotifs, submissions] = await Promise.all([
-        getDocs(collection(db, 'students', id, 'chat')),
-        getDocs(query(collection(db, 'notifs'), where('to', '==', name))),
-        getDocs(query(collection(db, 'classroomSubmissions'), where('studentName', '==', name)))
+        withTimeout(getDocs(collection(db, 'students', id, 'chat')), 3000, { docs: [] }),
+        withTimeout(getDocs(query(collection(db, 'notifs'), where('to', '==', name))), 3000, { docs: [] }),
+        withTimeout(getDocs(query(collection(db, 'classroomSubmissions'), where('studentName', '==', name))), 3000, { docs: [] })
       ]);
-      chats.docs.forEach(d => refs.push(d.ref)); studentNotifs.docs.forEach(d => refs.push(d.ref)); submissions.docs.forEach(d => refs.push(d.ref));
-      refs.push(doc(db, 'students', id));
-      // The tombstone goes last in the final batch, so a failed run can simply be retried.
-      refs.push(doc(db, 'deletedStudents', id));
-      for (let i = 0; i < refs.length; i += 400) {
+      [...chats.docs, ...studentNotifs.docs, ...submissions.docs].forEach(d => add(d.ref));
+      add(doc(db, 'students', id));
+      add(doc(db, 'deletedStudents', id));
+      const list = [...refs.values()], jobs = [];
+      for (let i = 0; i < list.length; i += 400) {
         const batch = writeBatch(db);
-        refs.slice(i, i + 400).forEach(r => batch.delete(r));
-        await settle(batch.commit());
+        list.slice(i, i + 400).forEach(r => batch.delete(r));
+        jobs.push(settle(batch.commit(), 2500, 'delete student data'));
       }
+      await Promise.all(jobs);
       for (const k of Object.keys(synced.groups)) if (k.startsWith(id + '|')) delete synced.groups[k];
       for (const k of Object.keys(synced.chat)) if (k.startsWith(id + '/')) delete synced.chat[k];
     },
@@ -6520,34 +6656,51 @@
       }
       return settle(batch.commit());
     },
-    async updateClassroomExam(examId, patch) { await authSoft(); if (!db) throw new Error('Firebase is not connected.'); return settle(setDoc(doc(db, 'classroomExams', examId), clean(patch), { merge: true })); },
+    async updateClassroomExam(examId, patch) { await authSoft(); if (!db) throw new Error('Firebase is not connected.'); return settle(setDoc(doc(db, 'classroomExams', examId), clean(patch), { merge: true }), 2500, 'update exam'); },
     async updateClassroomSubmission(examId, studentName, patch) { await authSoft(); if (!db) throw new Error('Firebase is not connected.'); const id = examId + '__' + classroomSlug(studentName); await settle(setDoc(doc(db, 'classroomSubmissions', id), clean({ examId, studentName, ...patch, updatedAt: Date.now() }), { merge: true })); return true; },
-    async deleteClassroomExam(examId) {
+    // Delete many documents by path in as few writes as possible. paths: [['collection', 'id'], ...]
+    async deleteDocs(paths) {
       await authSoft(); if (!db) throw new Error('Firebase is not connected.');
-      const [subs, nots] = await Promise.all([
-        getDocs(query(collection(db, 'classroomSubmissions'), where('examId', '==', examId))),
-        getDocs(query(collection(db, 'notifs'), where('target.classroomExamId', '==', examId))).catch(() => ({ docs: [] }))
-      ]);
-      const refs = [...subs.docs.map(d => d.ref), ...nots.docs.map(d => d.ref), doc(db, 'classroomAnswerKeys', examId), doc(db, 'classroomExams', examId)];
+      const seen = new Set(), refs = [];
+      for (const p of paths) { const key = p.join('/'); if (seen.has(key)) continue; seen.add(key); refs.push(doc(db, ...p)); }
+      for (const p of paths) if (p[0] === 'lbArchive') lbRemoved.add(p[1]);
+      const jobs = [];
       for (let i = 0; i < refs.length; i += 400) {
         const batch = writeBatch(db);
         refs.slice(i, i + 400).forEach(r => batch.delete(r));
-        await settle(batch.commit());
+        jobs.push(settle(batch.commit(), 2500, 'delete'));
       }
+      await Promise.all(jobs);
     },
     async putLeaderboard(kind, pub, stt) {
       await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       lbRemoved.delete(pub.id);
       const value = clean({ ...pub, kind: kind === 'classroom' ? 'classroom' : 'weekly', state: stt, archivedAt: Date.now() });
       if (new TextEncoder().encode(JSON.stringify(value)).length > 900000) throw new Error('This leaderboard is too large to store in one Firestore document.');
-      return settle(setDoc(doc(db, 'lbArchive', pub.id), value));
+      return settle(setDoc(doc(db, 'lbArchive', pub.id), value), 2500, 'save leaderboard');
+    },
+    // Moving a leaderboard between Published and Deleted only flips a few small fields, so the whole board is not uploaded again.
+    async setLeaderboardState(id, stt, extra = {}) {
+      await authSoft(); if (!db) throw new Error('Firebase is not connected.');
+      lbRemoved.delete(id);
+      const patch = { state: stt, archivedAt: Date.now() };
+      if (stt === 'deleted') { patch.deletedAt = extra.deletedAt || Date.now(); patch.deletedLabel = extra.deletedLabel || new Date().toLocaleString(); }
+      else { patch.deletedAt = deleteField(); patch.deletedLabel = deleteField(); }
+      // If this board only ever existed on this phone (never uploaded), upload it whole instead.
+      return settle(updateDoc(doc(db, 'lbArchive', id), patch).catch((e) => {
+        if (extra.pub && String((e && e.code) || '').includes('not-found')) {
+          const { deletedAt, deletedLabel, ...rest } = extra.pub;
+          return setDoc(doc(db, 'lbArchive', id), clean({ ...rest, ...(stt === 'deleted' ? { deletedAt: patch.deletedAt, deletedLabel: patch.deletedLabel } : {}), kind: extra.kind === 'classroom' ? 'classroom' : 'weekly', state: stt, archivedAt: Date.now() }));
+        }
+        throw e;
+      }), 2500, 'update leaderboard');
     },
     async removeLeaderboards(ids) {
       await authSoft(); if (!db) throw new Error('Firebase is not connected.');
       ids.forEach(i => lbRemoved.add(i));
       const batch = writeBatch(db);
       ids.forEach(i => batch.delete(doc(db, 'lbArchive', i)));
-      return settle(batch.commit());
+      return settle(batch.commit(), 2500, 'delete leaderboard');
     },
     async saveClassroomLeaderboards() { return true; },
     async savePublishedLeaderboards() { return true; },
