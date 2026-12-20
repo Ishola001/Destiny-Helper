@@ -4186,26 +4186,30 @@
         read: false
       };
       state.privateChats[studentName].push(chatMessage);
-      try {
-        if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
-      } catch (e) {
-        console.error('Direct private-chat cloud write failed:', e);
-        showToast('Message is saved on this device, but cloud sync failed. Check your connection and try again.');
-        saveState(); render(); focusComposer("studentPrivateInput"); return;
-      }
+      chatMessage.syncStatus = 'sending';
+      if (inp) inp.value = '';
       window.__dhPendingAttachments = [];
       drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
       drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
-      try { await pushNotif("Admin", {
-        kind: "message",
-        title: `New message from ${studentName}`,
-        text,
-        target: { view: "admin-private-chat", student: studentName, focusId: "adminPrivateInput" }
-      }); } catch (e) { console.warn('Admin message notification could not sync:', e); }
-      saveState();
-      render();
-      focusComposer("studentPrivateInput");
-      showToast("Private message sent to Admin.");
+      saveState(); render(); focusComposer("studentPrivateInput");
+      showToast('Sending message…');
+      const notif = { id:'n-'+Date.now()+'-'+Math.random().toString(36).slice(2,7), to:'Admin', kind:'message', title:`New message from ${studentName}`, text, target:{view:'admin-private-chat',student:studentName,focusId:'adminPrivateInput'}, ts:Date.now(), read:false };
+      state.notifications.unshift(notif);
+      Promise.allSettled([
+        window.cloud?.sendPrivateChatMessage ? window.cloud.sendPrivateChatMessage(studentName, chatMessage) : Promise.reject(new Error('Cloud chat is unavailable')),
+        window.cloud?.writeNotification ? window.cloud.writeNotification(notif) : Promise.reject(new Error('Cloud notifications are unavailable'))
+      ]).then(async results => {
+        if (results[0].status === 'fulfilled') {
+          chatMessage.syncStatus='sent';
+          if (results[1].status === 'rejected' && window.cloud?.writeNotification) {
+            try { await window.cloud.writeNotification(notif); } catch (e) { console.warn('Admin notification sync retry failed:',e); }
+          }
+          saveState(); showToast('Private message sent to Admin.');
+        } else {
+          chatMessage.syncStatus='failed'; saveState(); console.error('Private message sync failed:',results[0].reason);
+          showToast('Message could not reach the server. It remains saved on this device; check your connection before retrying.');
+        }
+      });
     }
 
 
@@ -4314,26 +4318,28 @@
         read: false
       };
       state.privateChats[studentName].push(chatMessage);
-      try {
-        if (window.cloud?.sendPrivateChatMessage) await window.cloud.sendPrivateChatMessage(studentName, chatMessage);
-      } catch (e) {
-        console.error('Direct private-chat cloud write failed:', e);
-        showToast('Message is saved on this device, but cloud sync failed. Check your connection and try again.');
-        saveState(); render(); focusComposer("adminPrivateInput"); return;
-      }
+      chatMessage.syncStatus = 'sending';
+      if (inp) inp.value = '';
       window.__dhPendingAttachments = [];
       drawAttachmentPreview([],'studentPrivatePreview','removePendingChatAttachment');
       drawAttachmentPreview([],'adminPrivatePreview','removePendingChatAttachment');
-      pushNotif(studentName, {
-        kind: "message",
-        title: "New message from Admin",
-        text,
-        target: { view: "student-private-chat", focusId: "studentPrivateInput" }
+      const notif = { id:'n-'+Date.now()+'-'+Math.random().toString(36).slice(2,7), to:studentName, kind:'message', title:'New message from Admin', text, target:{view:'student-private-chat',focusId:'studentPrivateInput'}, ts:Date.now(), read:false };
+      state.notifications.unshift(notif);
+      saveState(); render(); focusComposer("adminPrivateInput"); showToast(`Sending message to ${studentName}…`);
+      Promise.allSettled([
+        window.cloud?.sendPrivateChatMessage ? window.cloud.sendPrivateChatMessage(studentName, chatMessage) : Promise.reject(new Error('Cloud chat is unavailable')),
+        window.cloud?.writeNotification ? window.cloud.writeNotification(notif) : Promise.reject(new Error('Cloud notifications are unavailable'))
+      ]).then(async results => {
+        if (results[0].status === 'fulfilled') {
+          chatMessage.syncStatus='sent';
+          if (results[1].status === 'rejected' && window.cloud?.writeNotification) {
+            try { await window.cloud.writeNotification(notif); } catch (e) { console.warn('Student notification sync retry failed:',e); }
+          }
+          saveState(); showToast(`Private message sent to ${studentName}.`);
+        } else {
+          chatMessage.syncStatus='failed'; saveState(); console.error('Admin private message sync failed:',results[0].reason); showToast('Message could not reach the server. It remains saved locally.');
+        }
       });
-      saveState();
-      render();
-      focusComposer("adminPrivateInput");
-      showToast(`Private message sent to ${studentName}.`);
     }
 
 
@@ -4472,8 +4478,9 @@
     async function submitClassroomExam(auto=false, examOverride=null, subOverride=null) {
       const a=state.activeClassroomCbt;const exam=examOverride||(a&&classroomExamById(a.examId));const studentName=a?.studentName||subOverride?.studentName||state.currentStudent?.name;
       if(!exam||!studentName)return;const answers={...(a?.answers||subOverride?.answers||{})};
+      const attempted=Object.keys(answers).length;
       if(a)a.submitted=true;if(classroomTicker)clearInterval(classroomTicker);classroomTicker=null;
-      try { await queueClassroomSubmissionUpdate(exam.id,studentName,{status:'submitted',answers,attempted:Object.keys(answers).length,submittedAt:Date.now(),autoSubmitted:!!auto,index:a?.index||subOverride?.index||0}); }
+      try { await queueClassroomSubmissionUpdate(exam.id,studentName,{status:'submitted',answers,attempted,submittedAt:Date.now(),autoSubmitted:!!auto,index:a?.index||subOverride?.index||0}); }
       catch(e){console.error('Classroom submission sync failed',e);if(a)a.submitted=false;saveState();showToast('Submission is saved on this device but has not reached the admin yet. Reconnect and press Submit again.');return;}
       state.activeClassroomCbt=null;saveState();render();showToast(auto?'Time is up. Your classroom examination was submitted.':'Classroom examination submitted.');
     }
@@ -5796,10 +5803,11 @@
   }
   let lastAuthError = null;
   async function authSoft() {
+    if (auth?.currentUser) { lastAuthError = null; return auth.currentUser; }
     try {
-      await Promise.race([ensureAuth(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { code: "auth/timeout" })), 5000))]);
-      lastAuthError = null;
-    } catch (e) { lastAuthError = e; }
+      const user = await Promise.race([ensureAuth(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { code: "auth/timeout" })), 3500))]);
+      lastAuthError = null; return user;
+    } catch (e) { lastAuthError = e; throw e; }
   }
   function explain(e) {
     const c = (e && e.code) || "";
@@ -5815,23 +5823,37 @@
   }
 
   let lastUserInteractionAt = 0;
+  let localPersistTimer = null;
   document.addEventListener('pointerdown', () => { lastUserInteractionAt = Date.now(); }, true);
   document.addEventListener('keydown', () => { lastUserInteractionAt = Date.now(); }, true);
   document.addEventListener('input', () => { lastUserInteractionAt = Date.now(); }, true);
   window.addEventListener('scroll', () => { lastUserInteractionAt = Date.now(); }, {passive:true});
+  document.addEventListener('focusout', () => { if (!renderTimer) renderSoon(); }, true);
+
+  // Firestore emits several initial snapshots. Persist them as one operation rather
+  // than JSON-serializing the entire app (including the question bank) per listener.
+  function persistLocalSoon(delay = 1200) {
+    clearTimeout(localPersistTimer);
+    localPersistTimer = setTimeout(() => { localPersistTimer = null; App.saveLocal(); }, delay);
+  }
   function renderSoon() {
-    // Coalesce snapshots and never replace the DOM while the user is tapping,
-    // typing, scrolling a form, or answering an examination.
-    clearTimeout(renderTimer);
-    renderTimer = setTimeout(() => {
+    if (renderTimer) return;
+    const schedule = () => {
       const st = App.st();
-      if (st.view === "form" || document.visibilityState === 'hidden') return;
-      if (Date.now() - lastUserInteractionAt < 900) { renderSoon(); return; }
-      const a = document.activeElement;
-      if (st.view === "student-cbt" && !st.activeCbt && a && (a.id === "cbtSubject" || a.id === "cbtTopic" || a.id === "cbtSubtopicTrigger" || a.closest?.("#cbtSubtopicMenu"))) return;
-      const keep = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id
-        ? { id:a.id, value:a.value, start:a.selectionStart, end:a.selectionEnd, type:a.type }
-        : null;
+      if (document.visibilityState === 'hidden' || st.view === 'form') { renderTimer = null; return; }
+      // Never replace the exam DOM while a student is answering. The live data is
+      // still applied to state and will render after the exam view is left.
+      if (st.activeCbt || st.activeClassroomCbt) { renderTimer = null; return; }
+      const active = document.activeElement;
+      const isEditing = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+      const quietFor = Date.now() - lastUserInteractionAt;
+      if (isEditing) { renderTimer = null; return; }
+      if (quietFor < 1200) {
+        renderTimer = setTimeout(schedule, Math.max(300, 1300 - quietFor));
+        return;
+      }
+      renderTimer = null;
+      const keep = null;
       const chatBox = document.querySelector('.chat-messages');
       window.__dhChatWasAtBottom = !!chatBox && chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 48;
       if (keep && /PrivateInput|Message|editMsgInput/i.test(keep.id)) window.__dhRestoreComposerFocus = keep.id;
@@ -5843,7 +5865,8 @@
           try { next.focus({preventScroll:true}); if (typeof keep.start === 'number' && next.setSelectionRange) next.setSelectionRange(keep.start, keep.end); } catch {}
         }
       }
-    }, 350);
+    };
+    renderTimer = setTimeout(schedule, 500);
   }
 
   function desired() {
@@ -5865,7 +5888,9 @@
       if (role === "student" && name !== me) continue;
       for (const m of msgs) d.chat[slug(name) + "/" + m.id] = { sname: name, msg: m };
     }
-    for (const n of s.notifications || []) d.notifs[n.id] = n;
+    for (const n of s.notifications || []) {
+      if (role === 'admin' || n.to === me || n.to === 'Admin') d.notifs[n.id] = n;
+    }
     for (const p of s.qaPosts || []) d.qa[p.id] = p;
     for (const q of s.customQuestions || []) if (q.question && q.question.id) d.questions[q.question.id] = q;
     return d;
@@ -5884,7 +5909,7 @@
     return setDoc(ref, { [g.field]: clean(g.val) }, { merge: true });
   }
 
-  async function push(force) {
+  async function pushInternal(force) {
     if (!db || !role) return;
     // Do not write an incomplete local student list while the initial server snapshot is loading.
     if (role === "admin" && !adminStudentsLoaded) return;
@@ -5910,14 +5935,30 @@
         synced[name][k] = j;
         jobs.push(setDoc(refOf(k), clean(v)).catch((e) => { delete synced[name][k]; fail(name)(e); }));
       }
-      for (const k of Object.keys(synced[name])) {
-        if (!(k in d[name])) { delete synced[name][k]; jobs.push(deleteDoc(refOf(k)).catch(fail("delete " + name))); }
+      // Never infer remote deletion from a partial local cache. Explicit deletion
+      // actions call the corresponding Firestore delete API directly.
+      if (name !== 'chat' && name !== 'notifs') {
+        for (const k of Object.keys(synced[name])) {
+          if (!(k in d[name])) { delete synced[name][k]; jobs.push(deleteDoc(refOf(k)).catch(fail("delete " + name))); }
+        }
       }
     }
     if (jobs.length) { try { await Promise.all(jobs); pill("Synced ✓", true); } catch { pill("Sync problem", false); } }
     if (role === 'admin' && (App.st().questionImports || []).length + (App.st().deletedQuestionImports || []).length) {
       const qj=sj({a:App.st().questionImports||[],d:App.st().deletedQuestionImports||[]});
       if (synced.questionImports !== qj) { synced.questionImports=qj; setDoc(doc(db,'adminData','publishedLeaderboards'), {questionImports:clean(App.st().questionImports||[]), deletedQuestionImports:clean(App.st().deletedQuestionImports||[]), questionImportsUpdatedAt:Date.now()}, {merge:true}).catch(e=>{delete synced.questionImports; fail('question imports')(e);}); }
+    }
+  }
+
+  let pushInFlight = false;
+  let pushAgain = false;
+  async function push(force) {
+    if (pushInFlight) { pushAgain = true; return; }
+    pushInFlight = true;
+    try { await pushInternal(force); }
+    finally {
+      pushInFlight = false;
+      if (pushAgain) { pushAgain = false; schedulePush(); }
     }
   }
 
@@ -6033,7 +6074,7 @@
   function listen(q, handler) {
     unsubs.push(onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
       window.__applyingRemote = true;
-      try { handler(snap); App.saveLocal(); } finally { window.__applyingRemote = false; }
+      try { handler(snap); persistLocalSoon(); } finally { window.__applyingRemote = false; }
       pill("Synced ✓", true); renderSoon();
     }, (e) => { console.warn("Firestore realtime listener failed:", e); pill("Sync problem", false); }));
   }
@@ -6054,7 +6095,7 @@
       if (token !== startToken) return;
       if (lastAuthError) pill("Sync problem", false);
       attach(r, name);
-    });
+    }).catch(e => { console.warn('Firebase sign-in failed; local mode remains available:', e); pill('Offline mode', false); });
   }
 
   function attach(r, name) {
@@ -6069,7 +6110,7 @@
             snap.docs.forEach(d => applyStudentDoc(d.id, d.data()));
             if (!snap.metadata.fromCache) adminStudentsSnapshotReady = true;
             if (adminStudentsSnapshotReady && deletedSnapshotReady) {
-              adminStudentsLoaded = true; App.saveLocal(); schedulePush();
+              adminStudentsLoaded = true; persistLocalSoon(); schedulePush();
             }
           } else changes(snap, (c, rm) => rm ? removeStudentLocal(c.doc.id) : applyStudentDoc(c.doc.id, c.doc.data()));
         } finally { window.__applyingRemote = false; }
@@ -6090,7 +6131,7 @@
           deletedSnapshotReady = true;
           const gone = new Set(a.map(x => String(x.name || x.profile?.name || '').toLowerCase()));
           App.st().registeredStudents = App.st().registeredStudents.filter(st => !gone.has(String(st.name || '').toLowerCase()));
-          if (adminStudentsSnapshotReady) { adminStudentsLoaded = true; App.saveLocal(); schedulePush(); }
+          if (adminStudentsSnapshotReady) { adminStudentsLoaded = true; persistLocalSoon(); schedulePush(); }
         }
         renderSoon();
       });
@@ -6101,7 +6142,7 @@
         try {
           if (snap.exists()) applyStudentDoc(id, snap.data());
           else if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites && synced.groups[id + "|profile"]) removeStudentLocal(id);
-          App.saveLocal();
+          persistLocalSoon();
         } finally { window.__applyingRemote = false; }
         pill("Synced ✓", true); renderSoon();
       }, (e) => { console.warn(e); pill("Sync problem", false); }));
@@ -6109,21 +6150,22 @@
       listen(query(collection(db, "notifs"), where("to", "==", name)), flat("notifs"));
     }
     if (r === "admin") {
-      listen(collection(db, "classroomExams"), snap => { App.st().classroomExams = snap.docs.map(d => ({ id:d.id, ...d.data() })); App.saveLocal(); });
-      listen(collection(db, "classroomSubmissions"), snap => { App.st().classroomSubmissions = snap.docs.map(d => ({ id:d.id, ...d.data() })); App.saveLocal(); });
-      listen(collection(db, "classroomAnswerKeys"), snap => { const keys={}; snap.docs.forEach(d=>keys[d.id]=d.data().answerKey||{}); App.st().classroomAnswerKeys=keys; App.saveLocal(); });
-      listen(doc(db, "adminData", "classroomLeaderboards"), snap => { if(snap.exists()){const v=snap.data();App.st().publishedClassroomLeaderboards=v.items||[];App.st().deletedClassroomLeaderboards=v.deletedItems||[];App.saveLocal();} });
+      listen(collection(db, "classroomExams"), snap => { App.st().classroomExams = snap.docs.map(d => ({ id:d.id, ...d.data() })); persistLocalSoon(); });
+      listen(collection(db, "classroomSubmissions"), snap => { App.st().classroomSubmissions = snap.docs.map(d => ({ id:d.id, ...d.data() })); persistLocalSoon(); });
+      listen(collection(db, "classroomAnswerKeys"), snap => { const keys={}; snap.docs.forEach(d=>keys[d.id]=d.data().answerKey||{}); App.st().classroomAnswerKeys=keys; persistLocalSoon(); });
+      listen(doc(db, "adminData", "classroomLeaderboards"), snap => { if(snap.exists()){const v=snap.data();App.st().publishedClassroomLeaderboards=v.items||[];App.st().deletedClassroomLeaderboards=v.deletedItems||[];persistLocalSoon();} });
     } else {
-      listen(query(collection(db, "classroomExams"), where("assignedStudentNames", "array-contains", name)), snap => { App.st().classroomExams = snap.docs.map(d => ({ id:d.id, ...d.data() })); App.saveLocal(); });
-      listen(query(collection(db, "classroomSubmissions"), where("studentName", "==", name)), snap => { App.st().classroomSubmissions = snap.docs.map(d => ({ id:d.id, ...d.data() })); App.saveLocal(); });
+      listen(query(collection(db, "classroomExams"), where("assignedStudentNames", "array-contains", name)), snap => { App.st().classroomExams = snap.docs.map(d => ({ id:d.id, ...d.data() })); persistLocalSoon(); });
+      listen(query(collection(db, "classroomSubmissions"), where("studentName", "==", name)), snap => { App.st().classroomSubmissions = snap.docs.map(d => ({ id:d.id, ...d.data() })); persistLocalSoon(); });
     }
     listen(collection(db, "qa"), flat("qa"));
     listen(collection(db, "questions"), flat("questions"));
-    if (r === "admin") listen(doc(db, "adminData", "publishedLeaderboards"), snap => { if (snap.exists()) { const v=snap.data(); App.st().publishedLeaderboards = v.items || []; App.st().deletedLeaderboards = v.deletedItems || []; App.st().weeklyLeaderboardPublished = App.st().publishedLeaderboards[0] || null; if(Array.isArray(v.questionImports)) App.st().questionImports=v.questionImports; if(Array.isArray(v.deletedQuestionImports)) App.st().deletedQuestionImports=v.deletedQuestionImports; App.saveLocal(); renderSoon(); } });
+    if (r === "admin") listen(doc(db, "adminData", "publishedLeaderboards"), snap => { if (snap.exists()) { const v=snap.data(); App.st().publishedLeaderboards = v.items || []; App.st().deletedLeaderboards = v.deletedItems || []; App.st().weeklyLeaderboardPublished = App.st().publishedLeaderboards[0] || null; if(Array.isArray(v.questionImports)) App.st().questionImports=v.questionImports; if(Array.isArray(v.deletedQuestionImports)) App.st().deletedQuestionImports=v.deletedQuestionImports; persistLocalSoon(); renderSoon(); } });
     schedulePush();
   }
 
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") push(true); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { clearTimeout(localPersistTimer); localPersistTimer = null; App.saveLocal(); push(true); } });
+  window.addEventListener("pagehide", () => { clearTimeout(localPersistTimer); localPersistTimer = null; App.saveLocal(); });
   window.addEventListener("online", () => schedulePush());
 
   window.cloud = {
@@ -6136,7 +6178,9 @@
       if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
       const id = slug(name);
       // getDoc can use Firestore's persistent cache first and then refresh online.
-      const s = await getDoc(doc(db, "students", id));
+      const ref = doc(db, "students", id);
+      let s = null;
+      try { s = await getDoc(ref); } catch (e) { throw e; }
       if (s.exists()) return s.data();
       const gone = await getDoc(doc(db, "deletedStudents", id));
       return gone.exists() ? { __deletedStudent: true, name: gone.data().name || name } : null;
@@ -6174,6 +6218,12 @@
         chats.docs.slice(i,i+400).forEach(d=>batch.delete(d.ref));
         await batch.commit();
       }
+      const [studentNotifs, submissions] = await Promise.all([
+        getDocs(query(collection(db,'notifs'), where('to','==',name))),
+        getDocs(query(collection(db,'classroomSubmissions'), where('studentName','==',name)))
+      ]);
+      const extraRefs = [...studentNotifs.docs.map(d=>d.ref), ...submissions.docs.map(d=>d.ref)];
+      for(let i=0;i<extraRefs.length;i+=400){ const batch=writeBatch(db); extraRefs.slice(i,i+400).forEach(ref=>batch.delete(ref)); await batch.commit(); }
       await deleteDoc(doc(db,'students',id));
       await deleteDoc(doc(db,'deletedStudents',id));
       for (const k of Object.keys(synced.groups)) if(k.startsWith(id+'|')) delete synced.groups[k];
@@ -6233,7 +6283,7 @@
       return true;
     },
     async updateClassroomExam(examId, patch) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); await setDoc(doc(db,'classroomExams',examId), clean(patch), { merge:true }); },
-    async updateClassroomSubmission(examId, studentName, patch) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); const id=examId+'__'+classroomSlug(studentName); await setDoc(doc(db,'classroomSubmissions',id), clean({examId,studentName,...patch}), {merge:true}); },
+    async updateClassroomSubmission(examId, studentName, patch) { await authSoft(); if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.')); const id=examId+'__'+classroomSlug(studentName); await setDoc(doc(db,'classroomSubmissions',id), clean({examId,studentName,...patch,updatedAt:Date.now()}), {merge:true}); return true; },
     async deleteClassroomExam(examId) {
       await authSoft();
       if (!db || lastAuthError) throw (lastAuthError || new Error('Firebase is not connected.'));
@@ -6286,7 +6336,7 @@
     }
   };
 
-  authSoft().then(() => { if (db) onSnapshot(doc(db, 'appControl', 'updates'), applyUpdateControl, e => console.warn('app update control', e)); });
+  authSoft().then(() => { if (db) onSnapshot(doc(db, 'appControl', 'updates'), applyUpdateControl, e => console.warn('app update control', e)); }).catch(e => console.warn('Firebase startup auth unavailable:', e));
 
   const st0 = App.st();
   if (st0.portal === "admin") start("admin");
